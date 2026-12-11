@@ -1,26 +1,24 @@
 # BOMB RIFT — O último refúgio
 
-Jogo de ação em grade com bombas, sobrevivência roguelike e progressão RPG, feito com Three.js. Interface em português brasileiro e inglês, refúgio animado em pixel art e seis guardiões 3D.
+Guie Faísca por 18 arenas, combine poderes e enfrente os seis guardiões da fenda. Jogo de ação em grade com Three.js, em português brasileiro e inglês.
 
-[Jogar na web](https://bomb-rift.pages.dev/) · **[Estado atual e invariantes](docs/ESTADO-E-INVARIANTES.md)** · [Plano de evolução](docs/plans/2026-09-07-evolucao-ux-mobile-progressao.md) · [Preparação para o teste Godot](docs/GODOT-SETUP.md)
+[Guia de Overdrive](docs/OVERDRIVE.md) · [Combate e equilíbrio](docs/OVERDRIVE-COMBATE.md) · [Áudio](docs/OVERDRIVE-AUDIO.md) · [Arte](docs/OVERDRIVE-ARTE.md) · [Invariantes](docs/ESTADO-E-INVARIANTES.md)
 
-## Versão 2.5 beta — checkpoint Three.js
+## Overdrive
 
-Este repositório preserva o jogo web antes de um possível protótipo separado em Godot. A versão publicada na Cloudflare pode estar atrás do código deste repositório; publicar no GitHub não atualiza automaticamente o jogo.
+A abertura dá acesso direto ao atlas, à árvore de talentos, ao refúgio explorável, ao ranking e às opções. No atlas, escolha a dificuldade e toque no retrato do guardião para ouvir seu tema. A [versão publicada](https://bomb-rift.pages.dev/) tem um ciclo de publicação separado e pode estar atrás desta branch.
 
-- 18 fases em seis mundos. Cada fase tem dois minutos de horda, seguidos por um chefe.
-- Seis modelos de guardião aprovados, com animações, perseguição e alterações na arena.
-- 16 habilidades, com despertar na quinta escolha das habilidades evolutivas.
-- Talentos, equipamentos, aparência, contratos e recursos permanentes no refúgio.
-- Expedições com vidas extras e dificuldades Easy → Medium → Hard, desbloqueadas ao concluir a campanha anterior.
-- Ranking global casual com nome e divulgação opcional de projeto; pontuação recalculada pela API na Cloudflare e armazenada em D1.
-- Chefes carregados por mundo e assets otimizados para reduzir o download inicial.
+- Cada mundo tem três fases. Depois de 120 segundos de horda, derrote o campeão, force a fuga do guardião ou enfrente o duelo.
+- Nos seis frenesis, as marcas também atingem monstros. Ao atravessar uma marca de dano com a esquiva nos últimos 0,45 s, você ganha um escudo e recupera a esquiva.
+- As 16 habilidades formam oito duplas. Um juramento mantido permite despertar a habilidade na quarta escolha dela. O despertar comum exige cinco.
+- O legado inclui nove talentos, seis selos ativos, nove equipamentos, trajes, contratos e nove baús de ranque. Os baús já conquistados por perfis antigos ficam em **Contratos**.
+- Concluir a campanha em Easy desbloqueia Medium. Concluir Medium desbloqueia Hard.
 
-Skills, relíquias e cristais reiniciam por fase. Vidas e score permanecem durante a tentativa; talentos, equipamento e materiais permanentes sobrevivem à derrota. A tentativa ainda fica em memória: recarregar inicia uma nova. Veja [as regras completas](docs/EXPEDITIONS.md).
+Habilidades da fase, relíquias e cristais reiniciam entre arenas. As vidas e a pontuação acompanham a tentativa. O legado permanece salvo neste navegador. Recarregar a página encerra a tentativa em andamento. Veja as [regras de expedição](docs/EXPEDITIONS.md).
 
 ## Rodar localmente
 
-Use Node.js 24 LTS e npm; dependências fixadas em `package-lock.json`.
+Use Node.js 24 LTS e npm com as versões fixadas em `package-lock.json`.
 
 ```sh
 npm ci
@@ -52,11 +50,14 @@ Arquivo resultante: `standalone/BOMB-RIFT.html`, com os assets e GLBs incorporad
 | Mover | WASD ou setas |
 | Bomba | Espaço |
 | Esquiva | Shift |
+| Ativar o selo equipado | Q |
+| Escolher habilidade | 1, 2 ou 3 |
+| Sortear novas cartas | R |
 | Forjar melhoria | E |
 | Ver build | B |
 | Pausar | Esc ou P |
 
-Controles de toque estão disponíveis. A adaptação mobile de câmera, zoom e ergonomia está planejada; ainda não foi implementada como port dedicado.
+Use as setas e Enter nos menus. No celular, mova o direcional virtual com o polegar esquerdo e ative as habilidades à direita. O zoom original continua disponível na arena.
 
 ## Estrutura
 
@@ -76,7 +77,7 @@ Consulte [o registro da publicação 2.5](docs/RELEASE-2.5.md). Os scripts `setu
 
 ## Verificação e histórico
 
-126 testes passaram no checkpoint de 07/09/2026. [Relatório de desempenho](docs/PERFORMANCE-2026-09-07.md). O plano de melhorias é backlog, não funcionalidade entregue.
+Veja as [verificações de Overdrive](docs/OVERDRIVE.md#verificação), o [relatório de desempenho anterior](docs/PERFORMANCE-2026-09-07.md) e o [plano de evolução](docs/plans/2026-09-07-evolucao-ux-mobile-progressao.md). O experimento em Godot tem [instruções próprias](docs/GODOT-SETUP.md).
 
 As descrições e verificações de versões anteriores estão preservadas em [HISTORY.md](docs/HISTORY.md); suas regras podem ter sido substituídas pelas expedições da versão 2.5.
 

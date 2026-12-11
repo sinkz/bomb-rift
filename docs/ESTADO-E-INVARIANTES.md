@@ -1,10 +1,8 @@
 # BOMB RIFT — estado atual e invariantes
 
-**Atualizado:** 2026-09-11 · sobre o checkpoint `fb8316b` (v2.5.0-beta.1)
+**Revisão de 11/12/2026** · Overdrive sobre `7179094`
 
-Este é o documento de referência único: o que o jogo **é hoje** e quais promessas ele faz que **nenhuma mudança pode quebrar**.
-
-Ele existe porque a documentação anterior é histórica — `DESIGN-DA-CAMPANHA.md` (v2.0), `EXPANSAO-RPG.md` (v2.2), `docs/HISTORY.md` (v2.4), `README.md` (v2.5). Para saber como o jogo funciona hoje era preciso ler as quatro e fazer o diff de cabeça. Aquelas continuam valendo como registro do que cada versão foi; esta é a foto do presente.
+Veja o [guia da versão](OVERDRIVE.md) para a nova interface, o [guia de combate](OVERDRIVE-COMBATE.md) para as regras e os testes de equilíbrio e [áudio](OVERDRIVE-AUDIO.md) para a trilha de cada mundo.
 
 ---
 
@@ -12,7 +10,7 @@ Ele existe porque a documentação anterior é histórica — `DESIGN-DA-CAMPANH
 
 ### O laço
 
-Refúgio → atlas → fase → **120s de horda** → guardião → recompensa → próxima fase.
+Abertura → atlas → **120 s de horda com frenesi** → campeão, perseguição ou duelo → recompensa → próxima fase. A vila e os talentos continuam disponíveis entre fases.
 
 Uma **tentativa** (expedição) vai da fase 1 à 18. Skills, relíquias e cristais reiniciam a cada fase. Vidas e pontuação atravessam a tentativa. Talentos, equipamento, trajes e materiais são permanentes e sobrevivem à derrota.
 
@@ -23,18 +21,18 @@ A tentativa vive em memória: recarregar a aba começa outra.
 | | |
 |---|---|
 | Mundos / fases | 6 mundos × 3 fases = **18** |
-| Duração da horda | **120s**, depois o guardião |
+| Duração da horda | **120 s**, seguidos da caçada, perseguição ou duelo |
 | Dificuldades | `easy` · `medium` · `hard` (medium abre ao concluir easy; hard ao concluir medium) |
-| Habilidades | **16**, com despertar na quinta escolha |
+| Habilidades | **16** em **8 duplas**. Despertar na quinta escolha da habilidade, ou na quarta com juramento mantido |
 | Relíquias | **10** |
 | Tipos de inimigo | **9** |
 | Guardiões | 6, com **5 golpes cada** e **3 atos** |
-| Metaprogressão | 9 talentos · 9 equipamentos · 5 trajes · 4 contratos |
+| Metaprogressão | 9 talentos · 6 selos · 9 equipamentos · 5 trajes · 4 contratos · 9 baús |
 | Recursos permanentes | essências (`shards`) · sucata (`scrap`) · núcleos (`cores`) |
 
 ### Combate de guardião
 
-Três atos por limiar de vida — **100–60%**, **60–30%**, **<30%** (`bossPhaseFor`). Cada virada limpa as marcas pendentes, reabre a arena com âncoras novas e reseta o ritmo.
+No duelo, a vida restante determina o ato. O segundo começa ao chegar a **60%** e o terceiro aos **30%** (`bossPhaseFor`). Cada virada limpa as marcas pendentes, reabre a arena com âncoras novas e reseta o ritmo.
 
 Cada guardião tem um repertório de 5 golpes montados a partir de formas componíveis (quadrado, anel, cruz, linhas, colunas, diagonais, faixa). O seletor evita repetir o golpe anterior e encadeia combos a partir do ato 2. O quinto golpe é o **assinatura**, exclusivo do ato 3, e paga uma janela de contra-ataque maior.
 
@@ -49,6 +47,8 @@ Pontuação é gravada **só quando a tentativa acaba** — morte ou fase 18 con
 O ranking global depende da API na Cloudflare; offline o resultado fica no ranking local do navegador.
 
 ### Áudio
+
+Cada mundo tem um tema para a horda e um tema para o confronto. A música acompanha intensidade e atos do guardião. O aviso sonoro, o chão e o botão de esquiva usam a mesma janela de 450 ms para a esquiva perfeita.
 
 O grafo de áudio é montado e a trilha do refúgio é **decodificada logo após a primeira pintura**, com o contexto ainda suspenso. Qualquer gesto (`pointerdown`, `pointerup`, `keydown`, `touchend`, `wheel`) retoma o contexto e a música entra na hora, do cache. A política de autoplay do navegador continua exigindo **um** gesto — a diferença é que qualquer um serve e não há espera.
 
@@ -121,7 +121,7 @@ A faixa é decodificada antes do primeiro gesto, e qualquer gesto em qualquer lu
 ## 3. Como verificar
 
 ```sh
-npm test     # 150 testes
+npm test
 npm run build
 npm run dev  # http://127.0.0.1:5173/
 ```
@@ -129,7 +129,7 @@ npm run dev  # http://127.0.0.1:5173/
 No console do navegador, com o jogo aberto:
 
 ```js
-await bombRiftDev.audit()   // abre as 12 telas e imprime rolagem/recorte
+await bombRiftDev.audit()   // abre as 13 telas e imprime rolagem/recorte
 ```
 
 A auditoria mede a **altura de janela atual**. Redimensione e rode de novo para varrer. Alturas que já pegaram bug: **910** (buraco entre faixas), **768** e **720** (notebook), **1061**.
@@ -144,10 +144,10 @@ Outros atalhos do harness: `actions.start()`, `skipToBoss()`, `killBoss()`, `pum
 |---|---|
 | ~~**Retrato mobile** (390×844)~~ | **Resolvido em 2026-09-13.** A causa era o `follow` de 0,88 do retrato somado ao jogador começar em (1,1): a câmera centrava no canto do tabuleiro. `limitarFoco()` prende o alvo dentro do tabuleiro. Desktop e paisagem não mudaram — lá o follow já era zero. |
 | **Rolagem na Evolução** | 300–670px conforme a aba. Deliberado: são sete abas de itens. Cabeçalho, abas e coluna do herói ficam fixos; só a lista rola. Resolver de vez pede menos categorias ou paginação — muda a navegação. |
-| **Rodada de HUD incompleta** | O agente que reescreveu `hud.js`/`game-hud.css`/`pixel-interface.css` parou por limite de sessão antes de verificar. O trabalho está aplicado e foi validado por mim no desktop; não se sabe o que ele ainda pretendia mudar. |
-| **Código morto em `main.js`** | `scoreCard()` **removido em 2026-09-13**, junto da `.score-result` que só ele usava. `saveWarning` continua só sendo escrito. |
+| **HUD de combate** | Overdrive inclui recursos, tempo do frenesi, barra do campeão, leitura do ataque e janela de contra-ataque. |
+| **Código anterior da ficha** | A tela de resultado usa `resultMarkup()` no fim da expedição. |
 | ~~**Eventos sem VFX**~~ | **Resolvido em 2026-09-13.** O `arenaRite` ganhou batida própria: as casas pulsam em sequência na cor do rito. |
-| **Atlas em 1280×720** | ~35px de rolagem residual. |
+| **Atlas em 1280×720** | O atlas ilustrado tem o mapa no centro e a ação principal fixa na área da missão. |
 | **Variedade da remodelagem** | `pillars` tem seis estados e produz ~6 arenas distintas em 20 expedições. Tentei alargar em 2026-09-13 e **reverti**: as arenas novas inverteram um invariante de justiça na fase 12 — o piloto que evita a brasa se queimava mais que o que a ignora. Alargar exige resolver a interação com `planHazards` antes. Medido e registrado em `tests/arena-variacao.test.js`. |
 
 ---
