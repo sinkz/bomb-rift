@@ -13,7 +13,7 @@ export class RecordedMusic {
   }
   load() {
     const track=this.tracks.find(t=>t.id===this.id);
-    if(!track || this.loads.has(track.id) || this.errors.has(track.id)) return;
+    if(!track || this.cache.has(track.id) || this.loads.has(track.id) || this.errors.has(track.id)) return;
     this.state='loading';
     const pending=(async()=>{
       try {

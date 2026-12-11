@@ -103,17 +103,17 @@ const STAGES = [
   ['Engrenagens em brasa', 17, 15, 'lanes', 'Besouros blindados e um sentinela de ferro.'],
   ['Trono de escória', 19, 15, 'crossroads', 'Corredores em chamas. Vulkar espera no coração da caldeira.'],
   ['Costa dos sussurros', 17, 15, 'lanes', 'Espectros miram de longe. Nunca fique parado.'],
-  ['Jardim submerso', 19, 15, 'courtyard', 'Marés arcanas e o arauto da rainha aos 60s.'],
+  ['Jardim submerso', 19, 15, 'courtyard', 'Marés arcanas anunciam a chegada da rainha.'],
   ['O último horizonte', 19, 17, 'crossroads', 'Derrote Nyxara e atravesse a fenda rumo ao Jardim Voraz.'],
   ['Estufa dos sussurros', 17, 15, 'gardens', 'Alamedas abertas. Atraia os esporeiros para fora das raízes.'],
   ['Pomar de ossos', 19, 15, 'courtyard', 'Oráculos curam aliados. Elimine o suporte antes de enfrentar a horda.'],
-  ['Árvore do primeiro sino', 19, 17, 'gardens', 'Mórthos renasceu. O centro das coroas de sementes é seu abrigo.'],
+  ['Árvore do primeiro sino', 19, 17, 'gardens', 'Briarok floresce. O centro das coroas de sementes é seu abrigo.'],
   ['Pontes de cobre', 17, 15, 'bridges', 'Observe as colunas marcadas e atravesse entre os relâmpagos.'],
   ['Relógio da tempestade', 19, 17, 'lanes', 'Tecelãs e mímicos. Guarde a esquiva para escapar das armadilhas.'],
-  ['Trono do céu partido', 21, 17, 'bridges', 'Vulkar absorveu o trovão. Planeje duas rotas de fuga.'],
+  ['Trono do céu partido', 21, 17, 'bridges', 'Fulgra absorveu o trovão. Planeje duas rotas de fuga.'],
   ['Lago das memórias', 19, 17, 'courtyard', 'O gelo desacelera, mas a esquiva quebra o selo. Mantenha uma carga pronta.'],
   ['Biblioteca congelada', 19, 19, 'gardens', 'Priorize os oráculos antes que a horda recupere a vida.'],
-  ['A última aurora', 21, 19, 'crossroads', 'A forma glacial de Nyxara guarda o início da próxima ascensão.'],
+  ['A última aurora', 21, 19, 'crossroads', 'Nivor guarda a última fenda. Desvie das lanças de gelo.'],
 ];
 export function stageFor(number = 1) {
   number = Math.max(1, Math.floor(number));

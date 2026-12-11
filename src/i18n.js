@@ -112,10 +112,10 @@ export function languagePicker(id = 'game-language') {
 }
 function updateMetadata() {
   if (!globalThis.document) return;
-  document.title = locale === 'en' ? 'BOMB RIFT — Enter the rift' : 'BOMB RIFT — Entre na fenda';
+  document.title = locale === 'en' ? 'BOMB RIFT — The Last Refuge' : 'BOMB RIFT — O último refúgio';
   const description = document.querySelector('meta[name="description"]');
   if (description) description.content = locale === 'en'
-    ? 'Enter the rift. A 3D roguelike of bombs, endless dungeons and unpredictable upgrades.'
-    : 'Entre na fenda. Um roguelike de bombas, masmorras infinitas e evoluções imprevisíveis, em 3D.';
+    ? 'Lead Spark through 18 arenas across six worlds. Combine powers, dodge guardians and rebuild your legacy with every expedition.'
+    : 'Guie Faísca por 18 arenas em seis mundos. Combine poderes, esquive dos guardiões e reconstrua seu legado a cada expedição.';
 }
 if (globalThis.document) { document.documentElement.lang = locale; updateMetadata(); }

@@ -1,7 +1,7 @@
 import { WORLDS, stageFor, RELICS, relicById, entranceFor } from './campaign.js';
 import { HazardField } from './hazards.js';
 import { directorFor } from './hazard-cycle.js';
-import { viraJuramento, vagaReservada, despertaEm, tetoDe } from './oath.js';
+import { viraJuramento, despertaEm } from './oath.js';
 import { acionarSelo, seloPronto } from './sigils.js';
 import { normalizeMeta, startingStats, settleLegacy } from './legacy.js';
 import { emptyMetrics, captureRun, scoreReport } from '../shared/scoring.js';
@@ -12,9 +12,10 @@ export const ROUND_SECONDS = 120;
 // Na perseguicao o guardiao quebra exatamente onde comecaria o ato do desespero.
 export const FLEE_RATIO = .30;
 export const BIOMES = WORLDS;
-import { SKILLS, skillById } from './skills.js';
-import { queueArenaRite, resolveArenaRite, resolveBossMove, chooseBossMove, carveSafeHouse, bossTelegraph, bossRhythm, bossPhaseFor, movesFor, landingSite, PHASE_LABELS, ARENA_RITES } from './boss-mechanics.js';
+import { SKILLS, skillById, synergyFor, draftSkills, hasAlternatives } from './skills.js';
+import { queueArenaRite, resolveArenaRite, resolveBossMove, interceptBossMove, chooseBossMove, carveSafeHouse, bossTelegraph, bossRhythm, bossPhaseFor, bossRepertoire, landingSite, placeChampion, PHASE_LABELS, ARENA_RITES } from './boss-mechanics.js';
 import { updateBossAI } from './boss-ai.js';
+import { tickFrenzy, rewardPerfectDash, strikeHorde, pulseCells, FRENZIES } from './frenzy.js';
 export { SKILLS };
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
 const distance = (a, b) => Math.abs(a.x - b.x) + Math.abs(a.z - b.z);
@@ -68,12 +69,15 @@ export class Game {
     this.stats = { ...emptyMetrics(), bossStartedAt: null };
     this.crystals = 0; this.collected = 0; this.level = 1; this.xp = 0; this.nextXp = 36;
     this.forgeCount = 0; this.skillLevels = {}; this.masteries = []; this.oath = null; this.oathBroken = false;
+    this.synergies = []; this.offers = []; this.rerolls = 0;
     this.sigil = this.meta.sigil || null; this.sigilCooldown = 0; this.wardTimer = 0; this.pendingLevels = 0; this.earnedShards = 0;
     this.combo = 0; this.comboTimer = 0; this.relics = []; this.echoes = []; this.miniSpawned = false;
     this.champion = null; this.transition = null;
     this.hazardField = this.hazardField || new HazardField();
     this.hazardField.clear(); this.hazardDirector = null;
-    this.surge = false; this.cratesTotal = this.cratesTotal || 0;
+    this.surge = false; this.frenzy = null; this.frenzyPlayed = false;
+    this.frenzyAt = 54 + (this.stage.local - 1) * 12;
+    this.cratesTotal = this.cratesTotal || 0;
     this.hazardClock = 10; this.resultClaimed = false; this.result = null; this.relicDropCount = 0;
     this.materials = { scrap: 0, cores: 0 }; this.cratesBroken = 0;
     this.player = { x: 1, z: 1, hp: 100 + (this.meta.health || 0) * 10, maxHp: 100 + (this.meta.health || 0) * 10,
@@ -110,9 +114,11 @@ export class Game {
     const base = Math.max(1.6, 10 - (this.round - 1) * .4 - 8.4 * Math.min(1, this.elapsed / ROUND_SECONDS) ** 1.35);
     // Durante o finale o ritmo afrouxa de novo, pelo mesmo motivo do teto.
     const ritmo = this.finale ? Math.max(6, base + 4) : base;
-    return ritmo * this.challenge.spawn * (this.surge && !this.finale ? .45 : 1);
+    return ritmo * this.challenge.spawn * (this.finale ? 1 : this.surge ? .45 : this.frenzy ? .55 : 1);
   }
   get forgeCost() { return Math.floor((20 + this.forgeCount * 10) * (this.masteries.includes('alchemy') ? .75 : 1)); }
+  get rerollCost() { return this.level >= 2 && this.rerolls === 0 ? 0 : 6; }
+  get canReroll() { return this.phase === 'upgrade' && this.crystals >= this.rerollCost && hasAlternatives(this); }
   get active() { return this.phase === 'playing' || this.phase === 'boss'; }
   generateArena() {
     this.cratesTotal = 0;
@@ -124,7 +130,6 @@ export class Game {
       if (x % 2 === 0 && z % 2 === 0 && !open) return 1;
       if (x + z <= 5 || (x === 1 && z <= 5) || (z === 1 && x <= 5)) return 0;
       const caixa = !open && this.random() < .30 + worldIndex * .025;
-      if (caixa) this.cratesTotal++;
       return caixa ? 2 : 0;
     }));
     this.bombs = []; this.flames = []; this.enemies = []; this.pickups = []; this.warnings = [];
@@ -136,6 +141,8 @@ export class Game {
     // A cache close to spawn teaches item collection in every stage.
     const cache = { x: 3, z: 3 }; this.grid[cache.z][cache.x] = 2;
     this.cacheCell = cache;
+    // Count after the starter pickups and cache have replaced random cells.
+    this.cratesTotal = this.grid.reduce((n, row) => n + row.filter(t => t === 2).length, 0);
     for (let i = 0; i < 2 + Math.min(6, Math.floor(this.round / 2)); i++) this.spawnEnemy();
     this.emit('arena');
   }
@@ -208,11 +215,21 @@ export class Game {
     this.stats.dashes++;
     p.dashCooldown = p.dashMax; p.invincible = Math.max(p.invincible, this.masteries.includes('speed') ? 1 : .5); p.slow = 0; p.moveCooldown = 0;
     this.emit('dash', { x: p.x, z: p.z, fromX, fromZ });
+    const path = Array.from({length:moved+1}, (_,i) => ({x:fromX+p.facing[0]*i,z:fromZ+p.facing[1]*i}));
+    rewardPerfectDash(this, path);
     const level = this.skillLevels.afterglow || 0;
     if (level) {
-      const cells = Array.from({length:moved+1}, (_,i) => ({x:fromX+p.facing[0]*i,z:fromZ+p.facing[1]*i}));
-      if (level >= 5) for (const [dx,dz] of DIRS) if (this.tile(p.x+dx,p.z+dz)===0) cells.push({x:p.x+dx,z:p.z+dz});
-      this.applyFlame({ cells, damage: level >= 5 ? 8 : level, hit: new Set(), friendly: true, secondary: true });
+      const cells = path.slice();
+      const awakened = this.masteries.includes('afterglow'), twin = this.synergies.includes('comet');
+      if (awakened) for (const [dx,dz] of DIRS) if (this.tile(p.x+dx,p.z+dz)===0) cells.push({x:p.x+dx,z:p.z+dz});
+      const hit = new Set();
+      this.applyFlame({ cells, damage: (awakened ? 8 : level) + (twin ? 2 : 0), hit, friendly: true, secondary: true });
+      if (twin && hit.size) p.dashCooldown = Math.max(0, p.dashCooldown - 1);
+      this.emit('comet', { cells, x:p.x, z:p.z });
+    }
+    if (this.active && this.synergies.includes('flare')) {
+      const cells = [[1,1],[1,-1],[-1,1],[-1,-1]].map(([dx,dz]) => ({x:p.x+dx,z:p.z+dz})).filter(c => !this.tile(c.x,c.z));
+      this.applyFlame({ cells, damage: 3, hit: new Set(), friendly: true, secondary: true });
       this.emit('comet', { cells, x:p.x, z:p.z });
     }
     this.collect(); return true;
@@ -229,7 +246,7 @@ export class Game {
     if (!selo) return false;
     this.stats.sigils = (this.stats.sigils || 0) + 1;
     this.emit('sigil', {
-      id: selo.id, name: selo.nome, color: selo.cor, recarga: selo.recarga,
+      id: selo.id, name: selo.nome, color: selo.cor, recarga: this.sigilCooldown,
       x: this.player.x, z: this.player.z,
       cells: this.apagadasPeloSelo || null,
     });
@@ -269,7 +286,8 @@ export class Game {
     this.stats.bombsExploded++; if (chained) this.stats.chainExplosions++;
     this.bombs = this.bombs.filter(b => b !== bomb);
     const cells = this.blastCells(bomb);
-    const flame = { id: this.nextId++, cells, life: this.player.fire === 'azure' ? 1.1 : .62, damage: bomb.damage, hit: new Set(), enemy: false, fire: this.player.fire };
+    const damage = bomb.damage + (chained && this.synergies.includes('cascade') ? 3 : 0);
+    const flame = { id: this.nextId++, cells, life: this.player.fire === 'azure' ? 1.1 : .62, damage, hit: new Set(), enemy: false, fire: this.player.fire, origin: { x: bomb.x, z: bomb.z } };
     this.flames.push(flame);
     for (const c of cells) {
       if (this.tile(c.x, c.z) === 2) {
@@ -318,7 +336,15 @@ export class Game {
       if (pickup.type === 'relic') this.equipRelic(pickup.value);
       else if (pickup.type === 'heart') { this.restoreHealth(20); if (this.relics.includes('mercy')) this.player.ward = 1; }
       else if (pickup.type === 'scrap' || pickup.type === 'cores') this.materials[pickup.type] += pickup.value;
-      else { this.crystals += pickup.value; this.collected += pickup.value; this.xp += Math.round(pickup.value * 3 * (1 + (this.skillLevels.alchemy || 0) * .12)); if (this.masteries.includes('magnet')) this.restoreHealth(pickup.value); }
+      else {
+        this.crystals += pickup.value; this.collected += pickup.value;
+        this.xp += Math.round(pickup.value * 3 * (1 + (this.skillLevels.alchemy || 0) * .12));
+        if (this.masteries.includes('magnet')) this.restoreHealth(pickup.value);
+        if (this.synergies.includes('conduit')) {
+          this.player.dashCooldown = Math.max(0, this.player.dashCooldown - .5);
+          this.sigilCooldown = Math.max(0, this.sigilCooldown - .5);
+        }
+      }
       this.emit('pickup', pickup);
     }
     while (this.xp >= this.nextXp) {
@@ -546,7 +572,12 @@ export class Game {
   hurt(amount, { iframes = 1.4, pierce = false, de = null } = {}) {
     if (!this.active) return;
     if (!pierce && this.player.invincible > 0) return;
-    if (this.player.ward > 0) { this.stats.blocked++; this.player.ward--; this.player.invincible = .9; if (this.masteries.includes('ward')) this.restoreHealth(10); this.emit('blocked', { x: this.player.x, z: this.player.z }); return; }
+    if (this.player.ward > 0) {
+      this.stats.blocked++; this.player.ward--; this.player.invincible = Math.max(this.player.invincible, .9);
+      if (this.masteries.includes('ward')) this.restoreHealth(10);
+      if (this.synergies.includes('bastion')) this.restoreHealth(15);
+      this.emit('blocked', { x: this.player.x, z: this.player.z }); return;
+    }
     amount = Math.ceil(amount * this.challenge.damage * (1 - (this.player.armor || 0)));
     const actual = Math.min(this.player.hp, amount); this.stats.damageTaken += actual; if (actual > 0) this.stats.hitsTaken++;
     this.player.hp = Math.max(0, this.player.hp - amount);
@@ -567,13 +598,14 @@ export class Game {
   damageEnemy(enemy, damage) {
     if (!this.active || enemy.hp <= 0) return;
     if (enemy.type === 'boss' && enemy.stagger > 0) damage = Math.ceil(damage * 1.5);
+    else if (enemy.recovery > 0 && enemy.exposed) damage += enemy.exposed;
     if (this.masteries.includes('frost') && enemy.frozen > 0) damage += 2;
     const actual = Math.min(enemy.hp, damage); this.stats.damageDealt += actual; if (enemy.type === 'boss') this.stats.bossDamage += actual;
     enemy.hp -= damage; enemy.hitFlash = .18;
     if (enemy.type === 'mimic') { enemy.awake = true; enemy.intent = 'hunt'; }
     const cold = this.skillLevels.frost || 0;
     if (cold || this.relics.includes('frost')) enemy.slow = Math.max(enemy.slow || 0, enemy.type === 'boss' ? 1.2 : Math.max(cold ? 1+ cold*.3 : 0,this.relics.includes('frost') ? 2.5 : 0));
-    if (cold >= 5) enemy.frozen = enemy.type === 'boss' ? .5 : 2;
+    if (this.masteries.includes('frost')) enemy.frozen = enemy.type === 'boss' ? .5 : 2;
     this.emit('enemyHit', { ...enemy, damage });
       // Perseguicao: o limiar e verificado antes do teste de morte, entao um
       // golpe que o cruzaria e clampeado em vez de matar. Matar nao e opcao.
@@ -588,7 +620,8 @@ export class Game {
           this.stats[enemy.type === 'sentinel' ? 'miniKills' : 'normalKills']++;
           this.combo = this.comboTimer > 0 ? this.combo + 1 : 1; this.comboTimer = 4;
           this.stats.maxCombo = Math.max(this.stats.maxCombo, this.combo);
-          this.restoreHealth(this.player.vampire);
+          const bloodmoon = this.synergies.includes('bloodmoon') && this.player.hp * 2 <= this.player.maxHp;
+          this.restoreHealth(this.player.vampire + (bloodmoon ? 5 : 0));
           if (this.masteries.includes('dash')) this.player.dashCooldown = Math.max(0,this.player.dashCooldown-.6);
           if (this.masteries.includes('vampire') && this.player.hp === this.player.maxHp) this.player.ward = 1;
           this.addPickup(enemy.x, enemy.z, 'crystal', enemy.type === 'ember' ? 5 : 3);
@@ -616,14 +649,20 @@ export class Game {
     if (!this.active || flame.enemy) return;
     const targets = [...this.enemies, ...(this.boss ? [this.boss] : [])];
     const hit = targets.filter(e => !flame.hit.has(e.id) && flame.cells.some(c => c.x === e.x && c.z === e.z));
-    for (const enemy of hit) { flame.hit.add(enemy.id); this.damageEnemy(enemy,flame.damage); }
+    for (const enemy of hit) {
+      flame.hit.add(enemy.id);
+      const far = flame.origin && this.synergies.includes('longshot') && Math.max(Math.abs(enemy.x-flame.origin.x),Math.abs(enemy.z-flame.origin.z)) >= 3;
+      this.damageEnemy(enemy, flame.damage + (far ? 2 : 0));
+    }
     const chain = this.skillLevels.chain || 0;
     if (chain && hit.length && !flame.secondary && this.active) {
       let source = hit[0]; const used = new Set(hit.map(e=>e.id));
-      for (let i=0;i<(chain >= 5 ? 5 : 2);i++) {
+      const awakened = this.masteries.includes('chain'), polar = this.synergies.includes('thunder');
+      for (let i=0;i<(awakened ? 5 : 2);i++) {
         const target = targets.filter(e => e.hp > 0 && !used.has(e.id) && distance(source,e)<=3 && this.reachableWithin(source,e,3)).sort((a,b)=>distance(source,a)-distance(source,b))[0];
         if (!target || !this.active) break;
-        used.add(target.id); this.damageEnemy(target,chain);
+        used.add(target.id); this.damageEnemy(target,(awakened ? 5 : chain) + (polar ? 1 : 0));
+        if (polar && !target.champion && target.type !== 'boss') target.frozen = Math.max(target.frozen || 0, 1);
         this.emit('chainArc', { from: {x:source.x,z:source.z}, x:target.x,z:target.z }); source=target;
       }
     }
@@ -635,6 +674,7 @@ export class Game {
         this.anchors = this.anchors.filter(a=>a!==anchor);
         if (this.boss) {
           this.boss.stagger=4; this.boss.castTimer=0; this.boss.attackCooldown=1.2;
+          this.boss.recovery=0; this.boss.exposed=0;
           // Anchors stay the strongest counter-play: they also break the combo.
           this.boss.comboQueue=[]; this.boss.retreat=0;
           this.warnings=this.warnings.filter(w=>w.bossId!==this.boss.id);
@@ -732,6 +772,7 @@ export class Game {
     for (const [dx, dz] of [[0,0], ...DIRS]) blocked.add(`${p.x+dx},${p.z+dz}`);
     for (let z = cz - 2; z <= cz + 2; z++) for (let x = cx - 2; x <= cx + 2; x++) blocked.add(`${x},${z}`);
     for (const b of this.bombs) blocked.add(`${b.x},${b.z}`);
+    for (const enemy of this.enemies) blocked.add(`${enemy.x},${enemy.z}`);
     for (const item of this.pickups) blocked.add(`${item.x},${item.z}`);
 
     // Assinatura como esqueleto, semente como carne.
@@ -777,36 +818,44 @@ export class Game {
     const grudge = !!this.expedition?.routed?.includes(this.stage.worldIndex);
     const hp = Math.ceil((14 + this.round * 4) * this.challenge.hp * (grudge ? 1.35 : 1));
     this.boss = { id: this.nextId++, x, z, type: 'boss', variant: this.biome.guardian || this.biome.id, name: this.biome.boss, hp, maxHp: hp, cooldown: 3.2, attackCooldown: 4, hitFlash: 0, attackIndex: 0, enraged: false };
-    Object.assign(this.boss, { phase: 1, lastMove: null, comboQueue: [], signatureBeat: 0, riteCounter: grudge ? 2 : 3, retreat: 0, dodgeCooldown: 0, grudge });
+    Object.assign(this.boss, { phase: 1, lastMove: null, cycle: [], comboQueue: [], signatureBeat: 0, riteCounter: grudge ? 2 : 3, retreat: 0, dodgeCooldown: 0, grudge });
     this.boss.entranceTimer = .5; this.boss.intent = 'spawn';
     if (this.stage.kind === 'duel') this.hazardDirector = directorFor(this.biome, this.hazardField);
     this.spawnClock = this.spawnInterval;
     this.emit('boss');
   }
   openBossArena() { queueArenaRite(this, { entrance: true }); }
-  bossAttack() {
+  bossAttack(delay = 0) {
     if (!this.boss) return null;
     const p = this.player, b = this.boss;
     // Rites stay on their own clock so the arena keeps opening routes and
     // replanting anchors between the guardian's own patterns.
-    if (--b.riteCounter <= 0 && queueArenaRite(this)) { b.riteCounter = b.phase >= 3 ? 2 : 3; return null; }
-    const repertoire = movesFor(this.biome.id);
+    if (!b.comboQueue.length && --b.riteCounter <= 0 && queueArenaRite(this)) { b.riteCounter = b.phase >= 3 ? 2 : 3; return null; }
     let chosen = chooseBossMove(this, b), at = chosen.teleport ? landingSite(this, b) : null, cells = chosen.build(this, b, p, at);
     // A dash with no room and a rift with no landing fall back to the opening
     // pattern instead of firing an empty, unreadable warning.
-    if (cells.length < (chosen.dash ? 2 : 1)) { chosen = repertoire[0]; at = null; cells = chosen.build(this, b, p, null); }
+    if (cells.length < (chosen.dash ? 2 : 1)) {
+      const basic = bossRepertoire(this, b).filter(m => !m.signature && !m.dash && !m.teleport);
+      chosen = basic.find(m => m.id !== b.lastMove) || basic[0]; at = null;
+      cells = chosen.build(this, b, p, null);
+    }
     if (!cells.length) cells = [{ x: p.x, z: p.z }];
-    const duration = bossTelegraph(this, b, chosen);
-    const path = chosen.dash ? cells.slice() : null;
+    const duration = bossTelegraph(this, b, chosen) + delay;
     cells = carveSafeHouse(this, cells, duration);
+    if (!cells.length) return null;
     b.attackIndex++; b.lastMove = chosen.id;
+    if (!chosen.signature && !b.cycle.includes(chosen.id)) b.cycle.push(chosen.id);
     if (chosen.combo && b.phase >= 2 && this.round >= 4) b.comboQueue = [chosen.combo];
     // Self-centred finishers need room: the guardian backs off right after casting.
     if (chosen.keepAway && Math.abs(b.x - p.x) + Math.abs(b.z - p.z) < 4) b.retreat = 1.2;
     b.castTimer = duration; b.castTarget = { x: p.x, z: p.z }; b.intent = 'cast';
-    const warning = { id: this.nextId++, bossId: b.id, cells, timer: duration, duration, move: chosen.id, origin: { x: p.x, z: p.z } };
-    if (path) warning.path = path;
-    if (chosen.teleport && at) warning.landing = { ...at };
+    const warning = { id: this.nextId++, bossId: b.id, cells, timer: duration, duration, move: chosen.id, name: chosen.name, origin: { x: p.x, z: p.z } };
+    if (chosen.dash) {
+      // A safety cut must not turn a lane into an unmarked jump.
+      const gap = cells.findIndex((c,i) => distance(c, b) !== i + 1);
+      warning.path = gap < 0 ? cells.slice() : cells.slice(0, gap);
+    }
+    if (chosen.teleport && at && cells.some(c => c.x === at.x && c.z === at.z)) warning.landing = { ...at };
     if (chosen.signature) warning.signature = true;
     this.warnings.push(warning);
     this.emit('warning', { id: b.id, cells, duration, name: chosen.name, move: chosen.id, phase: b.phase, signature: !!chosen.signature });
@@ -839,9 +888,11 @@ export class Game {
     this.stats.bossStartedAt = this.totalTime;
     const champion = this.spawnEnemy('sentinel');
     if (!champion) { this.phase = 'playing'; return; }
+    placeChampion(this, champion);
     const scale = 1 + (this.round - 1) * .12;
     champion.maxHp = Math.ceil(28 * scale * this.challenge.hp);
     champion.hp = champion.maxHp; champion.champion = true; champion.name = this.biome.champion || 'CAMPEÃO DA FENDA';
+    champion.attackIndex = 0; champion.castCooldown = 2.2;
     this.champion = champion; this.miniSpawned = true;
     this.spawnClock = this.spawnInterval;
     this.emit('champion', champion);
@@ -891,31 +942,15 @@ export class Game {
     else this.pendingLevels = Math.max(0, this.pendingLevels - 1);
     this.phase = 'upgrade'; this.rollOffers(); this.emit('upgrade'); return true;
   }
-  rollOffers() {
-    const available = SKILLS.filter(s => (this.skillLevels[s.id] || 0) < tetoDe(this, s) && (s.id !== 'heal' || this.player.hp < this.player.maxHp));
-    if (!available.length) available.push(SKILLS.find(s => s.id === 'heal'));
-    this.offers = [];
-    // A vaga do juramento vem antes de tudo. Enquanto a jurada nao desperta,
-    // ela ocupa uma das tres -- e a unica forma medida de a maestria acontecer:
-    // com a continuacao por peso sozinha, um piloto dedicado despertava em 23%
-    // das partidas. Ver src/oath.js.
-    const jurada = vagaReservada(this.oath, available);
-    if (jurada) { this.offers.push(jurada); available.splice(available.indexOf(jurada), 1); }
-    // One continuation plus two discoveries makes a five-pick build achievable.
-    const owned = jurada ? [] : available.filter(s=>s.mastery && this.skillLevels[s.id] > 0 && this.skillLevels[s.id] < 5);
-    if (owned.length) {
-      const weighted = owned.flatMap(s=>Array.from({length:this.skillLevels[s.id]},()=>s));
-      const chosen=weighted[Math.floor(this.random()*weighted.length)];
-      this.offers.push(chosen); available.splice(available.indexOf(chosen),1);
-    }
-    while (available.length && this.offers.length < 3) this.offers.push(available.splice(Math.floor(this.random() * available.length), 1)[0]);
-  }
+  rollOffers() { this.offers = draftSkills(this); }
   reroll() {
-    if (this.phase !== 'upgrade' || this.crystals < 6) return false;
-    this.crystals -= 6; this.rollOffers(); this.emit('upgrade'); return true;
+    if (!this.canReroll) return false;
+    this.crystals -= this.rerollCost; this.rerolls++;
+    this.offers = draftSkills(this, true); this.emit('upgrade'); return true;
   }
   chooseSkill(id) {
     if (this.phase !== 'upgrade' || !this.offers.some(s => s.id === id)) return false;
+    const pair = synergyFor(this, id);
     this.skillLevels[id] = (this.skillLevels[id] || 0) + 1;
     this.stats.choices++;
     const p = this.player;
@@ -939,7 +974,7 @@ export class Game {
       case 'shrapnel': if (this.skillLevels.shrapnel % 2 === 0) p.damage++; break;
       case 'ward': p.ward = 1; this.wardTimer = Math.max(6,20-this.skillLevels.ward*2); break;
     }
-        this.phase = this.upgradeReturn;
+    this.phase = this.upgradeReturn;
     const skill = skillById(id);
     this.emit('skill', { id, color: skill.color });
     if (viraJuramento(this.stats.choices, this.oath, skill)) {
@@ -947,6 +982,10 @@ export class Game {
       this.emit('oath', { id, name: skill.name, mastery: skill.mastery, color: skill.color, x: p.x, z: p.z });
     }
     if (this.oath && id !== this.oath && !this.masteries.includes(this.oath)) this.oathBroken = true;
+    if (pair) {
+      this.synergies.push(pair.id);
+      this.emit('synergy', { ...pair, x:p.x, z:p.z });
+    }
     if (skill.mastery && this.skillLevels[id] === despertaEm(this, id) && !this.masteries.includes(id)) {
       this.masteries.push(id);
       if (id==='power') { p.fire='azure'; p.damage+=2; }
@@ -989,7 +1028,42 @@ export class Game {
       const z = 1 + Math.floor(this.random() * (this.height - 2));
       for (let x = 1; x < this.width - 1; x++) if (this.tile(x, z) === 0) cells.push({ x, z });
     }
-    if (cells.length) { this.warnings.push({ id: this.nextId++, cells, timer: this.stage.worldIndex >= 3 ? 2 : 1.65, environment: true, effect: this.biome.id === 'frost' ? 'snare' : null }); this.emit('hazard', { cells }); }
+    const duration = this.stage.worldIndex >= 3 ? 2 : 1.65;
+    const marked = carveSafeHouse(this, cells, duration);
+    if (marked.length) {
+      this.warnings.push({ id: this.nextId++, cells:marked, timer:duration, duration, environment:true, effect:this.biome.id === 'frost' ? 'snare' : null });
+      this.emit('hazard', { cells:marked, duration });
+    }
+  }
+  castAtPlayer(enemy) {
+    const { type, champion } = enemy;
+    // One support cast at a time under the big patterns. A second identical
+    // mark adds no information and can hide the timer of the first.
+    if (!champion && (this.frenzy || this.finale) && this.warnings.some(w => w.caster && !w.champion)) {
+      enemy.castCooldown = .6; return;
+    }
+    const p = this.player, pulse = champion && enemy.attackIndex % 2 === 1;
+    const duration = champion ? Math.max(1.4, 1.9 - this.stage.worldIndex * .1) : type === 'spore' || type === 'weaver' ? 1.8 : 1.3;
+    const cells = pulse ? pulseCells(this, (enemy.attackIndex + 1) / 2) : [{ x:p.x, z:p.z }];
+    if (!pulse && (type === 'spore' || type === 'sentinel')) {
+      for (const [dx,dz] of DIRS) if (!this.tile(p.x + dx, p.z + dz)) cells.push({ x:p.x+dx, z:p.z+dz });
+    }
+    const marked = carveSafeHouse(this, cells, duration);
+    if (!marked.length) { enemy.castCooldown = .6; return; }
+    const warning = {
+      id:this.nextId++, caster:enemy.id, cells:marked, timer:duration, duration,
+      effect:type === 'weaver' ? 'snare' : null, damage:type === 'spore' ? 16 : 25,
+    };
+    if (champion) {
+      warning.champion = enemy.id;
+      warning.name = pulse ? FRENZIES[this.biome.id].name : 'MARCA DO CAMPEÃO';
+      enemy.attackIndex++; enemy.castTimer = duration;
+      this.emit('warning', { id:enemy.id, champion:true, name:warning.name, cells:marked, duration });
+    }
+    this.warnings.push(warning);
+    enemy.castCooldown = champion ? (enemy.hp <= enemy.maxHp / 2 ? 4 : 5) : type === 'wisp' ? 4 : type === 'sentinel' ? 5 : 6;
+    enemy.cooldown = champion ? duration + 1 : 1.3; enemy.intent = 'cast';
+    this.emit('enemyCast', enemy);
   }
   specialEnemy(enemy, dt) {
     if (enemy.type === 'mimic' && !enemy.awake) {
@@ -1012,10 +1086,7 @@ export class Game {
       }
     }
     if (['spore', 'weaver'].includes(enemy.type) && enemy.castCooldown <= 0 && distance(enemy, this.player) < 9) {
-      const cells = [{ x: this.player.x, z: this.player.z }];
-      if (enemy.type === 'spore') for (const [dx, dz] of DIRS) if (this.tile(this.player.x + dx, this.player.z + dz) === 0) cells.push({ x: this.player.x + dx, z: this.player.z + dz });
-      this.warnings.push({ id: this.nextId++, cells, timer: 1.8, effect: enemy.type === 'weaver' ? 'snare' : null, damage: 16 });
-      enemy.castCooldown = 6; enemy.cooldown = 1.3; enemy.intent = 'cast'; this.emit('enemyCast', enemy);
+      this.castAtPlayer(enemy);
     }
     return false;
   }
@@ -1036,15 +1107,18 @@ export class Game {
     this.comboTimer = Math.max(0, this.comboTimer - dt); if (!this.comboTimer) this.combo = 0;
     const p = this.player;
     p.slow = Math.max(0, (p.slow || 0) - dt);
-    p.invincible = Math.max(0, p.invincible - dt); p.moveCooldown = Math.max(0, p.moveCooldown - dt); p.dashCooldown = Math.max(0, p.dashCooldown - dt);
+    p.invincible = Math.max(0, p.invincible - dt); p.moveCooldown = Math.max(0, p.moveCooldown - dt); p.dashCooldown = Math.max(0, p.dashCooldown - dt * (this.frenzy ? 2 : 1));
     if (this.phase === 'playing') {
       this.elapsed = Math.min(ROUND_SECONDS, this.elapsed + dt);
-      if (this.elapsed >= ROUND_SECONDS) this.stage.kind === 'hunt' ? this.spawnChampion() : this.spawnBoss();
+      if (this.elapsed >= ROUND_SECONDS) {
+        this.frenzy = null; this.warnings = this.warnings.filter(w => !w.frenzy);
+        this.stage.kind === 'hunt' ? this.spawnChampion() : this.spawnBoss();
+      } else tickFrenzy(this, dt);
     }
     this.stepHazards(dt);
     this.checkArenaCleared();
     this.hazardClock -= dt;
-    if (this.hazardClock <= 0) { this.hazardClock = Math.max(5, 12 - this.stage.local); this.environmentAttack(); }
+    if (this.hazardClock <= 0) { this.hazardClock = Math.max(5, 12 - this.stage.local); if (!this.frenzy) this.environmentAttack(); }
     this.spawnClock -= dt;
     if (this.spawnClock <= 0) {
       this.spawnClock = this.spawnInterval;
@@ -1065,7 +1139,7 @@ export class Game {
       b.fuse -= dt;
       // O Ferrao troca o pavio por um gatilho de contato. Uma linha aqui e todo
       // o custo dele -- plantBomb continua sem saber que selos existem.
-      if (b.sting && this.enemies.some(e => Math.abs(e.x - b.x) + Math.abs(e.z - b.z) <= 1)) { this.explode(b); continue; }
+      if (b.sting && (this.enemies.some(e => distance(e, b) <= 1) || this.boss && distance(this.boss, b) <= 1)) { this.explode(b); continue; }
       if (b.fuse <= 0) this.explode(b);
     }
     this.sigilCooldown = Math.max(0, (this.sigilCooldown || 0) - dt);
@@ -1081,13 +1155,17 @@ export class Game {
       enemy.castCooldown = Math.max(0, (enemy.castCooldown ?? 4) - dt);
       enemy.frozen = Math.max(0,(enemy.frozen||0)-dt);
       enemy.stagger = Math.max(0,(enemy.stagger||0)-dt);
+      if (enemy.champion) {
+        enemy.castTimer = Math.max(0, (enemy.castTimer || 0) - dt);
+        enemy.recovery = Math.max(0, (enemy.recovery || 0) - dt);
+        if (!enemy.recovery) enemy.exposed = 0;
+        if (enemy.recovery || this.warnings.some(w => w.champion === enemy.id)) continue;
+      }
       if (enemy.frozen > 0 || enemy.stagger > 0) continue;
       if (this.specialEnemy(enemy, dt)) continue;
-      if ((enemy.type === 'wisp' || enemy.type === 'sentinel') && enemy.castCooldown <= 0 && distance(enemy, p) < 9) {
-        const cells = [{ x: p.x, z: p.z }];
-        if (enemy.type === 'sentinel') for (const [dx, dz] of DIRS) if (this.tile(p.x + dx, p.z + dz) === 0) cells.push({ x: p.x + dx, z: p.z + dz });
-        this.warnings.push({ id: this.nextId++, cells, timer: 1.3 });
-        enemy.castCooldown = enemy.type === 'wisp' ? 4 : 5; enemy.cooldown = 1.3; enemy.intent = 'cast'; this.emit('enemyCast', enemy);
+      if ((enemy.type === 'wisp' || enemy.type === 'sentinel') && enemy.castCooldown <= 0 && (enemy.champion || distance(enemy, p) < 9)) {
+        this.castAtPlayer(enemy);
+        if (enemy.champion && enemy.castTimer) continue;
       }
       enemy.chargeCooldown = Math.max(0, (enemy.chargeCooldown || 0) - dt);
       if (enemy.windup > 0) {
@@ -1119,14 +1197,22 @@ export class Game {
       const b = this.boss, phase = bossPhaseFor(b);
       // Three real acts instead of one fury flip: each threshold wipes the
       // pending marks, reopens the arena (fresh anchors) and resets the rhythm.
-      if (phase > b.phase && !b.stagger && !b.frozen) {
-        b.phase = phase; b.comboQueue = []; b.lastMove = null; b.signatureBeat = 0; b.retreat = 0;
-        b.castTimer = 0; b.recovery = 0; b.attackCooldown = phase >= 3 ? 1.1 : 1.6;
-        this.warnings = []; queueArenaRite(this);
+      if (phase > b.phase && (phase === 3 || (!b.stagger && !b.frozen))) {
+        b.phase = phase; b.comboQueue = []; b.cycle = []; b.lastMove = null; b.signatureBeat = 0; b.retreat = 0;
+        b.castTimer = 0; b.recovery = 0; b.exposed = 0; b.attackCooldown = phase >= 3 ? 1.1 : 1.6;
+        b.riteCounter = 3;
+        this.warnings = []; queueArenaRite(this, {desperation:phase === 3});
         if (!b.enraged) { b.enraged = true; this.emit('bossEnraged', b); }
         this.emit('bossPhase', { id: b.id, x: b.x, z: b.z, phase, label: PHASE_LABELS[phase], name: b.name, hp: b.hp, maxHp: b.maxHp, color: this.biome.color });
+        if (phase === 3) {
+          // Let a strong build see the finisher and still beat it to the
+          // punch. Never gate HP or spend a second of the anchor reward.
+          b.entranceTimer = 0;
+          this.bossAttack(Math.max(b.stagger || 0, b.frozen || 0));
+          b.attackCooldown = bossRhythm(this, b);
+        }
       }
-      if (!b.stagger && !b.frozen && !b.entranceTimer && !b.castTimer && !b.recovery) {
+      if (!b.stagger && !b.frozen && !b.entranceTimer && !b.castTimer && !b.recovery && !this.warnings.some(w => w.bossId === b.id)) {
         b.attackCooldown -= dt;
         // The beat is read after the attack, so a pattern that just linked a
         // follow-up gets the fast second half of its combo.
@@ -1136,18 +1222,29 @@ export class Game {
     for (const w of [...this.warnings]) {
       w.timer -= dt;
       if (w.timer <= 0) {
+        if (w.champion && this.champion?.id === w.champion) {
+          Object.assign(this.champion, {castTimer:0, recovery:1.25, exposed:1, intent:'recover'});
+        }
         if (w.bossId) {
           if (!this.boss || this.boss.id !== w.bossId) continue;
           // Desperation buys a longer counter-attack window: the bigger the
           // telegraph the player just read, the wider the opening it earns.
-          this.boss.castTimer=0; this.boss.recovery = w.signature ? 1.5 : this.boss.phase >= 3 ? .95 : .65; this.boss.cooldown=this.boss.recovery;
+          this.boss.castTimer=0;
+          this.boss.recovery = w.signature ? 2.25 : this.boss.phase >= 3 ? .95 : .65;
+          this.boss.exposed = w.damage === 0 ? 0 : w.signature ? 2 : 1;
+          this.boss.cooldown=this.boss.recovery;
           if(w.breach) for(const c of w.cells){this.grid[c.z][c.x]=0;this.emit('clear',c);}
-          this.emit('bossImpact',{id:this.boss.id,x:this.boss.x,z:this.boss.z,cells:w.cells,color:this.biome.color});
+          const parry = interceptBossMove(this, w);
+          this.emit('bossImpact',{id:this.boss.id,x:this.boss.x,z:this.boss.z,cells:w.cells,color:this.biome.color,move:w.move,signature:w.signature,damage:w.damage});
+          if (w.move === 'touch') this.emit('bossTouch',{ id:this.boss.id,...w.cells[0],color:this.biome.color });
           resolveBossMove(this, w);
+          if (parry) this.emit('bossStagger',{id:this.boss.id,x:this.boss.x,z:this.boss.z,parry:true});
         }
+        if (!w.cells.length) continue;
         if (w.rite) { resolveArenaRite(this,w); if (!w.damage) continue; }
         const flame = { id: this.nextId++, cells: w.cells, life: .65, damage: w.damage ?? 25, effect: w.effect, hit: new Set(), enemy: true, fire: this.stage.worldIndex >= 2 ? 'spectral' : 'normal' };
         this.flames.push(flame); this.applyFlame(flame);
+        if (w.frenzy && this.active) strikeHorde(this, w.cells);
         this.emit(w.effect === 'snare' ? 'webBurst' : 'enemyExplosion', { cells: w.cells });
       }
     }

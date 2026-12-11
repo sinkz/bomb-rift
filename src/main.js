@@ -1,10 +1,12 @@
+import { guideMarkup } from './field-guide.js';
+import { navigateMenu } from './menu-navigation.js';
 import { lifeShop } from './expedition-ui.js';
 import { SCORE_VERSION } from '../shared/scoring.js';
 import { masteryProgress } from './skills.js';
 import './mastery.css';
-import { pixelIcon, applyPixelIcons, portraitArt } from './pixel-art.js';
+import { pixelIcon, applyPixelIcons } from './pixel-art.js';
 import './pixel-art.css';
-import { formatNumber, t, setHTML, setText, setAttr, insertHTML, getLocale, setLocale, localeTag, languagePicker } from './i18n.js';
+import { t, setHTML, setText, insertHTML, getLocale, setLocale, languagePicker } from './i18n.js';
 import '@fontsource/oxanium/latin-500.css';
 import '@fontsource/oxanium/latin-600.css';
 import '@fontsource/oxanium/latin-700.css';
@@ -25,16 +27,17 @@ import { criarPlayerMark } from './player-mark.js';
 import { criarHitDirection } from './hit-direction.js';
 import { criarThrowFX } from './throw-fx.js';
 import { criarMasteryFX } from './mastery-fx.js';
-import { momentoDeJurar } from './oath.js';
+import { draftMarkup, synergyList } from './draft.js';
 import { criarSigilFX } from './sigil-fx.js';
 import { Sound } from './audio.js';
 import { REFUGE_TRACKS } from './refuge-tracks.js';
 import '@fontsource/silkscreen/latin-400.css';
 import { GameHud } from './hud.js';
-import { skillArt, skillPreview } from './skill-art.js';
+import { stageClock } from './battle-signals.js';
+import { skillArt } from './skill-art.js';
 import { Atlas } from './atlas.js';
 import { relicById, CAMPAIGN_LENGTH, STAGES_PER_WORLD, stageFor } from './campaign.js';
-import { normalizeMeta } from './legacy.js';
+import { normalizeMeta, rewardsReady } from './legacy.js';
 import { Refuge, resourceCost } from './refuge.js';
 import { LocalRanking } from './ranking.js';
 import { GlobalRanking } from './global-ranking.js';
@@ -48,6 +51,16 @@ import './i18n.css';
 import './pixel-interface.css';
 import './expedition.css';
 import './ranking-view.css';
+import '@fontsource/barlow-condensed/latin-900-italic.css';
+import '@fontsource/barlow-condensed/latin-800-italic.css';
+import '@fontsource/barlow/latin-800.css';
+import './overdrive.css';
+import './guardian-atlas.css';
+import './constellation.css';
+import './workshop.css';
+import './draft.css';
+import './battle.css';
+import './results.css';
 
 const ICONS = { Bomb, Flame, Expand, Heart, Wind, Magnet, Timer, Zap, HeartPulse, Droplets, ArrowUpRight, ArrowRight, ChevronRight, Gem, Skull, Trophy, Swords, Shield, LockKeyhole, Plus, Volume2, VolumeX, Maximize, Minimize, Settings2, Pause, Play, X, RotateCcw, BookOpen, Sparkles, CircleHelp, MoveUp, MoveDown, MoveLeft, MoveRight, Check, Target, Infinity: InfinityIcon, Crosshair, Sprout };
 const icon = pixelIcon;
@@ -61,55 +74,46 @@ const ranking = new LocalRanking(rankingStorage); let lastRunScore = null;
 // Stage-only records remain stored under the old key; campaign scores have their own season.
 ranking.records = ranking.records.filter(row => row.version === SCORE_VERSION && row.report?.kind === 'campaign');
 const globalRanking = new GlobalRanking();
-let scene, fatal = false, modalType = null, returnFocus = null, saveWarning = false;
+let scene, fatal = false, modalType = null, returnFocus = null;
 let highQuality = true, reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const avatar = portraitArt(meta.outfit);
+const DISPLAY_KEY = 'bomb-rift-display';
+try {
+  const prefs = JSON.parse(localStorage.getItem(DISPLAY_KEY) || '{}');
+  if (typeof prefs.quality === 'boolean') highQuality = prefs.quality;
+  if (typeof prefs.motion === 'boolean') reducedMotion = prefs.motion;
+} catch {}
+function saveDisplay() {
+  try { localStorage.setItem(DISPLAY_KEY, JSON.stringify({ quality:highQuality, motion:reducedMotion })); }
+  catch { toast('O navegador não permitiu salvar a evolução. Ela continuará disponível nesta sessão.'); }
+}
 
 setHTML($('#app'), `
-  <header class="site-header">
-    <a class="brand" href="#" aria-label="BOMB RIFT, início"><span class="brand-mark">${icon('Bomb')}</span><span>BOMB<span class="brand-rift">RIFT</span><small>ROGUELIKE SURVIVAL</small></span></a>
-    <nav aria-label="Navegação principal"><button class="nav-link active" data-action="explore">${icon('Crosshair')} Explorar</button><button class="nav-link" data-action="meta">${icon('Sprout')} Evolução</button><button class="nav-link" data-action="guide">${icon('BookOpen')} Como jogar</button></nav>
-    <div class="header-actions"><span class="version"><span class="status-dot"></span> V.2.3</span><span class="header-divider"></span><button class="icon-button" id="sound-button" data-action="sound" aria-label="Desativar som" title="Som">${icon('Volume2')}</button><button class="icon-button" data-action="settings" aria-label="Configurações" title="Configurações">${icon('Settings2')}</button></div>
-  </header>
   <main>
-    <section class="page-heading"><div><div class="eyebrow"><span class="little-line"></span> A MASMORRA NUNCA É A MESMA</div><h1>Uma nova run. <span>Infinitas possibilidades.</span></h1></div><div class="record"><span class="record-icon">${icon('Trophy')}</span><div><span class="micro">SEU RECORDE</span><strong id="record-round">${meta.bestRound ? `RODADA ${String(meta.bestRound).padStart(2, '0')}` : 'A HISTÓRIA É SUA'}</strong></div></div></section>
     <div class="game-layout">
       <section class="arena-card" aria-label="Arena do jogo">
         <div id="scene"></div><div id="safe-area" aria-hidden="true"></div><div class="arena-vignette"></div>
-        <div class="arena-top"><div class="arena-location"><span class="location-icon">${icon('Swords')}</span><div><span class="micro" id="round-label">EXPEDIÇÃO · RODADA 01</span><h2 id="biome-name">Ruínas do crepúsculo</h2></div></div><div class="arena-controls"><span class="live-label" id="live-label"><span class="status-dot"></span> PRONTO PARA ENTRAR</span><button class="scene-control" id="pause-button" data-action="pause" aria-label="Pausar jogo" disabled>${icon('Pause')}</button><button class="scene-control" data-action="fullscreen" aria-label="Tela cheia">${icon('Maximize')}</button></div></div>
+        <div class="arena-top"><div class="arena-controls"><button class="scene-control" id="pause-button" data-action="pause" aria-label="Pausar jogo" disabled>${icon('Pause')}</button><button class="scene-control" data-action="fullscreen" aria-label="Tela cheia">${icon('Maximize')}</button></div></div>
         <div class="round-timer"><span class="micro" id="timer-caption">O CHEFE DESPERTA EM</span><div id="timer">02<span>:</span>00</div><div class="timer-track"><span id="timer-fill"></span></div></div>
         <div class="boss-health hidden" id="boss-health"><div>${icon('Skull')}<span id="boss-name"></span><b id="boss-hp"></b></div><div class="boss-track"><span id="boss-fill"></span></div></div>
-        <div class="arena-corner-label"><span class="corner-cross">+</span><span id="biome-tag">UM LUGAR ESQUECIDO PELO TEMPO</span></div>
-        <div class="floating-message" id="floating-message" role="status"></div>
-        <div class="start-banner" id="start-banner"><div><span class="eyebrow orange">O DESCONHECIDO ESPERA</span><h3>Acenda o pavio. <span>Desafie o infinito.</span></h3><p>Destrua. Colete. Evolua. E tente voltar inteiro.</p></div><button class="primary-button" data-action="start">Iniciar expedição ${icon('ArrowUpRight')}<small>ENTER</small></button></div>
-        <div class="in-game-bottom hidden" id="in-game-bottom"><span>${icon('Gem')} Cristais alimentam sua evolução</span><div class="bomb-indicator"><span id="bomb-slots"></span><span>BOMBAS</span></div><span class="dash-indicator" id="dash-status">${icon('Zap')} ESQUIVA PRONTA</span></div>
         <div class="mobile-controls" id="mobile-controls"><div class="dpad"><button data-move="0,-1" aria-label="Mover para cima">${icon('MoveUp')}</button><button data-move="-1,0" aria-label="Mover para esquerda">${icon('MoveLeft')}</button><button data-move="0,1" aria-label="Mover para baixo">${icon('MoveDown')}</button><button data-move="1,0" aria-label="Mover para direita">${icon('MoveRight')}</button></div><div class="touch-actions"><button data-action="sigil" id="touch-sigil" class="hidden" aria-label="Usar selo">${icon('Sparkles')}</button><button data-action="dash" aria-label="Esquivar">${icon('Zap')}</button><button data-action="bomb" aria-label="Colocar bomba">${icon('Bomb')}</button></div></div>
       </section>
-      <aside class="character-panel">
-        <section class="character-section"><div class="panel-label">SEU EXPLORADOR <span class="level-pill" id="level-pill">NV. 01</span></div><div class="character-profile"><div class="avatar-wrap">${avatar}<span class="avatar-spark s1">+</span><span class="avatar-spark s2">+</span></div><div><span class="micro orange">O PEQUENO CAOS</span><h2>Faísca</h2><span class="class-badge">${icon('Bomb')} Especialista em demolição</span></div></div><div class="health-heading"><span>${icon('Heart')} Vitalidade</span><strong id="hp-label">100 <span>/ 100</span></strong></div><div class="health-track"><span id="hp-fill"></span></div><div class="xp-heading"><span id="xp-label">0 / 36 XP</span><span>PRÓXIMO NÍVEL ${icon('ChevronRight')}</span></div><div class="xp-track"><span id="xp-fill"></span></div></section>
-        <section class="resource-section"><div class="resource-item"><span class="resource-icon crystal">${icon('Gem')}</span><div><strong id="crystal-count">0</strong><span>CRISTAIS</span></div><span class="resource-plus">+</span></div><div class="resource-item"><span class="resource-icon kills">${icon('Skull')}</span><div><strong id="kill-count">0</strong><span>ABATES</span></div></div></section>
-        <section class="arsenal-section"><div class="panel-label">SEU ARSENAL <span class="subtle">01</span></div><div class="weapon-card"><span class="weapon-icon">${icon('Bomb')}</span><div><strong>Bomba de pulso</strong><span>O começo de uma bela destruição.</span></div><span class="weapon-level">I</span></div><div class="weapon-stats"><div>${icon('Flame')}<strong id="damage-stat">2</strong><span>DANO</span></div><div>${icon('Expand')}<strong id="range-stat">2</strong><span>ALCANCE</span></div><div>${icon('Bomb')}<strong id="capacity-stat">2</strong><span>BOMBAS</span></div></div></section>
-        <section class="build-section"><div class="panel-label">SUA BUILD <span id="build-count" class="subtle">0 HABILIDADES</span></div><div id="skill-list" class="skill-list"><div class="empty-build"><div class="empty-slots">${[0, 1, 2, 3].map(() => `<span>${icon('Plus')}</span>`).join('')}</div><p>Cada escolha cria um novo caminho.</p></div></div><button id="forge-button" class="forge-button" data-action="forge" disabled><span>${icon('Sparkles')} Forjar habilidade</span><span>${icon('Gem')} <b id="forge-cost">20</b></span></button></section>
-        <button class="legacy-card" data-action="meta"><span class="legacy-icon">${icon('Sprout')}</span><span><strong>O fim também é um começo.</strong><small>Evoluções permanentes ${icon('ArrowUpRight')}</small></span></button>
-      </aside>
     </div>
-    <footer class="game-footer"><div class="keyboard-guide"><span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Mover</span><span><kbd class="space-key">ESPAÇO</kbd> Bomba</span><span><kbd>SHIFT</kbd> Esquiva</span><span><kbd>E</kbd> Evoluir</span><span><kbd>ESC</kbd> Pausar</span></div><span class="endless-label">${icon('Infinity')} SEM FIM. SEM DUAS RUNS IGUAIS.</span></footer>
   </main>
   <div class="modal-root hidden" id="modal-root"></div><div class="toast" id="toast" role="status"></div>
 `);
-const refuge = new Refuge(meta, { avatar, icon });
-const hud = new GameHud(game, { icon, icons, avatar });
+const refuge = new Refuge(meta, { icon });
+const hud = new GameHud(game, { icon, icons });
 const atlas = new Atlas(game, { icon, icons, bossSources });
-const launch = new LaunchScreen(game, atlas, ranking, { icon, icons, avatar }); launch.show();
-launch.globalRanking = globalRanking;
-globalRanking.init().then(() => launch.refreshGlobal());
+const launch = new LaunchScreen(game, atlas, ranking, { icon, icons }); launch.show();
+globalRanking.init();
+document.addEventListener('menu-move', () => sound.play('uiMove'));
 document.addEventListener('difficulty-change', () => { saveMeta(); updateHud(); });
-document.addEventListener('guardian-taunt', () => { sound.init(); sound.play('boss'); });
+document.addEventListener('guardian-taunt', () => { sound.init(); sound.play('boss', {world:atlas.stage.world.id}); });
 document.body.classList.toggle('reduced-motion', reducedMotion);
 insertHTML(document.body, 'beforeend', '<div class="relic-notice" id="relic-notice" role="status"></div>');
 icons();
 
-function saveMeta() { try { localStorage.setItem('bomb-rift-v1', JSON.stringify(meta)); } catch { saveWarning = true; toast('O navegador não permitiu salvar a evolução. Ela continuará disponível nesta sessão.'); } }
+function saveMeta() { try { localStorage.setItem('bomb-rift-v1', JSON.stringify(meta)); } catch { toast('O navegador não permitiu salvar a evolução. Ela continuará disponível nesta sessão.'); } }
 function toast(text) { setText($('#toast'), text); $('#toast').classList.add('visible'); clearTimeout(toast.timer); toast.timer = setTimeout(() => $('#toast').classList.remove('visible'), 3300); }
 function announce(text, kind = '') { hud.notice(text, '', kind === 'danger' ? '#ff8e9c' : '#ffd39b'); }
 function claimRun() { if (game.claimResult()) { lastRunScore = ranking.record(game); if (lastRunScore) globalRanking.finish(lastRunScore); saveMeta(); } }
@@ -117,7 +121,9 @@ function claimRun() { if (game.claimResult()) { lastRunScore = ranking.record(ga
 function runEnded() { return !!lastRunScore?.report; }
 function legacyResultCard() {
   const result = game.result?.legacy; if (!result) return '';
-  return `<div class="legacy-result"><div class="recipe-cost">${resourceCost(result.materials, '+')}</div><span>+${result.xp} EXP DE EXPLORADOR <b>${result.rankedUp ? 'NOVO RANQUE ' : 'RANQUE '}${result.rank}</b></span><small>Materiais e experiência ficam com você.</small></div>`;
+  const gained = Object.entries({ shards:game.result.shards, ...result.materials }).filter(([,n]) => n > 0);
+  const resources = gained.length ? `<div class="recipe-cost">${resourceCost(Object.fromEntries(gained), '+')}</div>` : '';
+  return `<div class="legacy-result">${resources}<span>+${result.xp} EXP DE EXPLORADOR <b>${result.rankedUp ? 'NOVO RANQUE ' : 'RANQUE '}${result.rank}</b></span><small>Recursos e experiência ficam com você.</small>${rewardsReady(meta) ? '<button class="cache-ready" data-action="contracts">✦ Resgatar recompensas</button>' : ''}</div>`;
 }
 function closeModal() { $('#modal-root').classList.add('hidden'); setHTML($('#modal-root'), ''); modalType = null; document.querySelectorAll('#app > main, #launch, #atlas').forEach(el => el.inert = el.hidden); returnFocus?.focus?.(); }
 function modal(type, content, { wide = false, closable = true } = {}) {
@@ -140,37 +146,41 @@ function start() {
   if (fatal) return;
   const fresh = !game.expedition || game.expedition.ended;
   if (!game.start(fresh ? 1 : atlas.selected)) return;
+  clearCelebration();
   if (fresh) globalRanking.begin(1, game.difficulty);
   clearTimeout(toast.timer); $('#toast').classList.remove('visible');
   closeModal(); sound.init(); launch.hide(); atlas.hide(); keys.clear(); scene.preview?.clear(); lastRunScore = null;
-  $('#start-banner').classList.add('hidden'); $('#in-game-bottom').classList.remove('hidden');
   $('#mobile-controls').classList.add('running'); $('#pause-button').disabled = false;
-  updateBuild(); updateHud(); scene.resize(); announce(`${game.stage.name.toUpperCase()} · ${game.biome.boss} ESTÁ OBSERVANDO`);
+  updateHud(); scene.resize(); announce(`${game.stage.name.toUpperCase()} · ${game.biome.boss} ESTÁ OBSERVANDO`);
 }
 function returnToMap() {
-  claimRun(); closeModal(); keys.clear(); touchMove = null; launch.hide();
+  clearCelebration(); claimRun(); closeModal(); keys.clear(); touchMove = null; launch.hide();
   game.returnToMap(); atlas.show(meta.unlockedStage || 1);
-  $('#mobile-controls').classList.remove('running'); $('#relic-notice').classList.remove('visible'); updateBuild(); updateHud();
+  $('#mobile-controls').classList.remove('running'); $('#relic-notice').classList.remove('visible'); updateHud();
 }
 function showRelic(id) {
   const r = relicById(id); hud.notice(r.name, `${r.rarity} · EQUIPADA`, r.color, 'relic-' + r.id);
 }
-function pauseForModal() { if (game.active) game.pause(); }
+let fromPause = false;
+function pauseForModal() {
+  if (modalType === 'pause') fromPause = true;
+  else if (!modalType) fromPause = false;
+  if (game.active) game.pause();
+}
 function showPause() {
-  modal('pause', `<div class="modal-emblem">${icon('Pause')}</div><span class="eyebrow orange">RESPIRE. O CAOS PODE ESPERAR.</span><h2 id="modal-title">Pavio em pausa.</h2><p>A sua expedição está exatamente onde você deixou.</p><button class="primary-button full-width" data-action="resume">Continuar expedição ${icon('Play')}</button>${lifeShop(game)}<button class="text-button" data-action="guide">Relembrar os controles</button><button class="text-button" data-action="abandon">Encerrar tentativa e ver pontuação</button>`, { closable: true });
+  modal('pause', `<div class="modal-emblem">${icon('Pause')}</div><span class="eyebrow orange">RESPIRE. O CAOS PODE ESPERAR.</span><h2 id="modal-title">Pavio em pausa.</h2><p>A sua expedição está exatamente onde você deixou.</p><button class="primary-button full-width" data-action="resume">Continuar expedição ${icon('Play')}</button>${lifeShop(game)}<div class="pause-links"><button class="text-button" data-action="guide">Como jogar</button><button class="text-button" data-action="settings">Opções</button></div><button class="text-button" data-action="abandon">Encerrar tentativa e ver pontuação</button>`, { closable: true });
 }
 function showGuide() {
   pauseForModal();
-  modal('guide', `<span class="eyebrow orange">MANUAL DO PEQUENO CAOS</span><h2 id="modal-title">Um pavio. Muitas possibilidades.</h2><p>Sobreviva por <b>2 minutos</b>, derrote o chefe e atravesse a próxima fenda. A masmorra muda, a dificuldade aumenta e cada fase começa com uma build nova. Suas melhorias permanentes ficam.</p><div class="guide-grid"><div><span>${icon('Bomb')}</span><h3>Abra o caminho</h3><p>Bombas explodem em cruz. Caixas são destruídas, pedras bloqueiam o fogo e outras bombas explodem em cadeia. <b>Suas explosões também machucam você.</b></p></div><div><span>${icon('Gem')}</span><h3>Transforme o caos</h3><p>Recolha cristais para ganhar XP. Cada nível dá uma habilidade grátis. Use cristais para forjar outras escolhas com <b>E</b>.</p></div><div><span>${icon('Zap')}</span><h3>Tenha uma saída</h3><p>Use <b>Shift</b> para avançar até 3 casas na direção em que está olhando, com invulnerabilidade breve. Paredes bloqueiam a esquiva.</p></div><div><span>${icon('Skull')}</span><h3>Encare o guardião</h3><p>Quando o tempo terminar, o chefe aparece. Fuja das casas vermelhas e use bombas. A vitória desbloqueia a próxima fase e salva essências. Volte ao atlas para investir no seu legado.</p></div></div><div class="guide-controls"><span><kbd>W A S D</kbd> ou <kbd>↑ ← ↓ →</kbd> mover pela grade</span><span><kbd>ESPAÇO</kbd> colocar bomba</span><span><kbd>ESC / P</kbd> pausar</span></div><p class="small-note">Cada 5 abates rendem 1 essência. Minichefes rendem 3, uma relíquia e um núcleo para coletar. Cada fase mostra a recompensa do seu guardião no atlas. A cada duas caixas ou três abates, colete sucata. Use essências, sucata e núcleos no Refúgio: talentos, equipamentos e tinturas ficam para as próximas fases. Complete contratos para ganhar recursos extras. O progresso é salvo neste navegador.</p><button class="primary-button full-width" data-action="close-modal">Entendi. Vamos nessa. ${icon('ArrowRight')}</button>`, { wide: true });
+  modal('guide', guideMarkup(), { wide: true });
 }
 function showUpgrade() {
-  const jurando = momentoDeJurar(game);
-  modal('upgrade', `<div class="upgrade-sigil">${icon('Sparkles')}</div><span class="eyebrow orange">${jurando ? 'O JURAMENTO · ESCOLHA COM QUEM VOCÊ FICA' : game.upgradeCost ? 'A FORJA RESPONDEU AO SEU CHAMADO' : `NÍVEL ${game.level} · PODER DESPERTADO`}</span><h2 id="modal-title">${jurando ? 'A quem você jura?' : 'Escolha sua evolução.'}</h2><p>${jurando ? 'Esta escolha vira seu juramento. A jurada ocupa sempre uma das três vagas e desperta uma escolha mais cedo — enquanto você não a trair.' : 'Três caminhos. Uma escolha. Faça a fenda lembrar de você.'}</p><div class="skill-options">${game.offers.map((skill, i) => `<button class="skill-option" data-skill="${skill.id}" style="--skill-color:${skill.color}"><span class="skill-option-top"><span>${icon(skill.icon)} ${skill.branch}</span><kbd>${i + 1}</kbd></span><span class="skill-option-icon">${skillArt(skill.id)}</span><h3>${skill.name}</h3><p>${skill.desc}</p>${skillPreview(game, skill.id)}${masteryProgress(game, skill.id)}<span class="skill-option-bottom"><span>◆ NÍVEL ${(game.skillLevels[skill.id] || 0) + 1}</span> ${icon('ArrowUpRight')}</span></button>`).join('')}</div><div class="upgrade-footer"><span>${icon('Gem')} ${game.crystals} cristais</span><button class="secondary-button" data-action="reroll" ${game.crystals < 6 ? 'disabled' : ''}>${icon('RotateCcw')} Sortear novamente <b>6 ${icon('Gem')}</b></button></div><span class="upgrade-pause-note">TEMPO SUSPENSO · ESCOLHA COM CALMA</span>`, { wide: true, closable: false });
+  modal('upgrade', draftMarkup(game), { wide:true, closable:false });
 }
 function showBuild() {
   pauseForModal();
   const entries = SKILLS.filter(s => game.skillLevels[s.id]);
-  modal('build', `<span class="eyebrow orange">ARSENAL DA FASE ${game.round} · NÍVEL ${game.level}</span><h2 id="modal-title">Seu tipo de caos.</h2>${lifeShop(game)}<div class="build-summary"><span>${icon('Flame')} ${game.player.damage} DANO</span><span>${icon('Expand')} ${game.player.range} ALCANCE</span><span>${icon('Bomb')} ${game.player.capacity} BOMBAS</span></div><div class="relic-codex">${game.relics.map(id => { const r = relicById(id); return `<div class="relic-entry" style="--skill-color:${r.color}">${skillArt('relic-' + r.id)}<div><h3>${r.name}${id === 'phoenix' && !game.player.revive ? ' · consumida' : ''}</h3><p>${r.desc}</p></div></div>`; }).join('')}</div><div class="equipped-skills">${entries.length ? entries.map(s => `<div class="equipped-skill" style="--skill-color:${s.color}">${skillArt(s.id)}<div><small>${s.branch} · NV. ${game.skillLevels[s.id]}</small><h3>${s.name}</h3><p>${s.desc}</p>${masteryProgress(game,s.id)}</div></div>`).join('') : '<p>Suba de nível ou colete cristais para forjar habilidades. Destrua o baú dourado e vença minichefes para encontrar relíquias.</p>'}</div><p class="small-note">Esta build dura só esta fase. Suas melhorias permanentes continuam na próxima.</p><button class="primary-button full-width" data-action="close-modal">Voltar ao combate ${icon('Swords')}</button>`, { wide: true });
+  modal('build', `<span class="eyebrow orange">ARSENAL DA FASE ${game.round} · NÍVEL ${game.level}</span><h2 id="modal-title">Seu tipo de caos.</h2>${lifeShop(game)}<div class="build-summary"><span>${icon('Flame')} ${game.player.damage} DANO</span><span>${icon('Expand')} ${game.player.range} ALCANCE</span><span>${icon('Bomb')} ${game.player.capacity} BOMBAS</span></div>${synergyList(game.synergies)}<div class="relic-codex">${game.relics.map(id => { const r = relicById(id); return `<div class="relic-entry" style="--skill-color:${r.color}">${skillArt('relic-' + r.id)}<div><h3>${r.name}${id === 'phoenix' && !game.player.revive ? ' · consumida' : ''}</h3><p>${r.desc}</p></div></div>`; }).join('')}</div><div class="equipped-skills">${entries.length ? entries.map(s => `<div class="equipped-skill" style="--skill-color:${s.color}">${skillArt(s.id)}<div><small>${s.branch} · NV. ${game.skillLevels[s.id]}</small><h3>${s.name}</h3><p>${s.desc}</p>${masteryProgress(game,s.id)}</div></div>`).join('') : '<p>Suba de nível ou colete cristais para forjar habilidades. Destrua o baú dourado e vença minichefes para encontrar relíquias.</p>'}</div><p class="small-note">Esta build dura só esta fase. Suas melhorias permanentes continuam na próxima.</p><button class="primary-button full-width" data-action="close-modal">Voltar ao combate ${icon('Swords')}</button>`, { wide: true });
 }
 function showIntermission() {
   // Mid-run this is a victory lap, not a scoreboard: the expedition is still open,
@@ -183,7 +193,7 @@ function showIntermission() {
   // caiu numa cacada onde ele nunca apareceu seria mentira.
   const cerimonia = finaleFor(game.result?.outcome, game.biome);
   const headline = cerimonia.manchete;
-  modal('intermission', `<div class="modal-emblem victory">${icon('Trophy')}</div><span class="eyebrow orange">${headline}</span><h2 id="modal-title">${cerimonia.titulo}</h2>${cerimonia.fala ? `<p class="finale-fala">&ldquo;${cerimonia.fala}&rdquo;</p>` : ''}<p>${game.stage.name}${worldDone ? ` · ${game.biome.name} concluído` : ''}</p>${progress}${legacyResultCard()}${teaser}${lifeShop(game)}<p class="victory-map-note">Skills, relíquias e cristais reiniciam na próxima fase. Vidas extras continuam nesta tentativa.</p><button class="primary-button full-width" data-action="world-map">Continuar no atlas ${icon('ArrowRight')}</button><button class="secondary-button full-width" data-action="home">Voltar ao refúgio</button>`, { closable: false });
+  modal('intermission', `<div class="modal-emblem victory">${icon('Trophy')}</div><span class="eyebrow orange">${headline}</span><h2 id="modal-title">${cerimonia.titulo}</h2>${cerimonia.fala ? `<p class="finale-fala">&ldquo;${cerimonia.fala}&rdquo;</p>` : ''}<p>${game.stage.name}${worldDone ? ` · ${game.biome.name} concluído` : ''}</p>${progress}${legacyResultCard()}${teaser}${lifeShop(game)}<p class="victory-map-note">Skills, relíquias e cristais reiniciam na próxima fase. Vidas extras continuam nesta tentativa.</p><button class="primary-button full-width" data-action="world-map">Continuar no atlas ${icon('ArrowRight')}</button><button class="secondary-button full-width" data-action="camp">Voltar ao refúgio</button>`, { closable: false });
 }
 function showDead() {
   modal('dead', `<div class="modal-emblem">${icon('Skull')}</div><span class="eyebrow orange">TODA LENDA COMEÇA COM ALGUMAS EXPLOSÕES.</span><h2 id="modal-title">O pavio apagou.<br><span>A faísca continua.</span></h2><p>Sua build ficou na fenda. As essências e as evoluções permanentes vieram com você.</p><div class="results-row"><div><strong>${String(game.round).padStart(2, '0')}</strong><span>RODADA</span></div><div><strong>${game.kills}</strong><span>ABATES</span></div><div><strong>+${game.earnedShards}</strong><span>ESSÊNCIAS</span></div></div><button class="primary-button full-width" data-action="start">Mais uma expedição ${icon('RotateCcw')}</button><button class="secondary-button full-width" data-action="world-map">Voltar ao atlas ${icon('ArrowRight')}</button><button class="text-button" data-action="meta">Investir em evolução permanente ${icon('Sprout')}</button>`, { closable: false });
@@ -191,80 +201,83 @@ function showDead() {
 function showMeta() {
   pauseForModal();
   const previous = document.querySelector('.refuge-content'), sameTab = previous?.dataset.view === refuge.tab;
+  if (!sameTab) refuge.confirmReset = false;
+  const statsOpen = sameTab && previous.querySelector('.carried-stats')?.open;
   const scroll = sameTab ? previous.scrollTop : 0, modalScroll = sameTab ? document.querySelector('.modal-meta')?.scrollTop || 0 : 0;
-  const focused = document.activeElement, key = ['talent','gear','outfit','contract','refugeTab','refugeSlot'].find(k => focused?.dataset?.[k]);
+  const focused = document.activeElement, key = ['inspect','invest','gift','talent','gear','outfit','contract','refugeTab','refugeSlot'].find(k => focused?.dataset?.[k]);
   const selector = key ? `[data-${key.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${focused.dataset[key]}"]` : null;
   modal('meta', refuge.html() + lifeShop(game), { wide: true });
   if (previous) { document.querySelector('.modal-meta').style.animation = 'none'; document.querySelector('.refuge-content').scrollTop = scroll; document.querySelector('.modal-meta').scrollTop = modalScroll; }
+  const stats = document.querySelector('.carried-stats');
+  if (stats && statsOpen) stats.open = true;
+  if (refuge.confirmReset) {
+    document.querySelector('[data-keep]')?.focus();
+    return;
+  }
   const nextFocus = selector && document.querySelector(`#modal-root ${selector}`);
   if (nextFocus && !nextFocus.disabled) nextFocus.focus({ preventScroll: true });
+  else if (refuge.tab === 'talents') document.querySelector('.star[aria-pressed="true"]')?.focus({preventScroll:true});
 }
 function showSettings() {
   pauseForModal();
-  modal('settings', `<span class="eyebrow orange">DO SEU JEITO</span><h2 id="modal-title">Ajuste a experiência.</h2><div class="setting-row"><div><h3>Efeitos sonoros</h3><p>Explosões, cristais e pequenas vitórias.</p></div><button class="toggle ${sound.enabled ? 'on' : ''}" data-setting="sound" role="switch" aria-checked="${sound.enabled}" aria-label="Efeitos sonoros"><span></span></button></div><div class="setting-row"><div><h3>Qualidade visual</h3><p>Sombras suaves e brilho dos cristais.</p></div><button class="toggle ${highQuality ? 'on' : ''}" data-setting="quality" role="switch" aria-checked="${highQuality}" aria-label="Qualidade visual alta"><span></span></button></div><div class="setting-row"><div><h3>Reduzir movimento</h3><p>Sem tremor de câmera e com menos partículas.</p></div><button class="toggle ${reducedMotion ? 'on' : ''}" data-setting="motion" role="switch" aria-checked="${reducedMotion}" aria-label="Reduzir movimento"><span></span></button></div><button class="primary-button full-width" data-action="close-modal">Tudo pronto ${icon('Check')}</button>`);
+  modal('settings', `<span class="eyebrow orange">DO SEU JEITO</span><h2 id="modal-title">Opções</h2><div class="setting-row"><div><h3>Efeitos sonoros</h3><p>Explosões, cristais e pequenas vitórias.</p></div><button class="toggle ${sound.enabled ? 'on' : ''}" data-setting="sound" role="switch" aria-checked="${sound.enabled}" aria-label="Efeitos sonoros"><span></span></button></div><div class="setting-row"><div><h3>Qualidade visual</h3><p>Sombras suaves e brilho dos cristais.</p></div><button class="toggle ${highQuality ? 'on' : ''}" data-setting="quality" role="switch" aria-checked="${highQuality}" aria-label="Qualidade visual alta"><span></span></button></div><div class="setting-row"><div><h3>Reduzir movimento</h3><p>Sem tremor de câmera e com menos partículas.</p></div><button class="toggle ${reducedMotion ? 'on' : ''}" data-setting="motion" role="switch" aria-checked="${reducedMotion}" aria-label="Reduzir movimento"><span></span></button></div><button class="primary-button full-width" data-action="close-modal">Tudo pronto ${icon('Check')}</button>`);
   insertHTML($('#modal-root .setting-row'), 'beforebegin', `<div class="setting-row language-setting"><div><h3>Idioma</h3><p>Preferência salva neste navegador.</p></div>${languagePicker('settings-language')}</div>`);
   const row = document.createElement('div'); row.className = 'music-settings';
   setHTML(row, `<div class="setting-row"><div><h3>Trilha musical</h3><p>Temas próprios para cada mundo e seus guardiões.</p></div><button class="toggle ${sound.musicEnabled ? 'on' : ''}" data-setting="music" role="switch" aria-checked="${sound.musicEnabled}" aria-label="Trilha musical"><span></span></button></div><div class="setting-row"><div><h3>Volume da música</h3><p>Deixe as explosões em primeiro plano.</p></div><label><input class="music-volume" type="range" min="0" max="100" value="${Math.round(sound.volume * 100)}" aria-label="Volume da música"><output class="setting-volume-value">${Math.round(sound.volume * 100)}%</output></label></div>`);
   $('#modal-root .setting-row').after(row);
   insertHTML(row, 'beforeend', `<div class="setting-row track-setting"><div><h3>Trilha do refúgio</h3><p>Escolha a companhia para sua próxima pausa.</p></div><select id="refuge-track" aria-label="Trilha do refúgio">${REFUGE_TRACKS.map(track => `<option value="${track.id}" ${sound.refugeTrack === track.id ? 'selected' : ''}>${track.name}</option>`).join('')}<option value="" ${!sound.refugeTrack ? 'selected' : ''}>O pavio pode esperar</option></select></div>`);
+  const effects = Math.round(sound.effectsVolume * 100);
+  insertHTML($('[data-setting="sound"]').closest('.setting-row'), 'afterend',
+    `<div class="setting-row"><h3>Volume dos efeitos</h3><label><input id="effects-volume" class="music-volume" type="range" min="0" max="100" value="${effects}" aria-label="Volume dos efeitos"><output class="setting-volume-value">${effects}%</output></label></div>`);
+  $('#effects-volume').addEventListener('input', e => {
+    sound.effectsVolume = Number(e.target.value) / 100;
+    setText(e.target.nextElementSibling, `${e.target.value}%`);
+    sound.save();
+  });
+  $('#effects-volume').addEventListener('change', () => sound.play('uiMove'));
   row.querySelector('#refuge-track').addEventListener('change', e => { sound.selectRefugeTrack(e.target.value); sound.init(); sound.save(); });
   row.querySelector('input').addEventListener('input', e => { sound.volume = Number(e.target.value) / 100; sound.save(); setText(row.querySelector('output'), `${e.target.value}%`); });
 }
-function updateBuild() {
-  const entries = SKILLS.filter(s => game.skillLevels[s.id]);
-  setText($('#build-count'), `${entries.length} HABILIDADE${entries.length === 1 ? '' : 'S'}`);
-  if (!entries.length) setHTML($('#skill-list'), `<div class="empty-build"><div class="empty-slots">${[0, 1, 2, 3].map(() => `<span>${icon('Plus')}</span>`).join('')}</div><p>Cada escolha cria um novo caminho.</p></div>`);
-  else setHTML($('#skill-list'), entries.map(s => `<div class="build-skill" style="--skill-color:${s.color}" title="${s.desc}"><span>${icon(s.icon)}</span><div class="build-skill-nome"><strong>${s.name}</strong><small>${s.branch}</small></div><b>${game.skillLevels[s.id]}</b></div>`).join(''));
-  icons();
-}
 let lastHud = '';
 function updateHud() {
-  hud.update();
-  const p = game.player, remaining = Math.max(0, Math.ceil(ROUND_SECONDS - game.elapsed));
-  const stamp = [remaining, game.phase, p.hp, p.maxHp, game.xp, game.crystals, game.kills, game.bombs.length, Math.ceil(p.dashCooldown * 10), Math.ceil((game.sigilCooldown || 0) * 10), game.boss?.hp, game.round, game.level, game.forgeCost].join('/');
+  const clock = stageClock(game);
+  hud.update(clock);
+  const remaining = clock.remaining ?? Math.max(0, Math.ceil(ROUND_SECONDS - game.elapsed)), finale = game.finale;
+  const stamp = [clock.mode,remaining,game.phase,game.round,finale?.id,finale?.hp,finale?.maxHp].join('/');
   if (stamp === lastHud) return; lastHud = stamp;
   setHTML($('#timer'), `${String(Math.floor(remaining / 60)).padStart(2, '0')}<span>:</span>${String(remaining % 60).padStart(2, '0')}`);
-  $('#timer').classList.toggle('urgent', remaining <= 20 && remaining > 0);
-  $('#timer-fill').style.width = `${remaining / 120 * 100}%`;
-  setText($('#timer-caption'), game.boss ? 'O GUARDIÃO DESPERTOU' : 'O CHEFE DESPERTA EM');
-  setHTML($('#hp-label'), `${p.hp} <span>/ ${p.maxHp}</span>`); $('#hp-fill').style.width = `${p.hp / p.maxHp * 100}%`;
-  $('#hp-fill').classList.toggle('low', p.hp < p.maxHp * .3);
-  setText($('#xp-label'), `${game.xp} / ${game.nextXp} XP`); $('#xp-fill').style.width = `${game.xp / game.nextXp * 100}%`;
-  setText($('#level-pill'), `NV. ${String(game.level).padStart(2, '0')}`);
-  setText($('#crystal-count'), game.crystals); setText($('#kill-count'), game.kills);
-  setText($('#damage-stat'), p.damage); setText($('#range-stat'), p.range); setText($('#capacity-stat'), p.capacity);
-  setText($('#forge-cost'), game.forgeCost); $('#forge-button').disabled = !game.active || game.crystals < game.forgeCost;
-  setAttr($('#forge-button'), 'title', game.crystals < game.forgeCost ? `Colete mais ${game.forgeCost - game.crystals} cristais para forjar uma habilidade` : 'Sortear 3 habilidades e escolher uma (E)');
-  setText($('#round-label'), `EXPEDIÇÃO · RODADA ${String(game.round).padStart(2, '0')}`); setText($('#biome-name'), game.biome.name); setText($('#biome-tag'), game.biome.tag);
-  const status = { menu: 'PRONTO PARA ENTRAR', playing: 'SOBREVIVA À HORDA', boss: 'DERROTE O GUARDIÃO', paused: 'EXPEDIÇÃO EM PAUSA', upgrade: 'ESCOLHA SUA EVOLUÇÃO', intermission: 'FENDA CONQUISTADA', dead: 'EXPEDIÇÃO ENCERRADA' };
-  setHTML($('#live-label'), `<span class="status-dot ${game.active ? 'live' : ''}"></span> ${status[game.phase]}`);
-  $('#boss-health').classList.toggle('hidden', !game.boss);
-  if (game.boss) { setText($('#boss-name'), game.boss.name); setText($('#boss-hp'), `${game.boss.hp} / ${game.boss.maxHp}`); $('#boss-fill').style.width = `${game.boss.hp / game.boss.maxHp * 100}%`; }
-  setHTML($('#bomb-slots'), Array.from({ length: p.capacity }, (_, i) => `<span class="bomb-pip ${i < p.capacity - game.bombs.length ? 'ready' : ''}"></span>`).join(''));
-  setHTML($('#dash-status'), `${icon('Zap')} ${p.dashCooldown > 0 ? `ESQUIVA ${formatNumber(p.dashCooldown, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}s` : 'ESQUIVA PRONTA'}`);
-
-  $('#pause-button').disabled = !game.active && game.phase !== 'paused'; icons();
+  $('#timer').classList.toggle('urgent', remaining <= 20 && remaining > 0 && clock.mode !== 'frenzy');
+  $('#timer-fill').style.width = `${Math.min(100,remaining / (clock.duration ?? ROUND_SECONDS) * 100)}%`;
+  $('#boss-health').classList.toggle('hidden', !finale);
+  if (finale) {
+    setText($('#boss-name'), finale.name); setText($('#boss-hp'), `${finale.hp} / ${finale.maxHp}`);
+    $('#boss-fill').style.width = `${Math.max(0,finale.hp / finale.maxHp * 100)}%`;
+    $('#boss-health').dataset.kind = game.stage.kind;
+  }
+  $('#pause-button').disabled = !game.active && game.phase !== 'paused';
 }
 
 let celebracao = null, letreiroQueda = null;
+function clearCelebration() {
+  clearTimeout(celebracao); clearTimeout(letreiroQueda);
+  hud.el.cinematic.classList.remove('visible');
+}
 function handleEvents() {
   let venceuFase = false;
   for (const event of game.drainEvents()) {
-    scene?.handle(event); hud.handle(event); sound.play(event.type);
+    scene?.handle(event); hud.handle(event); sound.play(event.type, event);
     if (event.type === 'upgrade') showUpgrade();
-    if (event.type === 'skill') { closeModal(); updateBuild(); }
+    if (event.type === 'skill') { closeModal(); }
     // Marca e resolve depois do laco: assim o VFX da morte e a fala do finale
     // chegam na cena antes de o modal cobrir a arena.
     if (event.type === 'stageCleared') venceuFase = true;
     if (event.type === 'miniboss') announce('SENTINELA DA FENDA · RELÍQUIA GARANTIDA', 'danger');
-    if (event.type === 'arenaCleared') { sound.play('arenaRite'); hud.cinematic('A FENDA RESPONDE', 'Você limpou o mapa. Ela mandou o que sobrou.', { color: event.color, kind: 'duel', hold: 2000 }); }
+    if (event.type === 'arenaCleared') { sound.play('arenaRite'); hud.notice('A FENDA RESPONDE', 'Você limpou o mapa. Ela mandou o que sobrou.', event.color); }
     // Os tres momentos narrativos do novo ritmo de campanha.
-    if (event.type === 'champion') hud.cinematic('O CAMPEÃO DESPERTA', 'Derrote-o para atravessar a fenda.', { color: '#ffb05a', hold: 2200 });
+    if (event.type === 'champion') hud.notice('O CAMPEÃO DESPERTA', 'Derrote-o para atravessar a fenda.', '#ffb05a');
     if (event.type === 'bossFlee') hud.cinematic(`${event.name} FUGIU`, event.line, { color: event.color, kind: 'flee', hold: 2900 });
     if (event.type === 'bossRouted') announce('ELE ESPERA NA PRÓXIMA FENDA');
-    if (event.type === 'arenaReshape') hud.cinematic('A ARENA SE PARTE', game.biome.tag, { color: event.color, kind: 'duel', hold: 2000 });
-    // O letreiro entra junto com o guardiao, na batida do pouso, e nao no comeco
-    // da transicao: antes ele tapava justamente o centro da coreografia.
+    if (event.type === 'arenaReshape') hud.cinematic('A ARENA SE PARTE', game.biome.tag, { color: event.color, kind: 'duel', hold: 1100 });
     if (event.type === 'bossDefeated') {
       // Atrasado de proposito: primeiro a fenda abre e o corpo afunda, e so
       // entao o nome sobe. Juntos, os dois disputam o centro da tela.
@@ -274,7 +287,7 @@ function handleEvents() {
         () => hud.cinematic(q.nome, q.fala, { color: q.cor, kind: 'queda', hold: 1500, footer: q.vinganca }),
         1300);
     }
-    if (event.type === 'bossEntranceBeat' && event.kind === 'slam') hud.cinematic(event.name, event.line, { color: event.color, kind: 'duel', hold: 2200 });
+    if (event.type === 'bossEntrance') hud.cinematic(event.name, event.line, { color: event.color, kind: 'arrival', hold: 2350 });
     // Cada batida tem a propria voz; sound.play(event.type) sozinho daria uma so.
     if (event.type === 'bossEntranceBeat') sound.play('entrance' + event.kind[0].toUpperCase() + event.kind.slice(1));
     if (event.type === 'boss' && game.boss?.grudge) hud.notice(`${game.biome.boss} · RANCOR`, game.biome.grudgeLine || '', game.biome.color);
@@ -288,7 +301,7 @@ function handleEvents() {
     if (event.type === 'hurt') { $('.arena-card').classList.add('hit'); setTimeout(() => $('.arena-card').classList.remove('hit'), 230); }
     if (event.type === 'dead') {
       claimRun();
-      setText($('#record-round'), `RODADA ${String(meta.bestRound).padStart(2, '0')}`); showDead();
+      showDead();
     }
     if (event.type === 'nextRound') announce(`RODADA ${game.round} · ${game.biome.name.toUpperCase()}`);
   }
@@ -303,13 +316,17 @@ function handleEvents() {
 const actions = {
   start,
   'buy-life'() { if (game.buyLife()) { if (modalType === 'meta') showMeta(); else if (modalType === 'intermission') showIntermission(); else if (modalType === 'build') showBuild(); else showPause(); } },
-  atlas() { launch.hide(); atlas.show(); },
+  atlas() { launch.hide(); atlas.show(game.meta.unlockedStage); },
+  title() { launch.show(true); },
+  refuge() { launch.show(false); },
+  contracts() { refuge.tab = 'contracts'; showMeta(); },
   workshop() { refuge.tab = 'talents'; showMeta(); },
   shop() { refuge.tab = 'gear'; showMeta(); },
   inventory() { refuge.tab = 'inventory'; showMeta(); },
-  ranking() { pauseForModal(); modal('ranking', '<div id="global-ranking-body"></div>', { wide:true }); mountBoard($('#global-ranking-body'),globalRanking,()=>launch.rows()); },
-  home() { if (game.active || game.phase === 'upgrade') return; claimRun(); closeModal(); game.returnToMap(); $('#mobile-controls').classList.remove('running'); updateHud(); launch.show(); },
-  taunt() { atlas.bossPreview?.taunt(); sound.play('boss'); },
+  ranking() { pauseForModal(); modal('ranking', '<div id="global-ranking-body"></div>', { wide:true }); mountBoard($('#global-ranking-body'),globalRanking,stage=>launch.rows(10,stage)); },
+  camp() { launch.title = false; actions.home(); },
+  home() { if (game.active || game.phase === 'upgrade') return; clearCelebration(); claimRun(); closeModal(); game.returnToMap(); $('#mobile-controls').classList.remove('running'); updateHud(); launch.show(); },
+  taunt() { atlas.bossPreview?.taunt(); sound.play('boss', {world:atlas.stage.world.id}); },
   music() { const wasReady = sound.ready; sound.init(); if (wasReady) sound.musicEnabled = !sound.musicEnabled; sound.save(); },
   'world-map': returnToMap,
   abandon() { game.die(); handleEvents(); },
@@ -319,12 +336,39 @@ const actions = {
   'zoom-out'() { scene?.adjustZoom(-.12); },
   pause() { if (game.active) { game.pause(); showPause(); } else if (game.phase === 'paused') resume(); },
   resume,
-  'close-modal'() { const phase = game.phase; closeModal(); if (phase === 'dead') showDead(); else if (phase === 'intermission') showIntermission(); else if (phase === 'paused') game.pause(); else if (phase === 'menu') { if (!launch.root.hidden) launch.render(); else atlas.render(); } },
-  bomb() { sound.init(); game.plantBomb(); }, dash() { game.dash(); }, sigil() { sound.init(); game.useSigil(); },
+  'close-modal'() {
+    const phase = game.phase, type = modalType;
+    const action = returnFocus?.dataset?.action;
+    closeModal();
+    if (phase === 'dead') showDead();
+    else if (phase === 'intermission') showIntermission();
+    else if (phase === 'paused') {
+      if (fromPause && type !== 'pause') showPause();
+      else game.pause();
+    } else if (phase === 'menu') {
+      const screen = launch.root.hidden ? atlas : launch;
+      if (type === 'meta') screen.render();
+      if (!returnFocus?.isConnected || returnFocus === document.body) {
+        const place = action && screen.root.querySelector(`[data-action="${action}"]`);
+        (place || screen.root.querySelector('.title-pick.selected, .next-run button, .mission-actions button'))?.focus({ preventScroll:true });
+      }
+    }
+    fromPause = false;
+  },
+  bomb() { game.plantBomb(); },
+  dash() {
+    // The next walking step can still be on cooldown when the player changes direction.
+    const direction = heldDirection();
+    if (game.active && direction && game.player.dashCooldown <= 0) game.player.facing = direction;
+    if (game.dash() && direction) {
+      // Holding the stick would otherwise add a fourth tile on the very next tick.
+      landing = { player: game.player, direction, until: game.totalTime + Math.min(.12, game.player.step) };
+    }
+  },
+  sigil() { game.useSigil(); },
   forge() { if (!game.openUpgrade(true) && game.active) toast(`Colete ${game.forgeCost} cristais para forjar uma habilidade.`); },
   reroll() { game.reroll(); },
   'next-round': returnToMap,
-  sound() { sound.init(); sound.muted = !sound.muted; setHTML($('#sound-button'), icon(sound.muted ? 'VolumeX' : 'Volume2')); setAttr($('#sound-button'), 'aria-label', sound.muted ? 'Ativar som' : 'Desativar som'); icons(); },
   async fullscreen() { try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); } catch { toast('Tela cheia indisponível neste navegador. Abra o jogo em uma aba própria.'); } },
 };
 document.addEventListener('change', event => {
@@ -334,15 +378,31 @@ document.addEventListener('bomb-rift:language', () => {
   const languageControlId = document.activeElement?.matches('[data-language]') ? document.activeElement.id : null;
   keys.clear(); touchMove = null;
   lastHud = ''; hud.last = ''; hud.buildStamp = '';
-  updateBuild(); updateHud();
+  updateHud();
   if (!launch.root.hidden) launch.render();
   else if (!atlas.root.hidden) atlas.render();
   if (modalType === 'settings') { showSettings(); $('#settings-language')?.focus(); }
   document.querySelectorAll('[data-language]').forEach(select => { select.value = getLocale(); });
   if (languageControlId) document.getElementById(languageControlId)?.focus({ preventScroll: true });
 });
+// A second finger on the action pad may never produce a click while the other
+// finger holds the stick. Fire on contact, then consume only that gesture's click.
+const touchActions = new WeakSet();
+document.addEventListener('pointerdown', event => {
+  const button = event.target.closest('button[data-action]');
+  if (!button || !['bomb','dash','sigil'].includes(button.dataset.action)) return;
+  touchActions.delete(button);
+  if (!game.active || button.disabled || !['touch','pen'].includes(event.pointerType)) return;
+  event.preventDefault();
+  touchActions.add(button);
+  sound.init();
+  actions[button.dataset.action]();
+  handleEvents(); updateHud();
+});
 document.addEventListener('click', event => {
   const button = event.target.closest('button'); if (!button || button.disabled) return;
+  if (event.detail && touchActions.delete(button)) return;
+  if (button.dataset.lockHint) { toast(button.dataset.lockHint); sound.play('uiMove'); return; }
   if (button.dataset.action !== 'music') sound.init();
   if (button.dataset.action) actions[button.dataset.action]?.();
   if (button.dataset.skill) game.chooseSkill(button.dataset.skill);
@@ -353,11 +413,28 @@ document.addEventListener('click', event => {
     if (button.dataset.setting === 'music') { sound.musicEnabled = !sound.musicEnabled; sound.save(); }
     if (button.dataset.setting === 'quality') { highQuality = !highQuality; scene?.setQuality(highQuality); }
     if (button.dataset.setting === 'motion') { reducedMotion = !reducedMotion; if (scene) scene.reducedMotion = reducedMotion; document.body.classList.toggle('reduced-motion', reducedMotion); }
+    if (['quality','motion'].includes(button.dataset.setting)) saveDisplay();
     showSettings();
+    $(`[data-setting="${button.dataset.setting}"]`)?.focus({preventScroll:true});
   }
+  sound.button(button.dataset, refugeAction?.changed);
   handleEvents(); updateHud();
 });
 const movement = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
+function heldDirection() {
+  if (touchMove) return touchMove;
+  let direction = null;
+  for (const key of keys) direction = movement[key];
+  return direction;
+}
+let landing = null;
+function walkHeldDirection() {
+  const direction = heldDirection();
+  if (landing && direction && landing.player === game.player && game.totalTime < landing.until &&
+      direction[0] === landing.direction[0] && direction[1] === landing.direction[1]) return;
+  landing = null;
+  if (direction) game.move(...direction);
+}
 document.addEventListener('keydown', event => {
   if (['Enter', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(event.code) && !event.target.closest('[data-action="music"]')) sound.init();
   if (event.code === 'Tab' && modalType) {
@@ -368,20 +445,27 @@ document.addEventListener('keydown', event => {
   }
   if (event.target.matches('input, select, textarea') && event.code !== 'Escape') return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code) && game.active) event.preventDefault();
-  if (event.repeat) return;
-  if (modalType === 'upgrade') { const index = Number(event.key) - 1; if (game.offers[index]) game.chooseSkill(game.offers[index].id); handleEvents(); return; }
+  if (event.repeat) {
+    if (event.code === 'Enter' && event.target.closest('button')) event.preventDefault();
+    return;
+  }
+  if ((modalType || game.phase === 'menu') && navigateMenu(event,modalType,launch,atlas)) {
+    if (event.code.startsWith('Arrow') && (modalType === 'upgrade' || !atlas.root.hidden && !modalType)) sound.play('uiMove');
+    return;
+  }
+  if (modalType === 'upgrade') { if (event.code === 'KeyR') game.reroll(); const index = Number(event.key) - 1; if (game.offers[index]) game.chooseSkill(game.offers[index].id); handleEvents(); return; }
   if (modalType === 'intermission' || modalType === 'dead') return;
-  if (event.code === 'Escape' || event.code === 'KeyP') { if (modalType) actions['close-modal'](); else if (event.code === 'Escape' && game.phase === 'menu' && !atlas.root.hidden) actions.home(); else actions.pause(); return; }
+  if (event.code === 'Escape' || event.code === 'KeyP') { if (modalType) actions['close-modal'](); else if (event.code === 'Escape' && game.phase === 'menu') { if (!atlas.root.hidden) actions.home(); else if (!launch.title) actions.title(); } else actions.pause(); return; }
   if (modalType) return;
   if (game.phase === 'menu') {
     const shortcut = { KeyM: 'atlas', KeyB: 'workshop', KeyL: 'shop', KeyI: 'inventory', KeyR: 'ranking' }[event.code];
     if (shortcut) { event.preventDefault(); actions[shortcut](); return; }
-    if (event.code === 'Enter' && !event.target.closest('button')) { event.preventDefault(); if (launch.root.hidden) start(); else actions.atlas(); return; }
-    if (event.code === 'Escape' && !atlas.root.hidden) { actions.home(); return; }
+    if (event.code === 'Enter' && !event.target.closest('button')) { event.preventDefault(); if (launch.root.hidden) atlas.root.querySelector('.mission-actions button')?.click(); else actions.atlas(); return; }
+    return;
   }
   if (movement[event.code]) keys.add(event.code);
   if (event.code === 'Space' && game.active) { event.preventDefault(); game.plantBomb(); }
-  if (event.code.startsWith('Shift') && game.active) game.dash();
+  if (event.code.startsWith('Shift') && game.active) actions.dash();
   if (event.code === 'KeyQ' && game.active) game.useSigil();
   if (event.code === 'KeyE' && game.active) actions.forge();
   if (event.code === 'KeyB' && game.active) showBuild();
@@ -407,7 +491,6 @@ document.querySelectorAll('[data-move]').forEach(button => {
 function updateSound() { sound.update(game, game.phase === 'menu' ? 'refuge' : null); }
 function blurPause() { keys.clear(); touchMove = null; if (game.active) { game.pause(); showPause(); updateHud(); } updateSound(); }
 window.addEventListener('blur', blurPause); document.addEventListener('visibilitychange', () => { if (document.hidden) blurPause(); });
-document.querySelector('.brand').addEventListener('click', event => { event.preventDefault(); actions.explore(); });
 
 // The refuge used to open in silence: audio only woke on a button click, and only then
 // began downloading a three-megabyte master. Now the graph is built and decoded right
@@ -420,6 +503,7 @@ if (document.readyState === 'complete') (window.requestIdleCallback || (fn => se
 else addEventListener('load', () => (window.requestIdleCallback || (fn => setTimeout(fn, 400)))(warmAudio), { once: true });
 
 try { scene = new ArenaScene($('#scene'), game, { reducedMotion, bossSources, particleSources });
+  if (!highQuality) scene.setQuality(false);
   scene.use(criarFinaleFX()).use(criarHazardFX(particleSources)).use(criarRiftFX(particleSources)).use(criarPlayerMark(particleSources)).use(criarHitDirection()).use(criarThrowFX(particleSources)).use(criarMasteryFX()).use(criarSigilFX()); game.drainEvents(); updateHud(); }
 catch (error) { fatal = true; console.error(error); modal('error', `<div class="modal-emblem">${icon('CircleHelp')}</div><h2 id="modal-title">A fenda não conseguiu abrir.</h2><p>Este jogo precisa de WebGL 2. Ative a aceleração de hardware e tente um navegador atualizado, como Chrome ou Edge.</p><p class="small-note">Detalhe: ${String(error.message).replace(/[<>&]/g, '')}</p>`, { closable: false }); }
 
@@ -429,14 +513,14 @@ function frame(now) {
   if (!fatal) {
     accumulator += dt;
     while (accumulator >= 1 / 60) {
-      if (game.active) {
-        const direction = touchMove || [...keys].reverse().map(k => movement[k]).find(Boolean);
-        if (direction) game.move(...direction);
-      }
+      if (game.active) walkHeldDirection();
       game.tick(1 / 60); handleEvents(); accumulator -= 1 / 60;
     }
     if (game.phase !== 'menu') { scene.update(dt); hud.frame(dt, scene); } updateHud(); updateSound();
     if (!modalType && !document.hidden) launch.frame(now, reducedMotion);
+    const titleMusic = $('.title-tools [data-action="music"]');
+    if (titleMusic && titleMusic.getAttribute('aria-pressed') !== String(sound.musicEnabled && !sound.muted))
+      titleMusic.setAttribute('aria-pressed', String(sound.musicEnabled && !sound.muted));
     const musicState = $('#launch-music-state');
     const musicLabel = !sound.ready ? 'TOQUE PARA OUVIR' : !sound.musicEnabled || sound.muted ? 'PAUSADA · ATIVAR' : sound.refugeTrack && sound.recorded?.state === 'loading' ? 'CARREGANDO A TRILHA…' : 'TOCANDO · PAUSAR';
     if (musicState && musicState.textContent !== t(musicLabel)) setText(musicState, musicLabel);
@@ -456,7 +540,13 @@ if (import.meta.env?.DEV) {
     game, scene: () => scene, sound, actions, hud, atlas, launch, ranking, globalRanking,
     pump() { handleEvents(); updateHud(); },
     skipToBoss() { game.elapsed = ROUND_SECONDS - .05; this.pump(); },
-    killBoss() { if (!game.boss) return false; game.boss.hp = 0; game.defeatBoss(); this.pump(); return true; },
+    killBoss() {
+      for (let i = 0; i < 360 && game.phase === 'transition'; i++) game.tick(1/60);
+      if (!game.finale) return false;
+      game.damageEnemy(game.finale, 100000);
+      for (let i = 0; i < 240 && game.phase === 'transition'; i++) game.tick(1/60);
+      this.pump(); return true;
+    },
     get lastRunScore() { return lastRunScore; },
     get modalType() { return modalType; },
     // Auditoria de layout: abre cada tela e mede quem rola e quem corta conteudo.
@@ -485,7 +575,8 @@ if (import.meta.env?.DEV) {
         if (fechar) { await fechar(); await sleep(350); }
       };
       const estavaJogando = game.active;
-      await passo('refugio', () => actions.home());
+      await passo('titulo', () => { actions.home(); actions.title(); });
+      await passo('refugio', () => actions.refuge(), () => actions.title());
       await passo('atlas', () => actions.atlas(), () => actions.home());
       for (const tela of ['guide', 'settings', 'meta', 'ranking'])
         await passo(tela, () => actions[tela](), () => actions['close-modal']());
@@ -493,7 +584,7 @@ if (import.meta.env?.DEV) {
       await passo('build', () => actions.build(), () => actions['close-modal']());
       await passo('pause', () => actions.pause(), () => actions['close-modal']());
       await passo('upgrade', () => actions.forge(), async () => { game.chooseSkill(game.offers[0].id); this.pump(); });
-      await passo('fase concluida', async () => { this.skipToBoss(); await sleep(700); this.killBoss(); });
+      await passo('fase concluida', async () => { this.skipToBoss(); await sleep(700); this.killBoss(); await sleep(1000 * finaleFor(game.result?.outcome, game.biome).espera); });
       await passo('game over', async () => { actions.home(); await sleep(400); actions.start(); await sleep(600); game.die(); this.pump(); });
       if (!estavaJogando) { actions['close-modal'](); actions.home(); }
       const falhas = linhas.filter(l => l.CORTA !== '—');

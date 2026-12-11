@@ -1,6 +1,7 @@
 import { pixelArt } from './pixel-art.js';
 import { localeTag } from './i18n.js';
 import { skillById } from './skills.js';
+import { despertaEm } from './oath.js';
 
 export function skillArt(id) {
   return pixelArt(skillById(id)?.art || (id.includes('-') ? id : `skill-${id}`), 'skill-art') || pixelArt('skill-capacity', 'skill-art');
@@ -16,17 +17,21 @@ export function skillPreview(game, id) {
     dash: [decimal(p.dashMax), decimal(p.dashMax * .82), 'RECARGA'], heal: [p.hp, Math.min(p.maxHp, p.hp + 50), 'VIDA'], vampire: [p.vampire, p.vampire + 2, 'CURA POR ABATE'],
   };
   const level = game.skillLevels[id] || 0;
+  const awakens = level + 1 === despertaEm(game, id);
+  const lightning = game.synergies?.includes('thunder') ? 1 : 0;
+  const comet = game.synergies?.includes('comet') ? 2 : 0;
+  const chill = n => decimal(Math.max(n ? 1+n*.3 : 0, game.relics?.includes('frost') ? 2.5 : 0));
   Object.assign(stats, {
-    chain: [level, level+1, 'DANO ELÉTRICO'],
-    frost: [decimal(level ? 1+level*.3 : 0), decimal(1+(level+1)*.3), 'LENTIDÃO / S'],
-    shrapnel: [level >= 5 ? 4 : Math.ceil(level/2), level === 4 ? 4 : Math.ceil((level+1)/2), 'ALCANCE DIAGONAL'],
-    ward: [level ? 20-level*2 : '—', level === 4 ? 6 : 20-(level+1)*2, 'RECARGA / S'],
+    chain: [level+lightning, (awakens ? 5 : level+1) + (game.skillLevels.frost ? 1 : 0), 'DANO ELÉTRICO'],
+    frost: [chill(level), chill(level+1), 'LENTIDÃO / S'],
+    shrapnel: [Math.ceil(level/2), awakens ? 4 : Math.ceil((level+1)/2), 'ALCANCE DIAGONAL'],
+    ward: [level ? 20-level*2 : '—', awakens ? 6 : 20-(level+1)*2, 'RECARGA / S'],
     alchemy: [level*12+'%', (level+1)*12+'%', 'BÔNUS DE XP'],
-    afterglow: [level, level === 4 ? 8 : level+1, 'DANO DA ESQUIVA'],
+    afterglow: [level+comet, (awakens ? 8 : level+1) + (game.skillLevels.dash ? 2 : 0), 'DANO DA ESQUIVA'],
   });
-  if (id === 'shrapnel' && [1,3].includes(level)) stats.shrapnel=[p.damage,p.damage+1,'DANO'];
-  if (level === 4 && id === 'power') stats.power[1] += 2;
-  if (level === 4 && id === 'magnet') stats.magnet[1] += 3;
+  if (!awakens && id === 'shrapnel' && [1,3].includes(level)) stats.shrapnel=[p.damage,p.damage+1,'DANO'];
+  if (awakens && id === 'power') stats.power[1] += 2;
+  if (awakens && id === 'magnet') stats.magnet[1] += 3;
   const [before, after, unit] = stats[id] || [level,level+1,'NÍVEL'];
   return `<span class="skill-stat-change"><span>${before}</span><span class="stat-arrow">→</span><strong>${after}</strong><small>${unit}</small></span>`;
 }

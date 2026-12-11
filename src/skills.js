@@ -1,4 +1,4 @@
-import { despertaEm } from './oath.js';
+import { despertaEm, tetoDe, vagaReservada, momentoDeJurar, NIVEL_JURADO } from './oath.js';
 
 // Run-only skills. The fifth selection awakens a mastery; healing is consumable.
 // Quem jurou a uma delas desperta na QUARTA -- ver src/oath.js.
@@ -23,14 +23,101 @@ export const SKILLS = [
 ];
 
 export const skillById = id => SKILLS.find(s => s.id === id);
+
+// Each card has exactly one partner. One pick can complete one pair, so the
+// preview on the card always describes the entire bonus it will unlock.
+export const SYNERGIES = [
+  { id: 'longshot', skills: ['power', 'range'], name: 'Sol distante', color: '#ffa85b', desc: 'Bombas causam +2 de dano a 3 ou mais casas do centro.' },
+  { id: 'cascade', skills: ['capacity', 'fuse'], name: 'Efeito dominó', color: '#c39aff', desc: 'Bombas detonadas por outra bomba causam +3 de dano.' },
+  { id: 'comet', skills: ['dash', 'afterglow'], name: 'Cometa duplo', color: '#68ecd7', desc: 'A esquiva causa +2 de dano e recupera 1s de recarga ao acertar.' },
+  { id: 'bastion', skills: ['health', 'ward'], name: 'Coração de aço', color: '#99ebbe', desc: 'Cada bloqueio de escudo recupera 15 de vida.' },
+  { id: 'conduit', skills: ['magnet', 'alchemy'], name: 'Fluxo astral', color: '#d2a2ff', desc: 'Cada coleta de cristais reduz em 0,5s a recarga da esquiva e do selo.' },
+  { id: 'bloodmoon', skills: ['heal', 'vampire'], name: 'Lua de sangue', color: '#ff8399', desc: 'Com metade da vida ou menos, cada abate cura mais 5 de vida.' },
+  { id: 'thunder', skills: ['frost', 'chain'], name: 'Raio polar', color: '#8bdfff', desc: 'Raios causam +1 de dano e congelam a horda por 1s.' },
+  { id: 'flare', skills: ['speed', 'shrapnel'], name: 'Flor do vento', color: '#f9bd79', desc: 'Ao fim da esquiva, estilhaços causam 3 de dano nas quatro diagonais vizinhas.' },
+];
+
+export function synergyFor(game, id) {
+  if (game.skillLevels[id]) return null;
+  return SYNERGIES.find(pair => pair.skills.includes(id) && pair.skills.some(key => game.skillLevels[key])) || null;
+}
+
+const attack = new Set(['power', 'range', 'chain', 'afterglow', 'shrapnel', 'fuse', 'capacity']);
+const rescue = new Set(['health', 'heal', 'ward']);
+const availableCards = game => SKILLS.filter(s =>
+  (game.skillLevels[s.id] || 0) < tetoDe(game, s) && (s.id !== 'heal' || game.player.hp < game.player.maxHp));
+
+export function hasAlternatives(game) {
+  return availableCards(game).some(s => !game.offers.some(old => old.id === s.id));
+}
+
+// Keep the oath, then offer a way to build sideways as well as up. A paid
+// reroll replaces every non-sworn card, unless the pool itself is exhausted.
+export function draftSkills(game, reroll = false) {
+  const available = availableCards(game);
+  if (!available.length) return [skillById('heal')];
+  const hand = [];
+  const take = skill => {
+    if (!skill) return;
+    hand.push(skill);
+    available.splice(available.indexOf(skill), 1);
+  };
+  const pick = pool => pool[Math.floor(game.random() * pool.length)];
+  const sworn = vagaReservada(game.oath, available);
+  take(sworn);
+  const fresh = () => available.filter(s => !game.offers?.some(prev => prev.id === s.id));
+  const pool = () => reroll && fresh().length ? fresh() : available;
+  if (!sworn) {
+    const owned = pool().filter(s => s.mastery && game.skillLevels[s.id]);
+    if (owned.length) take(pick(owned.flatMap(s => Array(game.skillLevels[s.id]).fill(s))));
+    else {
+      const starters = pool().filter(s => attack.has(s.id));
+      if (starters.length) take(pick(starters));
+    }
+  }
+  if (game.player.hp <= game.player.maxHp * .35 && !hand.some(s => rescue.has(s.id))) {
+    const lifelines = pool().filter(s => rescue.has(s.id));
+    if (lifelines.length) take(pick(lifelines));
+  }
+  const pairs = pool().filter(s => synergyFor(game, s.id));
+  if (pairs.length) take(pick(pairs));
+  while (hand.length < 3 && available.length) {
+    const recent = fresh();
+    const candidates = recent.length ? recent : available;
+    const diverse = candidates.filter(s => !hand.some(card => card.branch === s.branch));
+    // A wildcard may share a branch. Otherwise a guaranteed shield or heal
+    // at low health would make the drain card impossible to discover.
+    take(pick(hand.length === 2 ? [...diverse, ...candidates] : diverse.length ? diverse : candidates));
+  }
+  return hand;
+}
+
+export function oathEffect(game, id) {
+  if (game.phase !== 'upgrade') return null;
+  if (momentoDeJurar(game)) return skillById(id)?.mastery ? 'swear' : 'skip';
+  if (!game.oath || game.oathBroken || game.masteries.includes(game.oath)) return null;
+  return game.oath === id ? 'keep' : 'break';
+}
+
 export function masteryProgress(game, id) {
   const skill = skillById(id), level = game.skillLevels[id] || 0;
-  if (!skill?.mastery) return '<small class="mastery-consumable">CURA IMEDIATA</small>';
+  const effect = oathEffect(game, id);
+  const notice = effect === 'break' ? 'ROMPE O JURAMENTO' : effect === 'skip' ? 'SEM JURAMENTO' : '';
+  if (!skill?.mastery) return `<small class="mastery-consumable">CURA IMEDIATA${notice ? ` · ${notice}` : ''}</small>`;
   // O alvo e de quem joga, nao do catalogo: a jurada fecha em quatro. Mostrar
   // cinco pips para ela seria prometer um degrau que nao existe mais.
-  const alvo = despertaEm(game, id);
-  const jurada = game.oath === id && !game.oathBroken;
-  const awakened = level >= alvo, next = level === alvo - 1;
+  const alvo = effect === 'swear' ? NIVEL_JURADO : despertaEm(game, id);
+  const jurada = effect === 'swear' || (game.oath === id && !game.oathBroken);
+  const offering = game.phase === 'upgrade';
+  const awakened = level >= alvo, next = offering && level === alvo - 1;
   const ordinal = alvo === 4 ? 'QUARTA' : 'QUINTA';
-  return `<span class="mastery-progress ${awakened ? 'awakened' : next ? 'awakening-next' : ''}${jurada ? ' sworn' : ''}"><span class="mastery-pips" aria-hidden="true">${Array.from({length:alvo}, (_, i) => `<i class="${i < level ? 'filled' : i === level ? 'next' : ''}"></i>`).join('')}</span><b>${awakened ? 'DESPERTA' : `${Math.min(alvo, level + 1)}/${alvo}`} · ${skill.mastery}${jurada && !awakened ? ' · JURADA' : ''}</b><small>${next ? 'NESTA ESCOLHA: ' : awakened ? '' : `NA ${ordinal} ESCOLHA: `}${skill.awakening}</small></span>`;
+  const value = awakened ? 'DESPERTA' : `${Math.min(alvo, level + Number(offering))}/${alvo}`;
+  const pips = Array.from({length:alvo}, (_, i) => `<i class="${i < level ? 'filled' : offering && i === level ? 'next' : ''}"></i>`).join('');
+  const when = next ? 'NESTA ESCOLHA: ' : awakened ? '' : `<span class="mastery-when">NA ${ordinal} ESCOLHA: </span>`;
+  return `<span class="mastery-progress ${awakened ? 'awakened' : next ? 'awakening-next' : ''}${jurada ? ' sworn' : ''}">
+    <span class="mastery-pips" aria-hidden="true">${pips}</span>
+    <b>${value} · ${skill.mastery}${jurada && !awakened ? ' · JURADA' : ''}</b>
+    <small>${when}${skill.awakening}</small>
+    ${notice ? `<b class="oath-break">${notice}</b>` : ''}
+  </span>`;
 }

@@ -1,10 +1,10 @@
 // These attacks open routes. Rune anchors never block movement and reward bombs.
 export const ARENA_RITES = {
   ruins: { name: 'O CAMPANÁRIO DESABA', hint: 'Pilares vão ruir. Exploda as runas para atordoar Mórthos!', color: '#c5a1ff', shape: 'pillars' },
-  forge: { name: 'A FORNALHA SE ABRE', hint: 'Saia da faixa laranja. Exploda as válvulas para resfriar Vulkar!', color: '#ffac68', shape: 'row' },
+  forge: { name: 'A FORNALHA SE ABRE', hint: 'Exploda uma válvula para atordoar Vulkar por 4s.', color: '#ffac68', shape: 'row' },
   abyss: { name: 'O HORIZONTE SE PARTE', hint: 'Nyxara muda de posição. Exploda os espelhos e interrompa a rainha!', color: '#75e8eb', shape: 'diagonal', teleport: true },
   garden: { name: 'RAÍZES SOB A PEDRA', hint: 'As raízes rompem os pilares. Destrua os bulbos luminosos!', color: '#b3eb8d', shape: 'pillars' },
-  storm: { name: 'SOBRECARGA DO NÚCLEO', hint: 'Saia do circuito amarelo. Destrua os condutores para parar Fulgra!', color: '#ffe085', shape: 'column' },
+  storm: { name: 'SOBRECARGA DO NÚCLEO', hint: 'Destrua um condutor para atordoar Fulgra por 4s.', color: '#ffe085', shape: 'column' },
   frost: { name: 'O INVERNO SE ESTILHAÇA', hint: 'O gelo abre uma diagonal. Destrua os cristais e quebre a coroa!', color: '#a3dfff', shape: 'diagonal' },
 };
 
@@ -36,6 +36,37 @@ export function landingSite(g,b) {
     spots.push(cell);
   }
   return spots.length ? spots[Math.floor(g.random()*spots.length)] : null;
+}
+
+// Hunts can end in an untouched maze. Prefer a reachable spawn. Only when
+// every distant floor tile is cut off, open a path through ordinary crates.
+// Never remove the guaranteed relic cache, a wall or an armed player bomb.
+export function placeChampion(game, champion) {
+  if (game.reachableWithin(game.player, champion, game.width * game.height)) return;
+  for (const breach of [false, true]) {
+    const {x,z} = game.player;
+    const queue = [{x,z}], seen = new Set([z * game.width + x]);
+    for (const c of queue) {
+      if (distance(c,game.player) > 5 && game.walkable(c.x,c.z) && !game.occupied(c.x,c.z,champion)) {
+        champion.x = c.x; champion.z = c.z;
+        const opened = [];
+        for (let at = c.parent; at; at = at.parent) if (game.tile(at.x,at.z) === 2) {
+          const cell = {x:at.x,z:at.z};
+          game.grid[at.z][at.x] = 0; game.cratesTotal--;
+          game.emit('clear', cell); opened.push(cell);
+        }
+        if (opened.length) game.emit('arenaShift', {cells:opened, color:game.biome.color});
+        return;
+      }
+      for (const [dx,dz] of DIRS) {
+        const x = c.x+dx, z = c.z+dz, key = z * game.width + x;
+        if (seen.has(key) || game.harmful(x,z)) continue;
+        const crate = breach && game.tile(x,z) === 2 && distance({x,z},game.cacheCell) > 0;
+        if (!crate && !game.walkable(x,z)) continue;
+        seen.add(key); queue.push({x,z,parent:c});
+      }
+    }
+  }
 }
 
 // Each guardian owns a repertoire ordered from teaching patterns to signature
@@ -120,7 +151,13 @@ export function chooseBossMove(game, boss) {
   const plain = pool.filter(m => !m.signature);
   const fresh = plain.filter(m => m.id !== boss.lastMove);
   const choices = fresh.length ? fresh : plain.length ? plain : pool;
-  return choices[Math.floor(game.random() * choices.length)] || choices[0];
+  // A recognizable opener, then a shuffled cycle. No move can disappear
+  // for an entire act just because the same two happened to roll repeatedly.
+  if (!boss.lastMove && boss.phase === 1) return choices[0];
+  const unused = choices.filter(m => !boss.cycle?.includes(m.id));
+  if (!unused.length) boss.cycle = [];
+  const draw = unused.length ? unused : choices;
+  return draw[Math.floor(game.random() * draw.length)] || draw[0];
 }
 
 // Fairness floor: whatever the pattern, at least one tile the player can still
@@ -132,7 +169,7 @@ export function playerReach(game, steps) {
     const next = [];
     for (const c of frontier) for (const [dx,dz] of DIRS) {
       const x = c.x+dx, z = c.z+dz, key = `${x},${z}`;
-      if (seen.has(key) || !game.walkable(x,z)) continue;
+      if (seen.has(key) || !game.walkable(x,z) || game.harmful?.(x,z)) continue;
       seen.add(key); next.push({x,z}); out.push({x,z});
     }
     frontier = next;
@@ -148,15 +185,19 @@ export function safeHouses(game, cells, duration) {
   return playerReach(game, escapeSteps(game, duration)).filter(c => !danger.has(`${c.x},${c.z}`) && !game.harmful?.(c.x, c.z));
 }
 export function carveSafeHouse(game, cells, duration) {
-  const reach = playerReach(game, escapeSteps(game, duration)), danger = new Set(cells.map(c => `${c.x},${c.z}`));
+  const live = game.warnings.filter(w => w.damage !== 0 && w.timer > 0);
+  const deadline = live.reduce((time, w) => w.cells.some(c => c.x === game.player.x && c.z === game.player.z) ? Math.min(time, w.timer) : time, duration);
+  const reach = playerReach(game, escapeSteps(game, deadline)), danger = new Set(cells.map(c => `${c.x},${c.z}`));
   // Marks already on the floor count as danger too: two overlapping patterns
   // must never add up to a checkmate.
-  const pending = new Set(game.warnings.filter(w => w.damage !== 0).flatMap(w => w.cells).map(c => `${c.x},${c.z}`));
+  const pending = new Set(live.flatMap(w => w.cells).map(c => `${c.x},${c.z}`));
   const livre = c => !danger.has(`${c.x},${c.z}`) && !pending.has(`${c.x},${c.z}`) && !game.harmful?.(c.x, c.z);
   if (reach.some(livre)) return cells;
   const boss = game.boss || game.player;
-  const clear = reach.filter(c => !pending.has(`${c.x},${c.z}`) && !game.harmful?.(c.x, c.z));
-  const refuge = (clear.length ? clear : reach).slice().sort((a,c) => distance(c,boss) - distance(a,boss))[0];
+  const open = reach.filter(c => !pending.has(`${c.x},${c.z}`));
+  if (!open.length) return [];
+  const clear = open.filter(c => !game.harmful?.(c.x, c.z));
+  const refuge = (clear.length ? clear : open).sort((a,c) => distance(c,boss) - distance(a,boss))[0];
   // Terceiro degrau, e o unico que mexe no mundo em vez de na marca: se o
   // refugio que sobrou esta em brasa, a brasa apaga. Entregar xeque-mate seria
   // pior que perder uma casa de perigo. Nunca deve acontecer -- o orcamento e
@@ -168,7 +209,7 @@ export function carveSafeHouse(game, cells, duration) {
   return cells.filter(c => c.x !== refuge.x || c.z !== refuge.z);
 }
 
-export function queueArenaRite(game, { entrance = false } = {}) {
+export function queueArenaRite(game, { entrance = false, desperation = false } = {}) {
   if (!game.boss || game.warnings.some(w => w.rite)) return false;
   const rite = ARENA_RITES[game.biome.id], b = game.boss, candidates = [];
   const cx = Math.floor(game.width / 2), cz = Math.floor(game.height / 2);
@@ -194,14 +235,21 @@ export function queueArenaRite(game, { entrance = false } = {}) {
     }
   }
   if (!cells.length) return false;
+  // Act III opens its escape routes immediately, without a damaging rite
+  // or a teleport. The only timed mark is the guardian's signature itself.
+  if (desperation) {
+    resolveArenaRite(game, { rite:game.biome.id, cells, openOnly:true });
+    return true;
+  }
   const duration = game.round <= 3 ? 2.4 : 2;
   const damage = !entrance && ['forge','storm'].includes(game.biome.id) ? 18 : 0;
   if (damage) cells = carveSafeHouse(game, cells, duration);
-  game.warnings.push({ id: game.nextId++, bossId:b.id, cells, duration, timer: duration, rite: game.biome.id, color: rite.color, damage });
+  if (!cells.length) return false;
+  game.warnings.push({ id: game.nextId++, bossId:b.id, cells, duration, timer: duration, rite: game.biome.id, color: rite.color, damage, name: rite.name });
   b.castTimer=duration; b.intent='cast'; b.castTarget={x:game.player.x,z:game.player.z};
   b.cooldown = Math.max(b.cooldown, duration + .6);
   b.attackCooldown = 1.2;
-  game.emit('warning', { id:b.id, cells, duration, name: rite.name, phase: b.phase || 1 });
+  game.emit('warning', { id:b.id, cells, duration, name: rite.name, phase: b.phase || 1, damage });
   game.emit('arenaRite', { ...rite, cells });
   return true;
 }
@@ -218,12 +266,28 @@ export function resolveArenaRite(game, warning) {
   for (const cell of sites.filter((_,i) => i % Math.max(1,Math.floor(sites.length/2))===0).slice(0,2)) {
     game.anchors.push({ id: game.nextId++, ...cell, hp: 2, life: 16, color: rite.color });
   }
-  if (rite.teleport && sites.length) {
+  if (rite.teleport && sites.length && !warning.openOnly) {
     const from = {x:game.boss.x,z:game.boss.z}, destination = sites[sites.length-1];
     Object.assign(game.boss, destination);
     game.emit('bossTeleport', { ...destination, from, color: rite.color });
   }
   game.emit('arenaShift', { cells: warning.cells, color: rite.color });
+}
+
+// A charge is a commitment: a live bomb in its path stops both movement and
+// damage there. Blocking a blink denies the landing, not the outer ring.
+export function interceptBossMove(game, warning) {
+  const b = game.boss;
+  const armed = c => game.bombs.some(bomb => bomb.x === c.x && bomb.z === c.z);
+  if (warning.path) {
+    const blocked = warning.path.findIndex(c => !game.walkable(c.x,c.z) || game.occupied(c.x,c.z,b));
+    if (blocked < 0 || !armed(warning.path[blocked])) return false;
+    warning.path = warning.path.slice(0, blocked);
+    warning.cells = warning.path;
+  } else if (!warning.landing || !armed(warning.landing)) return false;
+  b.stagger = 2; b.recovery = 0; b.exposed = 0; b.comboQueue = []; b.retreat = 0;
+  b.intent = 'stagger';
+  return true;
 }
 
 // Runs when a telegraphed guardian move lands: the movement half of an attack
@@ -259,8 +323,8 @@ export function resolveBossMove(game, warning) {
     const duration = Math.max(MIN_TELEGRAPH, bossTelegraph(game, b) * .85);
     const cells = carveSafeHouse(game, chosen.followUp.build(game, b, game.player, warning), duration);
     if (cells.length) {
-      b.castTimer = duration; b.recovery = 0; b.cooldown = Math.max(b.cooldown, duration); b.intent = 'cast';
-      game.warnings.push({ id: game.nextId++, bossId: b.id, cells, timer: duration, duration, move: warning.move, origin: warning.origin, followedUp: true, combo: true });
+      b.castTimer = duration; b.recovery = 0; b.exposed = 0; b.cooldown = Math.max(b.cooldown, duration); b.intent = 'cast';
+      game.warnings.push({ id: game.nextId++, bossId: b.id, cells, timer: duration, duration, move: warning.move, origin: warning.origin, followedUp: true, combo: true, signature: true, name: chosen.followUp.name });
       game.emit('warning', { id: b.id, cells, duration, name: chosen.followUp.name, move: warning.move, phase: b.phase, combo: true });
     }
   }

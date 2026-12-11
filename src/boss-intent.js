@@ -100,7 +100,8 @@ export function arremessar(game, boss) {
   boss.castTimer = duracao;
   boss.intent = 'cast';
   boss.throwCooldown = intencaoDe(game).recarga;
-  game.warnings.push({ id: game.nextId++, bossId: boss.id, cells, duration: duracao, timer: duracao, damage: 16 });
+  boss.castTarget = { x:p.x, z:p.z };
+  game.warnings.push({ id: game.nextId++, bossId: boss.id, cells, duration: duracao, timer: duracao, damage: 16, name:'ARREMESSO', move:'throw' });
   game.emit('warning', { id: boss.id, cells, duration: duracao, name: 'ARREMESSO', move: 'throw', phase: boss.phase || 1 });
   game.emit('bossThrow', { id: boss.id, x: boss.x, z: boss.z, target: { x: p.x, z: p.z }, color: game.biome.color, duration: duracao });
   return true;
@@ -115,19 +116,24 @@ export function querArremessar(game, boss) {
 }
 
 /**
- * Dano de proximidade. Ele ja existia, mas so na MESMA casa -- com o guardiao
- * andando a meio segundo por passo, quase nunca acontecia. Agora a casa vizinha
- * tambem dói, com recarga propria para nao virar moedor.
+ * Mesmo o golpe de perto precisa de uma marca. O alvo é a casa em que o
+ * jogador estava quando o guardião ergueu o braço. Cruzar o modelo é seguro.
+ * O golpe curto nunca interrompe um combo nem toma o lugar do próximo rito.
  */
-export function toqueDoGuardiao(game, boss, dt) {
-  boss.touchCooldown = Math.max(0, (boss.touchCooldown || 0) - dt);
-  if (boss.touchCooldown > 0) return false;
+export function toqueDoGuardiao(game, boss) {
+  if (boss.touchCooldown > 0 || boss.castTimer || boss.comboQueue?.length || boss.attackCooldown <= .3) return false;
   const dist = distancia(boss, game.player);
   const regra = intencaoDe(game);
   const alcanca = dist === 0 || (dist === 1 && (boss.phase || 1) >= regra.toque);
   if (!alcanca) return false;
-  boss.touchCooldown = 1.5;
-  game.hurt(dist === 0 ? 24 : 14, { de: { x: boss.x, z: boss.z, tipo: 'boss' } });
-  game.emit('bossTouch', { id: boss.id, x: game.player.x, z: game.player.z, color: game.biome.color });
+  const target = { x:game.player.x, z:game.player.z };
+  const duration = MIN_TELEGRAPH + (game.round <= 3 ? .35 : .1);
+  const cells = carveSafeHouse(game, [target], duration);
+  if (!cells.length) return false;
+  boss.touchCooldown = 4;
+  boss.castTimer = duration; boss.castTarget = target; boss.intent = 'cast';
+  const name = 'GOLPE CURTO';
+  game.warnings.push({ id:game.nextId++, bossId:boss.id, cells, duration, timer:duration, damage:dist === 0 ? 24 : 14, name, move:'touch' });
+  game.emit('warning', { id:boss.id, cells, duration, name, move:'touch', phase:boss.phase || 1 });
   return true;
 }

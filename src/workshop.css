@@ -1,0 +1,128 @@
+/* Equipment and collections share the talent tree's frame. */
+#modal-root .refuge-hero {
+  display:flex; flex-direction:column; padding:12px; gap:9px;
+  background:linear-gradient(180deg,#081833a6,#060e24da);
+  overflow-y:auto; scrollbar-color:#356298 transparent; min-height:0;
+}
+#modal-root .refuge-hero>* {flex:none}
+#modal-root .refuge-avatar {height:clamp(80px,14dvh,164px); margin:auto 0 0; grid-template-rows:100%}
+#modal-root .refuge-avatar .avatar-art {width:100%; height:100%; filter:drop-shadow(0 3px 5px #080d1f)}
+#modal-root .refuge-avatar i {inset:0 18%; border-radius:50%; background:radial-gradient(color-mix(in srgb,var(--outfit) 32%,transparent),transparent 68%); box-shadow:none; border:none}
+#modal-root .refuge-rank {margin:0}
+#modal-root .refuge-rank strong {font:italic 800 clamp(18px,1.6vw,23px)/1 var(--impact); color:var(--outfit-light); letter-spacing:.04em; margin:0}
+#modal-root .refuge-stats {padding:4px 0; margin:0; display:grid; grid-template-columns:repeat(4,1fr)}
+#modal-root .refuge-stats span {display:flex; flex-direction:column; align-items:center; gap:1px}
+#modal-root .refuge-stats svg {width:24px; height:24px}
+#modal-root .refuge-stats b {font:italic 800 22px/1 var(--impact); letter-spacing:.03em; color:white}
+#modal-root .refuge-stats small {font:800 clamp(9px,.73vw,12px) Barlow; color:#bfd4f5; letter-spacing:0}
+#modal-root .refuge-secondary-stats {display:grid; grid-template-columns:1fr; margin:0; padding:9px 0; gap:4px; border-block:1px solid #82aece30}
+#modal-root .refuge-secondary-stats>div {font:500 13px/1.2 'DM Sans'}
+#modal-root .refuge-secondary-stats dt {color:#c2d3ee}
+#modal-root .refuge-secondary-stats dd {color:var(--aqua); font:800 13px Barlow}
+#modal-root .refuge-equipped {display:flex; flex-direction:column; margin:0 0 auto; gap:6px}
+#modal-root .refuge-equipped button {
+  display:flex; flex-direction:row; padding:5px 7px; align-items:center; text-align:left;
+  border:0; border-left:2px solid var(--gear-color); border-radius:0; min-height:46px; gap:6px; background:#172b49;
+}
+#modal-root .refuge-equipped button:hover {background:#1b4562}
+#modal-root .refuge-equipped button small {display:block; font:800 10px Barlow; color:var(--gear-color); margin:0}
+#modal-root .refuge-equipped button strong {display:block; font:italic 800 17px/1.05 var(--impact); color:white; white-space:normal}
+#modal-root .refuge-equipped svg.rpg-art {width:40px; height:40px}
+.carried-stats {display:none}
+#modal-root .workshop-intro {margin:0 0 12px; padding:0; text-align:left}
+#modal-root .workshop-intro h3 {font:italic 900 clamp(22px,2.1vw,32px)/1 var(--impact); color:#fff4de; margin:0 0 5px}
+#modal-root .workshop-intro small {display:none}
+#modal-root .workshop-intro p,#modal-root .refuge-content article p,
+#modal-root .strategy-note p,#modal-root .workshop-footnote,#modal-root .resource-guide p {
+  font:500 clamp(13px,1.03vw,16px)/1.32 'DM Sans'; color:#c3d4ee; min-height:0; margin:0;
+}
+#modal-root .refuge-content article {
+  --edge:var(--gear-color,var(--outfit-light,#a3c8f4));
+  border-radius:2px; border:1px solid #9ec9ec3d; border-top:2px solid var(--edge);
+  background:linear-gradient(140deg,color-mix(in srgb,var(--edge) 10%,#101e3e),#08132d 70%); color:var(--frost); box-shadow:none;
+}
+#modal-root .refuge-content :is(.skill-library,.bestiary-grid) article {--edge:var(--skill-color)}
+#modal-root .refuge-content article.equipped {border-color:var(--aqua); box-shadow:inset 0 0 22px #24fcff14}
+#modal-root .refuge-content article h4 {font:italic 800 clamp(19px,1.68vw,27px)/1 var(--impact); color:#fffae9; text-transform:uppercase; margin:5px 0 6px; letter-spacing:.02em}
+#modal-root .refuge-content article small {font:800 11px/1.2 Barlow; color:var(--edge); letter-spacing:.04em}
+#modal-root .refuge-content article button,.rank-cache button {
+  min-height:39px; border:0; padding:6px 12px; margin:0; color:var(--ink); background:var(--honey);
+  font:italic 800 clamp(16px,1.42vw,23px)/1 var(--impact); text-transform:uppercase; clip-path:var(--slash); box-shadow:none;
+}
+#modal-root .refuge-content article button.equipped,
+#modal-root .refuge-content article.equipped button {color:var(--aqua); background:#14354b}
+#modal-root .refuge-content article:not(.equipped) button:disabled,.rank-cache button:disabled {color:#bfd0ec; background:#253656; opacity:.85}
+#modal-root .refuge-content article button:enabled:hover,.rank-cache button:enabled:hover {filter:brightness(1.16); color:#09142f}
+#modal-root .gear-slots {border:0; padding:0; gap:6px; margin:0 0 10px; display:flex}
+#modal-root .gear-slots button {min-height:36px; justify-content:center; padding:6px 19px; font-size:17px}
+#modal-root .gear-slots button:not(.active) {background:#07142b}
+#modal-root .gear-card {text-align:center; padding:10px; gap:3px}
+#modal-root .gear-card-top {margin:0; min-height:20px}
+#modal-root .gear-art {width:clamp(70px,10.5dvh,124px); height:auto; aspect-ratio:1; margin:0 auto}
+#modal-root .gear-art svg {width:100%;height:100%}
+.gear-compare {display:grid; gap:3px; padding:5px 6px; margin:1px 0}
+.gear-compare>div {display:flex; justify-content:space-between; gap:5px; flex-wrap:wrap; font:600 12px 'DM Sans'; color:#b7cce8}
+.gear-compare .gain b {color:#79f3b0}
+.gear-compare .loss b {color:#ff9e7e}
+.gear-compare .neutral b {color:#ffe2af}
+#modal-root :is(.gear-card,.outfit-card) .recipe-cost {margin:auto 0 6px; padding:0; min-height:32px; align-items:center; justify-content:center}
+#modal-root .recipe-cost>span {font:600 12px 'DM Sans'; color:#a9c1db}
+#modal-root .recipe-cost>span b {font:800 15px Barlow; color:var(--resource-color)}
+#modal-root .recipe-cost>span svg {width:28px; height:28px}
+#modal-root .refuge-content .recipe-cost>span small {font:600 10px 'DM Sans'; color:#adbfda}
+#modal-root .outfit-card {padding:12px;display:flex;flex-direction:column}
+#modal-root .outfit-swatch {height:clamp(68px,12dvh,125px); width:auto; margin:0 auto; aspect-ratio:1}
+#modal-root .outfit-swatch svg {width:100%; height:100%}
+#modal-root .contract-card {--edge:#f1ca86; grid-template-columns:56px 1fr 210px; gap:14px; padding:12px}
+#modal-root .contract-card.claimed {opacity:.72}
+#modal-root .contract-reward button {width:100%}
+#modal-root .contract-progress {height:5px; margin:7px 0 4px; background:#2b3c5b}
+#modal-root .contract-progress span {background:var(--aqua)}
+#modal-root .contract-grid,.rank-cache {gap:10px}
+#modal-root .rank-cache {padding:10px; color:#ffecce; margin:0 0 10px}
+#modal-root .rank-cache p {color:#d3e7ff; margin:3px 0 0}
+#modal-root .rank-cache button {padding:5px 15px; min-height:44px}
+#modal-root .rank-cache button b {color:inherit; font:italic 800 20px var(--impact)}
+#modal-root .rank-cache button svg {width:32px; height:32px}
+#modal-root .rank-cache button:not(:disabled) {box-shadow:inset 0 -3px #e0850e}
+#modal-root .skill-library article .awakening {background:#08132c99; border:0; border-left:2px solid var(--skill-color); padding:8px 10px; margin:4px 0 0}
+#modal-root .skill-library article .awakening b {font:800 14px Barlow; color:#f8f2df}
+#modal-root .bestiary-grid article>span {height:58px; width:58px}
+#modal-root .resource-guide {margin-top:12px}
+#modal-root .workshop-footnote {margin:14px 0}
+@media(min-width:851px) and (max-width:1050px) {
+ #modal-root .refuge-shell:not([data-page=talents]) .refuge-layout {grid-template-columns:190px minmax(0,1fr)}
+ #modal-root .refuge-hero {padding:8px}
+ #modal-root .refuge-equipped button strong {font-size:15px}
+ #modal-root .refuge-equipped button small {font-size:9px}
+ #modal-root .refuge-equipped svg.rpg-art {width:32px; height:32px}
+}
+@media(max-width:850px) {
+ #modal-root .refuge-shell:not([data-page=talents]) .refuge-layout {grid-template-columns:100%}
+ #modal-root .refuge-hero {display:none}
+ .carried-stats {display:block; margin:0 0 12px; background:#0b1b39; padding:8px}
+ .carried-stats summary {font:800 12px Barlow; color:var(--aqua)}
+ #modal-root .gear-grid {gap:8px}
+ #modal-root .gear-slots button {flex:1; font-size:15px; padding-inline:7px}
+ #modal-root .refuge-content article h4 {font-size:19px}
+ #modal-root .refuge-content article p {font-size:13px}
+}
+@media(max-width:690px) {
+ #modal-root .refuge-content .gear-card {display:grid; grid-template-columns:70px minmax(0,1fr); gap:5px 9px; text-align:left; padding:10px}
+ #modal-root .gear-card .gear-art {width:70px; grid-row:2/4; grid-column:1; margin:0}
+ #modal-root .gear-card-top,#modal-root .gear-compare {grid-column:1/-1}
+ #modal-root .gear-card h4,#modal-root .gear-card p {grid-column:2; margin:0}
+ #modal-root .gear-card .recipe-cost {grid-column:1/-1; margin:0}
+ #modal-root .gear-card button {grid-column:1/-1}
+ #modal-root .gear-compare:empty {display:none}
+ #modal-root .outfit-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #modal-root .outfit-card {padding:7px}
+ #modal-root .outfit-card button {font-size:15px}
+ #modal-root .contract-card {grid-template-columns:42px minmax(0,1fr); gap:9px; padding:8px}
+ #modal-root .contract-reward {grid-column:1/-1}
+ #modal-root .contract-reward button {width:auto}
+ #modal-root .rank-cache>div {flex-basis:100%}
+ #modal-root .rank-cache button {flex:1; justify-content:center; padding-inline:10px}
+ #modal-root .recipe-cost>span svg {width:24px; height:24px}
+ #modal-root .contract-card .recipe-cost small {display:none}
+}

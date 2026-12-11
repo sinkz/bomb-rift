@@ -1,6 +1,7 @@
 import { METRIC_KEYS } from '../shared/scoring.js';
 import { aggregateExpedition, DIFFICULTIES, CAMPAIGN_STAGES } from '../shared/expedition.js';
 import { SKILLS } from '../src/skills.js';
+import { NIVEL_JURADO, NIVEL_LIVRE } from '../src/oath.js';
 import { RELICS, stageFor } from '../src/campaign.js';
 export class ApiError extends Error { constructor(code, status = 400) { super(code); this.status = status; } }
 export const fail = (code, status) => { throw new ApiError(code, status); };
@@ -61,9 +62,17 @@ export function validateRun(input, session, now = Date.now()) {
   if (m.revives && !m.damageTaken || m.hitsTaken && !m.damageTaken || m.damageTaken && !m.hitsTaken) fail('invalid_run');
   if (!r.skills || typeof r.skills !== 'object' || Array.isArray(r.skills) || Object.entries(r.skills).some(([id,n]) => !SKILLS.some(s => s.id === id) || !integer(n, 500))) fail('invalid_build');
   if (Object.values(r.skills).reduce((a,b) => a+b,0) !== m.choices) fail('invalid_build');
-  if (!Array.isArray(r.masteries) || r.masteries.length > SKILLS.length || new Set(r.masteries).size !== r.masteries.length || r.masteries.some(id => !SKILLS.some(s => s.id === id && s.mastery) || !(r.skills[id] >= 5))) fail('invalid_build');
+  if (!Array.isArray(r.masteries) || r.masteries.length > SKILLS.length || new Set(r.masteries).size !== r.masteries.length) fail('invalid_build');
+  // The sworn card alone can awaken early. Omit this optional field for
+  // classic reports and broken oaths: their five-pick rule stays unchanged.
+  if (r.oath !== undefined && (!r.masteries.includes(r.oath) || r.skills[r.oath] !== NIVEL_JURADO)) fail('invalid_build');
+  for (const id of r.masteries) {
+    if (!SKILLS.some(s => s.id === id && s.mastery) || !(r.skills[id] >= (id === r.oath ? NIVEL_JURADO : NIVEL_LIVRE))) fail('invalid_build');
+  }
   if (!Array.isArray(r.relics) || new Set(r.relics).size !== r.relics.length || r.relics.some(id => !RELICS.some(x => x.id === id))) fail('invalid_build');
   if (!r.materials || !integer(r.materials.scrap) || !integer(r.materials.cores)) fail('invalid_run');
   // Only approved fields cross the persistence boundary.
-  return Object.fromEntries(['stage','victory','outcome','seconds','bossSeconds','bossEncountered','hp','maxHp','bosses','crystals','crates','levels','skills','masteries','relics','materials'].map(k=>[k,r[k]]).concat([['metrics',Object.fromEntries(METRIC_KEYS.map(k=>[k,m[k]]))]]));
+  const fields = ['stage','victory','outcome','seconds','bossSeconds','bossEncountered','hp','maxHp','bosses','crystals','crates','levels','skills','masteries','relics','materials'];
+  if (r.oath !== undefined) fields.push('oath');
+  return Object.fromEntries(fields.map(k=>[k,r[k]]).concat([['metrics',Object.fromEntries(METRIC_KEYS.map(k=>[k,m[k]]))]]));
 }

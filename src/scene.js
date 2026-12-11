@@ -1,11 +1,18 @@
 import * as THREE from 'three';
 import { setAttr } from './i18n.js';
+import { ArenaBackdrop } from './arena-backdrop.js';
+import { sculptEnemy, animateEnemy } from './arena-monsters.js';
+import { ArenaScenery } from './arena-scenery.js';
+import { TelegraphField } from './telegraph-fx.js';
+import { GuardianSeal } from './guardian-seal.js';
+import { encounterCast } from './battle-signals.js';
+import { ImpactFX } from './impact-fx.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { makeSpark, animateSpark, mergeParts } from './arena-actors.js';
 import { relicById } from './campaign.js';
 import { skillById } from './skills.js';
 import { OUTFITS } from './legacy.js';
@@ -15,7 +22,9 @@ import { ParticleField, SPRITE, SPRITE_FOR_GEO, rampFor, rampColor } from './par
 
 const G = {
   box: new THREE.BoxGeometry(1, 1, 1),
-  round: new RoundedBoxGeometry(1, 1, 1, 2, .09),
+  round: new RoundedBoxGeometry(1, 1, 1, 1, .10),
+  rock: new THREE.IcosahedronGeometry(1),
+  shell: new RoundedBoxGeometry(1, 1, 1, 2, .336),
   sphere: new THREE.SphereGeometry(1, 16, 12),
   crystal: new THREE.OctahedronGeometry(1),
   cone: new THREE.ConeGeometry(1, 1, 5),
@@ -51,9 +60,6 @@ export class ArenaScene {
     this.style = fxFor('ruins'); this.eventColor = new THREE.Color(0xffffff); this.heroSpark = 0;
     this.dummy = new THREE.Object3D(); this.zeroMatrix = new THREE.Matrix4().makeScale(0, 0, 0);
     this.retiredBoss = null; this.bossSources = bossSources; this.bossStatus = bossSources ? 'deferred' : 'procedural';
-    this.bombWarningMaterial = new THREE.MeshBasicMaterial({ color: 0xffb452, transparent: true, opacity: .14, depthWrite: false, blending: THREE.AdditiveBlending });
-    this.chargeWarningMaterial = new THREE.MeshBasicMaterial({ color: 0xff945e, transparent: true, opacity: .36, depthWrite: false, blending: THREE.AdditiveBlending });
-    this.echoWarningMaterial = new THREE.MeshBasicMaterial({ color: 0xb99aff, transparent: true, opacity: .4, depthWrite: false, blending: THREE.AdditiveBlending });
     this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x15141c);
     this.scene.fog = new THREE.FogExp2(0x15141c, .019);
     this.camera = new THREE.OrthographicCamera(-12, 12, 10, -10, .1, 100);
@@ -68,7 +74,7 @@ export class ArenaScene {
     this.renderer.domElement.setAttribute('role', 'img');
     this.composer = new EffectComposer(this.renderer);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(1024, 768), .48, .45, 1.15);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(1024, 768), .36, .32, 1.24);
     this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
     this.hemi = new THREE.HemisphereLight(0xc5c4ff, 0x35262d, 1.7); this.scene.add(this.hemi);
     const sun = new THREE.DirectionalLight(0xffd5a4, 2.8); sun.position.set(-8, 16, 8); sun.castShadow = true;
@@ -164,8 +170,12 @@ export class ArenaScene {
   projectEntity(entity) { const obj = this.objects.get(entity.id); return obj ? this.projectMesh(obj, entity.type === 'boss' ? 2.4 : 1.05) : this.projectWorld(entity.x, entity.z); }
   addAtmosphere() {
     this.atmosphere = new BiomeAtmosphere(this.scene);
-    this.underRing = mesh(this.scene, 'ring', mat(0x321e55, 0x582e9c, 1.3), 0, -1.45, 0, 8.4, 8.4, 8.4, false);
-    this.underRing.rotation.x = Math.PI / 2;
+    this.scenery = new ArenaScenery(mesh, mat);
+    this.backdrop = new ArenaBackdrop(this.scene);
+    this.telegraphs = new TelegraphField(this.scene);
+    this.seal = new GuardianSeal(this.scene);
+    this.impacts = new ImpactFX(this.scene);
+    this.use(this.impacts);
     // Marcas de queimado: um único InstancedMesh reciclado, sem alocação por explosão.
     this.scorchMarks = new THREE.InstancedMesh(G.box, new THREE.MeshBasicMaterial({ color: 0x0c0910, transparent: true, opacity: .3, depthWrite: false }), 26);
     this.scorchMarks.frustumCulled = false; this.scorchMarks.castShadow = false; this.scorchMarks.receiveShadow = false;
@@ -177,7 +187,7 @@ export class ArenaScene {
     this.scene.background.set(style.sky); this.scene.fog.color.set(style.sky); this.scene.fog.density = style.fogDensity;
     this.hemi.color.set(style.hemi[0]); this.hemi.groundColor.set(style.hemi[1]);
     this.sun.color.set(style.sun[0]); this.rim.color.set(style.rim[0]); this.fill.color.set(style.glow);
-    this.baseLight = { hemi: style.hemi[2], sun: style.sun[1], rim: style.rim[1], fill: 15, rimColor: new THREE.Color(style.rim[0]) };
+    this.baseLight = { hemi: style.hemi[2], sun: style.sun[1], rim: style.rim[1], fill: 4.15, rimColor: new THREE.Color(style.rim[0]) };
     this.hemi.intensity = style.hemi[2]; this.sun.intensity = style.sun[1]; this.rim.intensity = style.rim[1];
     this.eventColor.set(style.event.flashColor);
     this.atmosphere.apply(style, { ...this.arenaSize, reducedMotion: this.reducedMotion, quality: this.quality });
@@ -198,15 +208,16 @@ export class ArenaScene {
     for (const scorch of this.scorches) this.scorchMarks.setMatrixAt(scorch.slot, this.zeroMatrix);
     this.scorches = []; this.scorchMarks.instanceMatrix.needsUpdate = true;
     this.applyAtmosphere();
-    this.underRing.material = mat(biome.floor, this.style.ring, 1.3); this.underRing.scale.setScalar(WIDTH * .56);
-    mesh(this.static, 'round', mat(0x29232f), 0, -.64, 0, WIDTH + .1, 1.1, HEIGHT + .1);
-    mesh(this.static, 'box', mat(0x4a3c4d), 0, -.22, 0, WIDTH + .3, .2, HEIGHT + .3);
-    const floor = new THREE.InstancedMesh(G.box, mat(0xffffff), WIDTH * HEIGHT);
-    const dummy = new THREE.Object3D(); const baseColor = new THREE.Color(biome.floor);
+    this.scenery.apply(biome);
+    this.backdrop.apply(this.style, this.arenaSize);
+    mesh(this.static, 'round', this.scenery.ink, 0, -.64, 0, WIDTH + .1, 1.1, HEIGHT + .1);
+    mesh(this.static, 'box', this.scenery.stone, 0, -.22, 0, WIDTH + .3, .2, HEIGHT + .3);
+    const floor = new THREE.InstancedMesh(G.box, this.scenery.floor, WIDTH * HEIGHT);
+    const dummy = new THREE.Object3D();
     for (let z = 0; z < HEIGHT; z++) for (let x = 0; x < WIDTH; x++) {
       const [px, pz] = this.at(x, z), index = z * WIDTH + x;
-      dummy.position.set(px, -.07, pz); dummy.scale.set(.96, .18, .96); dummy.updateMatrix(); floor.setMatrixAt(index, dummy.matrix);
-      floor.setColorAt(index, baseColor.clone().multiplyScalar(.80 + ((x * 7 + z * 13) % 11) * .032));
+      dummy.position.set(px, -.07, pz); dummy.scale.set(.99, .18, .99); dummy.updateMatrix(); floor.setMatrixAt(index, dummy.matrix);
+      floor.setColorAt(index, this.scenery.tileColor(x, z));
     }
     floor.receiveShadow = true; this.static.add(floor);
     for (let z = 0; z < HEIGHT; z++) for (let x = 0; x < WIDTH; x++) {
@@ -214,59 +225,19 @@ export class ArenaScene {
       if (tile === 1) {
         const border = x === 0 || z === 0 || x === WIDTH - 1 || z === HEIGHT - 1;
         const group = new THREE.Group(); group.position.set(px, 0, pz);
-        if (border) {
-          mesh(group, 'round', mat(0x534654), 0, .21, 0, .97, .43, .97);
-          mesh(group, 'box', mat(0x766471), 0, .44, 0, 1, .1, 1);
-          if ((x + z) % 4 === 0) this.addCrystal(group, biome.crystal, .38, .5);
-        } else {
-          mesh(group, 'round', mat(biome.wall), 0, .50, 0, .88, 1, .88);
-          mesh(group, 'round', mat(0x716575), 0, 1.04, 0, .99, .17, .99);
-          mesh(group, 'box', mat(0x665972), 0, .11, 0, .96, .16, .96);
-          if ((x * 3 + z) % 4 === 0) {
-            mesh(group, 'box', mat(0x9ca0bf, biome.crystal, 1.5), 0, .65, .446, .055, .3, .012, false);
-            mesh(group, 'box', mat(0x9ca0bf, biome.crystal, 1.5), 0, .65, .45, .24, .055, .013, false);
-          }
-          if ((x + z) % 6 === 0) this.addCrystal(group, biome.crystal, .24, 1.15);
-        }
+        if (border) this.scenery.border(group, x, z, WIDTH, HEIGHT);
+        else this.scenery.pillar(group, x, z);
         this.static.add(group); this.blocks.set(`${x},${z}`, group);
       } else if (tile === 2) {
-        const group = this.makeCrate();
+        const group = this.scenery.crate();
         if (x === this.game.cacheCell?.x && z === this.game.cacheCell?.z) { mesh(group, 'crystal', mat(0xffda8a, 0xffb340, 2), 0, 1.04, 0, .18, .25, .18); const seal = mesh(group, 'ring', mat(0xffdd88, 0xffab32, 1.5), 0, .06, 0, .49, .49, .49, false); seal.rotation.x = Math.PI / 2; } group.position.set(px, 0, pz); this.static.add(group); this.blocks.set(`${x},${z}`, group);
       }
     }
-    // Biome landmarks use the same batching path as the stone scenery.
-    for (let z = 2; z < HEIGHT - 1; z += 4) for (let x = 2; x < WIDTH - 1; x += 4) {
-      const [wx, wz] = this.at(x, z);
-      if (biome.id === 'forge') {
-        const vent = mesh(this.static, 'ring', mat(0x78402d, 0xff521b, .9), wx, .027, wz, .37, .37, .37, false); vent.rotation.x = Math.PI / 2;
-      } else if (biome.id === 'abyss' && this.game.tile(x,z) === 1) {
-        const coral = new THREE.Group(); coral.position.set(wx, 1.15, wz); this.addCrystal(coral, biome.crystal, .55, 0); this.blocks.get(x+','+z)?.add(coral); coral.position.set(0,1.15,0);
-      }
-    }
-    // New regions decorate solid pillars, keeping the original walkable grid readable.
-    for (const [cell, group] of this.blocks) {
-      const [x, z] = cell.split(',').map(Number);
-      if (this.game.tile(x, z) !== 1 || x === 0 || z === 0 || x === WIDTH - 1 || z === HEIGHT - 1 || (x + z) % 4 !== 0) continue;
-      if (biome.id === 'garden') {
-        mesh(group, 'sphere', mat(0x748f56), .22, 1.18, -.1, .65, .13, .36);
-        mesh(group, 'sphere', mat(0xa6cb79, 0x80aa37, .2), -.18, 1.27, .1, .4, .18, .3);
-        mesh(group, 'sphere', mat(0xe2ba88), .05, 1.42, .08, .15, .22, .15);
-      } else if (biome.id === 'storm') {
-        mesh(group, 'cylinder', mat(0x977958), 0, 1.35, 0, .12, .6, .12);
-        const coil = mesh(group, 'ring', mat(0xdbc089, 0xf4c463, 1), 0, 1.47, 0, .27, .27, .27); coil.rotation.x = Math.PI / 2;
-        mesh(group, 'sphere', mat(0xffe2a1, 0xf9bd53, 1.4), 0, 1.7, 0, .16, .16, .16);
-      } else if (biome.id === 'frost') {
-        mesh(group, 'round', mat(0xc3dbe2), 0, 1.14, 0, .92, .13, .88);
-        this.addCrystal(group, 0x9ae4ff, .38, 1.22);
-      }
-    }
-    // Small pieces under the platform make the dungeon read as a floating island.
-    for (let i = 0; i < 24; i++) {
-      const a = i / 24 * Math.PI * 2;
-      const rock = mesh(this.static, 'box', mat(0x302833), Math.cos(a) * (WIDTH / 2 - .8), -.9 - Math.random() * .35, Math.sin(a) * (HEIGHT / 2 - .9), 1.3, .6 + Math.random(), 1.2);
-      rock.rotation.y = a * .3;
-    }
-    for (const [x, z] of [[-WIDTH/2+1, -HEIGHT/2+1], [WIDTH/2-1, -HEIGHT/2+1], [-WIDTH/2, HEIGHT/2-3], [WIDTH/2, HEIGHT/2-3]]) this.addTorch(x, z);
+    this.scenery.underside(this.static, WIDTH, HEIGHT);
+    this.impacts.beacons.length = 0;
+    // Corner beacons stay on the outside of the rampart, clear of the spawn.
+    for (const side of [-1, 1]) for (const end of [-1, 1])
+      this.addTorch(side * (WIDTH / 2 + .29), end * (HEIGHT / 2 - 1.82));
     this.addPortal(biome.crystal);
     const [px, pz] = this.at(this.game.player.x, this.game.player.z); this.playerMesh.position.set(px, 0, pz);
     // The landing scene is an idle arena; time starts only after entering the rift.
@@ -282,15 +253,20 @@ export class ArenaScene {
     const buckets = new Map();
     this.static.traverse(object => {
       if (!object.isMesh || object.isInstancedMesh) return;
-      const key = `${object.geometry.uuid}:${object.material.uuid}:${object.castShadow}`;
+      // Non-emissive flat stone and wood can share one batch per geometry.
+      const m = object.material;
+      const tintable = m.isMeshStandardMaterial && !m.map && !m.emissiveIntensity && !m.metalness && m.flatShading;
+      const key = `${object.geometry.uuid}:${tintable ? 'tinted' : m.uuid}:${object.castShadow}`;
       if (!buckets.has(key)) buckets.set(key, []);
       buckets.get(key).push(object);
     });
-    for (const objects of buckets.values()) {
-      const first = objects[0], batch = new THREE.InstancedMesh(first.geometry, first.material, objects.length);
+    for (const [key, objects] of buckets) {
+      const first = objects[0], tinted = key.includes(':tinted:');
+      const batch = new THREE.InstancedMesh(first.geometry, tinted ? mat(0xffffff) : first.material, objects.length);
       batch.castShadow = first.castShadow; batch.receiveShadow = true;
       objects.forEach((object, index) => {
         batch.setMatrixAt(index, object.matrixWorld); object.visible = false;
+        if (tinted) batch.setColorAt(index, object.material.color);
         this.staticSlots.set(object.uuid, { batch, index });
       });
       batch.instanceMatrix.needsUpdate = true; this.static.add(batch);
@@ -304,153 +280,72 @@ export class ArenaScene {
     });
     this.static.remove(block);
   }
-  mergeModel(group) {
-    group.updateMatrixWorld(true); const buckets = new Map();
-    group.traverse(object => {
-      if (!object.isMesh) return;
-      const key = object.material.uuid;
-      if (!buckets.has(key)) buckets.set(key, { material: object.material, geometries: [] });
-      const geometry = object.geometry.index ? object.geometry.toNonIndexed() : object.geometry.clone();
-      buckets.get(key).geometries.push(geometry.applyMatrix4(object.matrixWorld));
-    });
-    group.clear();
-    for (const { material, geometries } of buckets.values()) {
-      const combined = mergeGeometries(geometries, false); geometries.forEach(geometry => geometry.dispose());
-      const object = new THREE.Mesh(combined, material); object.castShadow = true; object.receiveShadow = true; group.add(object);
-    }
-    return group;
-  }
-  addCrystal(parent, color, size = .4, y = 0) {
-    const material = mat(color, color, 1.4, .2);
-    const c = mesh(parent, 'crystal', material, -.1, y + size * .55, 0, size * .38, size, size * .38); c.rotation.z = -.15;
-    const c2 = mesh(parent, 'crystal', material, size * .35, y + size * .3, .06, size * .25, size * .6, size * .25); c2.rotation.z = -.4;
-  }
+  mergeModel(group) { return mergeParts(group); }
   addTorch(x, z) {
     const group = new THREE.Group(); group.position.set(x, 0, z);
-    mesh(group, 'round', mat(0x50404a), 0, .7, 0, .4, 1.2, .4);
-    mesh(group, 'cylinder', mat(0x75605a), 0, 1.35, 0, .33, .18, .33);
-    const flame = mesh(group, 'crystal', mat(0xffb65e, 0xff851f, 3), 0, 1.7, 0, .21, .45, .21); flame.rotation.z = .12;
-    const fire = new THREE.PointLight(0xff983f, 7, 5); fire.position.set(0, 1.8, 0); group.add(fire);
+    mesh(group, 'round', this.scenery.stone, 0, .22, 0, .51, 1.88, .51);
+    for (const y of [-.28, .87, 1.2]) mesh(group, 'box', this.scenery.band, 0, y, 0, .56, .084, .56, false);
+    mesh(group, 'cylinder', this.scenery.ink, 0, 1.24, 0, .33, .18, .33);
+    this.impacts.beacons.push({ x, z });
+    const fire = new THREE.PointLight(0xff983f, 5, 4); fire.position.set(0, 1.8, 0); group.add(fire);
     this.static.add(group);
   }
   addPortal(color) {
     const group = new THREE.Group(); group.position.set(0, 1.5, -this.game.height / 2 + .3);
-    mesh(group, 'round', mat(0x423949), 0, -1.05, 0, 2.5, .35, 1.3);
-    const ring = mesh(group, 'ring', mat(0x665a78, color, 1.6), 0, .13, 0, 1.06, 1.06, 1.06);
-    ring.rotation.z = Math.PI / 6;
-    this.portalRing = mesh(group, 'ring', mat(0x9c83ce, color, 2.5), 0, .13, 0, .86, .86, .86);
-    for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; const stone = mesh(group, 'round', mat(0x68586c), Math.cos(a) * 1.15, .13 + Math.sin(a) * 1.15, 0, .35, .45, .4); stone.rotation.z = a - Math.PI / 2; }
+    mesh(group, 'round', this.scenery.stone, 0, -1.04, 0, 2.92, .35, 1.18);
+    mesh(group, 'ring', this.scenery.band, 0, .13, 0, 1.09, 1.09, 1.09);
+    mesh(group, 'ring', this.scenery.rune, 0, .13, 0, .93, .93, .93);
+    for (let i = 0; i < 12; i++) {
+      const angle = i * Math.PI / 6;
+      const x = Math.cos(angle) * 1.18, y = .13 + Math.sin(angle) * 1.18;
+      mesh(group, 'round', this.scenery.stone, x, y, 0, .53, .4, .46).rotation.z = angle - Math.PI / 2;
+      mesh(group, 'box', this.scenery.band, x, y, .23, .16, .16, .042, false).rotation.z = angle - Math.PI / 4;
+      if (i % 3 === 0) mesh(group, 'crystal', this.scenery.rune, x, y, .28, .11, .15, .06, false);
+    }
     const glow = new THREE.PointLight(color, 20, 7); glow.position.set(0, .2, .5); group.add(glow); this.static.add(group);
   }
-  makeCrate() {
-    const group = new THREE.Group();
-    mesh(group, 'round', mat(0x88563b), 0, .39, 0, .81, .77, .81);
-    mesh(group, 'box', mat(0xbb8759), 0, .78, 0, .88, .09, .88);
-    for (const a of [-.28, .28]) {
-      mesh(group, 'box', mat(0xc18a58), a, .41, .416, .09, .7, .04);
-      mesh(group, 'box', mat(0xaa754a), .416, .41, a, .04, .7, .09);
-      mesh(group, 'box', mat(0x70493a), a, .84, 0, .06, .04, .8);
-    }
-    const cross = mesh(group, 'box', mat(0xc28c5f), 0, .4, .44, .82, .09, .05); cross.rotation.z = .7;
-    return group;
-  }
-  makePlayer() {
-    const group = new THREE.Group(), ivory = mat(0xf4ecdf), orange = mat(0xf68b3d), dark = mat(0x211f2d), skin = mat(0xffc08d);
-    const ring = mesh(group, 'ring', mat(0xffc180, 0xff9441, 2), 0, .04, 0, .44, .44, .44, false); ring.rotation.x = Math.PI / 2;
-    mesh(group, 'round', orange, 0, .43, 0, .46, .48, .4);
-    mesh(group, 'round', dark, 0, .20, 0, .42, .18, .38);
-    mesh(group, 'round', orange, -.18, .13, .08, .23, .2, .32); mesh(group, 'round', orange, .18, .13, .08, .23, .2, .32);
-    mesh(group, 'round', ivory, 0, .9, 0, .69, .62, .58);
-    mesh(group, 'round', dark, 0, .90, .278, .53, .32, .06);
-    mesh(group, 'round', skin, 0, .885, .31, .43, .22, .035);
-    mesh(group, 'box', dark, -.11, .91, .335, .037, .095, .022); mesh(group, 'box', dark, .11, .91, .335, .037, .095, .022);
-    mesh(group, 'sphere', orange, 0, 1.3, 0, .135);
-    mesh(group, 'round', ivory, -.34, .44, 0, .2, .24, .2); mesh(group, 'round', ivory, .34, .44, 0, .2, .24, .2);
-    mesh(group, 'round', mat(0x62516b), 0, .46, -.25, .32, .35, .19);
-    mesh(group, 'box', mat(0xffcc85, 0xff982c, .5), 0, .43, .214, .15, .12, .03);
-    const parts = [...group.children], body = new THREE.Group();
-    for (const part of parts.slice(1)) body.add(part);
-    group.add(body); ring.material = ring.material.clone();
-    const suit = orange.clone(); for (const i of [1, 3, 4, 10]) parts[i].material = suit;
-    group.userData.pose = { body, suit, boots: [parts[3], parts[4]], hands: [parts[11], parts[12]] };
-    return group;
-  }
+  makePlayer() { return makeSpark(mesh, mat); }
   makeEnemy(type, variant = 'ruins') {
     if (type === 'boss' && this.bossModels?.has(variant)) {
       const actor = this.bossModels.create(variant);
       actor.play('Spawn', { priority: 20 });
       return actor.root;
     }
-    const key = type + ':' + variant;
+    const key = type === 'boss' || type === 'sentinel' ? type + ':' + variant : type;
     if (this.enemyModels.has(key)) return this.enemyModels.get(key).clone(true);
     const group = new THREE.Group();
-    if (type === 'boss' || type === 'sentinel') {
-      const color = variant === 'forge' ? 0xff7d35 : variant === 'abyss' ? 0x6af5e4 : 0xc99bff;
-      const stone = mat(variant === 'forge' ? 0x733b2f : variant === 'abyss' ? 0x344863 : 0x50364c), red = mat(color, color, 1.7);
-      mesh(group, 'round', stone, 0, .8, 0, 1.15, 1.25, .9);
-      mesh(group, 'round', mat(0x786070), 0, 1.52, 0, 1.05, .64, .85);
-      mesh(group, 'box', red, -.25, 1.55, .44, .22, .1, .05); mesh(group, 'box', red, .25, 1.55, .44, .22, .1, .05);
-      mesh(group, 'crystal', red, 0, .84, .5, .22, .33, .12);
-      for (const sign of [-1, 1]) {
-        mesh(group, 'round', stone, sign * .81, .85, 0, .48, 1, .55);
-        mesh(group, 'cone', mat(0xc9b6a9), sign * .48, 2, 0, .19, .66, .19).rotation.z = -sign * .35;
-        mesh(group, 'round', mat(0x7d626b), sign * .4, .2, .05, .48, .4, .6);
-      }
-      const ring = mesh(group, 'ring', red, 0, .08, 0, .84, .84, .84, false); ring.rotation.x = Math.PI / 2;
-      if (variant === 'forge') for (const sign of [-1,1]) { mesh(group,'crystal', red, sign*.9,1.4,0,.26,.6,.25); mesh(group,'box',red,sign*.42,.75,.47,.05,.5,.04); }
-      if (variant === 'abyss') { for (let i = -2; i <= 2; i++) mesh(group, 'cone', red, i*.23, 2.1+(.4-Math.abs(i)*.12), 0, .13, .65, .13); const halo = mesh(group,'ring',red,0,1.8,-.4,1.05,1.05,1.05); halo.rotation.x=.35; }
-      if (type === 'sentinel') group.scale.setScalar(.7);
-    } else if (type === 'beetle') {
-      mesh(group,'sphere',mat(0x596779,0x263448,.2,.7),0,.37,0,.48,.36,.54);
-      mesh(group,'box',mat(0xffd28c,0xe8862e,1),0,.63,0,.045,.045,.7);
-      for (const sign of [-1,1]) { for (const z of [-.26,0,.26]) mesh(group,'box',mat(0x272535),sign*.45,.17,z,.28,.11,.10); mesh(group,'box',mat(0xffac58,0xff650e,2),sign*.15,.35,.49,.12,.07,.06); }
-    } else if (type === 'wisp') {
-      mesh(group,'crystal',mat(0x51637e,0x2ca0a4,.3),0,.62,0,.38,.57,.3);
-      mesh(group,'sphere',mat(0xb0ffff,0x34dfdd,2),0,.65,.23,.18,.12,.09);
-      const halo = mesh(group,'ring',mat(0x89eede,0x3cddca,1.3),0,.7,0,.43,.43,.43); halo.rotation.x=Math.PI/2;
-      for (const sign of [-1,1]) mesh(group,'cone',mat(0x4b99a6,0x259fbb,.5),sign*.24,.22,0,.14,.45,.12).rotation.z=sign*.4;
-    } else if (type === 'spore') {
-      const moss = mat(0x7dba71, 0x344e28, .25), cap = mat(0xc2c974), stem = mat(0xe1ccac);
-      mesh(group,'round',stem,0,.37,0,.37,.64,.34);
-      mesh(group,'sphere',moss,0,.79,0,.55,.25,.49);
-      for (let i=0;i<5;i++) { const a=i*Math.PI*2/5;mesh(group,'sphere',cap,Math.cos(a)*.34,.92,Math.sin(a)*.27,.075,.05,.075); }
-      for (const sign of [-1,1]) { mesh(group,'sphere',mat(0x172d29),sign*.11,.49,.18,.05,.09,.03);mesh(group,'sphere',moss,sign*.29,.18,0,.19,.13,.22); }
-    } else if (type === 'weaver') {
-      const shell=mat(0x57506c), glow=mat(0xffd97c,0xf7ae32,1.2);
-      mesh(group,'sphere',shell,0,.39,-.17,.36,.26,.39);mesh(group,'sphere',mat(0x393247),0,.3,.21,.25,.21,.25);
-      for (const sign of [-1,1]) for(let i=0;i<4;i++) {const z=-.4+i*.22;mesh(group,'round',shell,sign*.38,.23,z,.42,.075,.09).rotation.z=sign*.45;mesh(group,'round',shell,sign*.56,.12,z+.035,.08,.28,.09).rotation.z=-sign*.25;}
-      for (const x of [-.13,0,.13]) mesh(group,'sphere',glow,x,.36,.422,.04,.055,.032);
-      mesh(group,'crystal',glow,0,.64,-.16,.14,.09,.2);
-    } else if (type === 'oracle') {
-      const stone=mat(0x626d89), glow=mat(0x9debff,0x54c8e8,1.3);
-      mesh(group,'cylinder',stone,0,.15,0,.35,.23,.35);mesh(group,'crystal',stone,0,.51,0,.35,.5,.3);
-      mesh(group,'crystal',glow,0,.78,0,.22,.39,.2);
-      const halo=mesh(group,'ring',glow,0,.71,0,.4,.4,.4,false);halo.rotation.x=Math.PI/2;
-      for(const sign of [-1,1])mesh(group,'crystal',glow,sign*.42,.52,0,.085,.16,.085);
-      mesh(group,'box',mat(0x102831),0,.72,.19,.19,.06,.03);
-    } else if (type === 'mimic') {
-      const wood=mat(0x876045),gold=mat(0xd1a568),eye=mat(0xffad89,0xef7546,1.4);
-      mesh(group,'round',wood,0,.39,0,.75,.64,.62);
-      for(const sign of [-1,1])mesh(group,'box',gold,sign*.24,.42,0,.065,.63,.65);
-      mesh(group,'box',mat(0x2a1722),0,.43,.321,.67,.15,.025);
-      for(const x of [-.23,-.08,.08,.23])mesh(group,'cone',mat(0xe9d9ae),x,.46,.35,.05,.15,.04).rotation.z=Math.PI;
-      for(const sign of [-1,1])mesh(group,'box',eye,sign*.16,.66,.32,.10,.055,.025);
-      mesh(group,'box',gold,0,.4,.358,.13,.18,.03);
-    } else if (type === 'ember') {
-      mesh(group, 'round', mat(0xd16b46), 0, .45, 0, .58, .62, .52);
-      for (const s of [-1, 1]) mesh(group, 'cone', mat(0xffd4a0), s * .22, .87, -.05, .10, .33, .10).rotation.z = -.35 * s;
-      mesh(group, 'box', mat(0xffffca, 0xffad32, 2), -.14, .5, .267, .13, .09, .025);
-      mesh(group, 'box', mat(0xffffca, 0xffad32, 2), .14, .5, .267, .13, .09, .025);
-      mesh(group, 'round', mat(0x5e3339), 0, .19, .07, .7, .17, .43);
-    } else {
-      mesh(group, 'sphere', mat(0x8869c9, 0x533184, .15), 0, .33, 0, .4, .41, .4);
-      mesh(group, 'sphere', mat(0xa584ed), -.14, .58, -.05, .13, .24, .12);
-      for (const s of [-1, 1]) {
-        mesh(group, 'sphere', mat(0xf8f0d8), s * .13, .39, .355, .087, .1, .032);
-        mesh(group, 'sphere', mat(0x252033), s * .13, .39, .385, .039, .057, .025);
-      }
-    }
+    sculptEnemy(group, type, variant, mesh, mat);
     this.mergeModel(group); this.enemyModels.set(key, group);
+    return group.clone(true);
+  }
+  makeAnchor(color = 0x85efdc) {
+    const key = 'rune:' + color;
+    if (this.enemyModels.has(key)) return this.enemyModels.get(key).clone(true);
+    const group = new THREE.Group(), base = mat(0x222139), brass = mat(0xd59635);
+    const core = new THREE.Color(color);
+    core.offsetHSL(0, 0, -.18);
+    const jewel = mat(core, core, .29);
+    const light = mat(color, color, 1.2);
+    mesh(group, 'cylinder', base, 0, .123, 0, .419, .196, .419);
+    mesh(group, 'cylinder', brass, 0, .199, 0, .438, .069, .438);
+    mesh(group, 'cylinder', base, 0, .246, 0, .39, .048, .39);
+    mesh(group, 'crystal', jewel, 0, .811, 0, .35, .50, .35).name = 'rune-core';
+    for (const sign of [-1, 1]) {
+      const band = mesh(group, 'ring', brass, 0, .81, 0, .41, .566, .41);
+      band.rotation.y = sign * .785;
+      band.name = 'rune-core';
+      for (const side of [-1, 1])
+        mesh(group, 'crystal', brass, side * .26, .315, sign * .26, .091, .142, .094);
+    }
+    const ring = mesh(group, 'ring', light, 0, .083, 0, .61, .61, .61);
+    ring.rotation.x = Math.PI / 2;
+    ring.name = 'rune-ring';
+    for (let i = 0; i < 4; i++) {
+      const a = Math.PI * .5 * i;
+      mesh(group, 'crystal', light, Math.cos(a) * .61, .095, Math.sin(a) * .61, .105, .157, .105).name = 'rune-ring';
+    }
+    this.mergeModel(group);
+    this.enemyModels.set(key, group);
     return group.clone(true);
   }
   makeBomb() {
@@ -523,7 +418,9 @@ export class ArenaScene {
     const [wx, wz] = this.at(x, z), ring = new THREE.Mesh(this.ringTexture ? G.plane : G.ring, material);
     ring.rotation.x = Math.PI / 2; ring.position.set(wx, .07, wz); ring.scale.setScalar((implode ? .3 + size : .3) * fit); ring.visible = !delay; this.fx.add(ring);
     // A mesma rampa das particulas: o anel comeca branco-quente e esfria.
-    this.pulses.push({ mesh: ring, age: 0, duration, size, delay, implode, fit, ramp: rampFor(color?.isColor ? color.getHex() : color) });
+    const pulse = { mesh: ring, age: 0, duration, size, delay, implode, fit, ramp: rampFor(color?.isColor ? color.getHex() : color) };
+    this.pulses.push(pulse);
+    return pulse;
   }
   // Onda de choque: o anel rápido marca o ponto, o largo e atrasado devolve o peso do impacto.
   shock(x, z, color, size = 2.4, scorch = 0) {
@@ -551,13 +448,8 @@ export class ArenaScene {
   }
   impactLight(x, z, color, intensity, distance = 6, height = 1.2) {
     const [wx, wz] = this.at(x, z);
-    this.flashLight.position.set(wx, height, wz); this.flashLight.color.set(color);
+    this.flashLight.position.set(wx, Math.max(2.15, height), wz); this.flashLight.color.set(color);
     this.flashLight.distance = distance; this.flashLight.intensity = this.reducedMotion ? Math.min(10, intensity * .3) : intensity;
-  }
-  dangerTiles(cells, material, width = .86) {
-    const group = new THREE.Group();
-    for (const c of cells) { const [x, z] = this.at(c.x, c.z); mesh(group, 'box', material, x, .045, z, width, .015, width, false); }
-    return group;
   }
   // Despacho. O corpo foi fatiado por assunto em 2026-09-11: eram 249 linhas
   // numa corrente de ~60 ifs, o pior metodo do projeto. As fatias mantem a
@@ -579,6 +471,13 @@ export class ArenaScene {
   handleFrame(event) {
     if (['start','nextRound','boss'].includes(event.type)) this.prepareBoss();
     if (event.type === 'arena') this.buildArena();
+    if (this.signatureCharge && ['bossStagger','bossDefeated','bossFlee','bossPhase','bossImpact'].includes(event.type)) {
+      for (const pulse of this.signatureCharge.rings) {
+        pulse.delay = 0;
+        pulse.age = pulse.duration;
+      }
+      this.signatureCharge = null;
+    }
     this.animateBoss(event);
     if (['bomb', 'dash', 'hurt', 'skill'].includes(event.type)) this.heroAction = { kind: event.type, age: 0, duration: event.type === 'skill' ? .65 : .3 };
     if (event.type === 'arena') { this.heroAction = null; this.skillAura = null; }
@@ -594,8 +493,10 @@ export class ArenaScene {
     if (event.type === 'explosion' || event.type === 'enemyExplosion' || event.type === 'echo') {
       const reach = event.cells.length;
       this.shake = this.reducedMotion ? 0 : Math.min(.36, .14 + reach * .011);
-      const color = event.fire === 'azure' ? 0x64d9ff : event.type === 'echo' ? 0xc89aff : event.type === 'explosion' ? 0xffae55 : 0xff4359;
-      for (const cell of event.cells) this.burst(cell.x, cell.z, color, 7, 3.5, { spread: .3 });
+      const color = event.type === 'echo' ? 0xc89aff : event.fire === 'azure' ? 0x64d9ff
+        : event.type === 'explosion' ? 0xffae55 : this.game.biome.color;
+      const sparks = Math.max(1, Math.min(6, Math.floor(80 / Math.max(1, reach))));
+      for (const cell of event.cells) this.burst(cell.x, cell.z, color, sparks, 3.1, { spread: .3 });
       const center = event.x !== undefined ? event : event.cells[0];
       if (center) {
         this.shock(center.x, center.z, color, 2.2 + reach * .07, event.type === 'echo' ? 0 : .95 + reach * .02);
@@ -627,10 +528,6 @@ export class ArenaScene {
     if (event.type === 'blocked') { this.pulse(event.x,event.z,0xb4eafa,1.2,.6); this.burst(event.x,event.z,0xc7f2ff,10,2); }
     if (event.type === 'webBurst') for (const cell of event.cells) { this.pulse(cell.x,cell.z,0x90dfee,.65,.7); this.burst(cell.x,cell.z,0xb8e9f7,4,1); }
     if (event.type === 'hurt') { this.shake = this.reducedMotion ? 0 : .25; this.heroSpark = 1; this.hit(.05); }
-    if (event.type === 'dash') {
-      const steps = Math.abs(event.x - event.fromX) + Math.abs(event.z - event.fromZ);
-      for (let i = 0; i <= steps; i++) { const x = event.fromX + Math.sign(event.x - event.fromX) * i, z = event.fromZ + Math.sign(event.z - event.fromZ) * i; this.burst(x, z, 0x9affe0, 5, 1); this.pulse(x, z, 0x93ffda, .55, .35); }
-    }
     if (event.type === 'chargeTrail') this.burst(event.x, event.z, 0xff9067, 4, 1);
     if (event.type === 'revive' || event.type === 'miniboss') { this.pulse(event.x, event.z, event.type === 'miniboss' ? 0xff7c52 : 0xa9edff, 2.8, 1); this.burst(event.x, event.z, 0xffd88e, 26, 3); }
     if (event.type === 'relic' || event.type === 'relicDrop') {
@@ -761,12 +658,15 @@ export class ArenaScene {
       this.burst(event.x,event.z,this.game.biome.color,4,.65);
       this.pulse(event.x,event.z,this.game.biome.color,.55,.22);
     }
-    if(event.type==='bossImpact') {
+    if (event.type === 'bossImpact' && event.damage === 0) {
+      this.pulse(event.x, event.z, 0x5de2cd, 1.8, .78);
+      this.burst(event.x, event.z, 0x94f1ee, 8, 1.35, { y: .8 });
+    } else if (event.type === 'bossImpact') {
       this.shock(event.x,event.z,event.color,2.6,1.2);
       this.burst(event.x,event.z,event.color,24,3,{spread:.6});
       for(const c of event.cells.slice(0,18))this.burst(c.x,c.z,event.color,3,1.2);
       this.impactLight(event.x,event.z,event.color,34,8);
-      this.shake=this.reducedMotion?0:.22; this.hit(.045); this.signatureCharge=null;
+      this.shake=this.reducedMotion?0:.22; this.hit(.045);
     }
     if (event.type === 'anchorBroken') {
       this.pulse(event.x,event.z,0xaaffe0,2.4,1);this.burst(event.x,event.z,0xe6ffe9,28,3);
@@ -848,9 +748,10 @@ export class ArenaScene {
     }
     if (event.type === 'bossSignature') {
       // Acumulação: anéis que implodem no guardião durante todo o telégrafo, resolvidos no bossImpact.
-      const color = new THREE.Color(event.color), rings = this.reducedMotion ? 1 : 3;
-      for (let i = 0; i < rings; i++) this.pulse(event.x, event.z, color, 4.4, event.duration / rings, event.duration * i / rings, true);
-      this.signatureCharge = { x: event.x, z: event.z, color, age: 0, duration: event.duration, next: 0 };
+      const color = new THREE.Color(event.color), count = this.reducedMotion ? 1 : 3;
+      const rings = Array.from({ length: count }, (_, i) =>
+        this.pulse(event.x, event.z, color, 4.4, event.duration / count, event.duration * i / count, true));
+      this.signatureCharge = { x: event.x, z: event.z, color, age: 0, duration: event.duration, next: 0, rings };
       this.impactLight(event.x, event.z, color, 20, 7, 1.8);
     }
     if (event.type === 'bossDash') {
@@ -869,6 +770,7 @@ export class ArenaScene {
   // reescrita. O estado que atravessa fatias viaja em q em vez de ficar solto.
   update(dt) {
     if (['paused', 'upgrade'].includes(this.game.phase)) dt = 0;
+    const combatDt = dt;
     if (this.hitStop > 0) { this.hitStop = Math.max(0, this.hitStop - dt); dt *= .16; }
     if (this.atmosphere.reduced !== this.reducedMotion) this.applyAtmosphere();
     this.runTimers(dt);
@@ -876,7 +778,7 @@ export class ArenaScene {
     this.time += dt; const t = this.time, game = this.game;
     const p = game.player, [px, pz] = this.at(p.x, p.z);
     const live = new Set();
-    const q = { t, game, p, px, pz, live };
+    const q = { t, game, p, px, pz, live, combatDt };
     this.stepHeroi(dt, q);
     this.stepEntidades(dt, q);
     this.stepAvisos(dt, q);
@@ -888,81 +790,63 @@ export class ArenaScene {
     const { t, game, p, px, pz, live } = q;
     this.playerMesh.position.x = THREE.MathUtils.damp(this.playerMesh.position.x, px, 25, dt);
     this.playerMesh.position.z = THREE.MathUtils.damp(this.playerMesh.position.z, pz, 25, dt);
-    this.playerMesh.position.y = game.active && p.moveCooldown > .03 ? Math.abs(Math.sin(t * 20)) * .09 : Math.sin(t * 2) * .025;
-    const angle = Math.atan2(p.facing[0], p.facing[1]);
-    this.playerMesh.rotation.y = angle;
-    this.playerMesh.visible = true;
-    this.playerMesh.children[0].scale.setScalar(.44 + (p.invincible > 0 ? Math.sin(t * 8) * .05 : 0));
-    const pose = this.playerMesh.userData.pose, walking = game.active && p.moveCooldown > .025 && !this.reducedMotion;
-    if (this.playerMesh.userData.outfit !== p.outfit) { pose.suit.color.set(OUTFITS.find(o=>o.id===p.outfit)?.color || '#f68b3d'); this.playerMesh.userData.outfit=p.outfit; }
-    const stride = walking ? Math.sin(t * 23) : 0;
+    const pose = this.playerMesh.userData.pose;
+    if (this.playerMesh.userData.outfit !== p.outfit) {
+      pose.suit.color.set(OUTFITS.find(o => o.id === p.outfit)?.color || '#f68b3d');
+      this.playerMesh.userData.outfit = p.outfit;
+    }
     if (this.heroAction) this.heroAction.age += dt;
-    const action = this.heroAction, kick = action && action.age < action.duration && !this.reducedMotion ? Math.sin(action.age / action.duration * Math.PI) : 0;
-    pose.body.rotation.z = THREE.MathUtils.damp(pose.body.rotation.z, game.phase === 'dead' ? -1.2 : action?.kind === 'hurt' ? kick * -.2 : stride * .04, 15, dt);
-    pose.body.rotation.x = action?.kind === 'dash' ? kick * .4 : action?.kind === 'bomb' ? kick * .17 : 0;
-    pose.body.scale.set(1 + kick * .06, 1 - kick * .08, 1 + kick * .06);
-    pose.body.position.y = game.phase === 'dead' ? -.12 : action?.kind === 'skill' ? kick * .17 : 0;
-    pose.boots.forEach((boot, i) => { boot.position.z = .08 + stride * (i ? -.065 : .065); boot.position.y = .13 + Math.max(0, stride * (i ? -1 : 1)) * .045; });
-    pose.hands.forEach((hand, i) => { hand.position.z = stride * (i ? .075 : -.075) + (action?.kind === 'bomb' ? kick * .15 : 0); hand.rotation.z = (i ? -1 : 1) * (kick * .25 + Math.abs(stride) * .08); });
+    animateSpark(this.playerMesh, game, this.heroAction, t, dt, this.reducedMotion);
     if (this.skillAura) this.skillAura.life -= dt;
-    this.playerMesh.children[0].material.color.set(this.skillAura?.life > 0 ? this.skillAura.color : p.fire === 'azure' ? 0x59caff : 0xffc180);
-    this.playerMesh.children[0].material.emissive.set(this.skillAura?.life > 0 ? this.skillAura.color : p.fire === 'azure' ? 0x189de8 : 0xff9441);
+    pose.ring.material.color.set(this.skillAura?.life > 0 ? this.skillAura.color : p.fire === 'azure' ? 0x59caff : 0xffc180);
+    pose.ring.material.emissive.set(this.skillAura?.life > 0 ? this.skillAura.color : p.fire === 'azure' ? 0x189de8 : 0xff9441);
   }
-  // Ancoras, inimigos, chefe, bombas, itens, chamas e avisos.
-  // Ancoras, inimigos, chefe, bombas, itens, chamas.
+  // Ancoras, inimigos, chefe, bombas e itens.
   stepEntidades(dt, q) {
     const { t, game, p, px, pz, live } = q;
-    // O anel dourado de maestria saiu daqui. Ele era FIXO para as quinze, entao
-    // despertar o Zero absoluto (gelo) e a Supernova (fogo) deixava voce
-    // visualmente identico -- a queixa exata de quem jogou. Quem desenha a
-    // maestria agora e src/mastery-fx.js, com uma cor por despertar, injetado
-    // por scene.use(). Sobra aqui o escudo, que e outro assunto: ele conta
-    // cargas, nao build.
-    if (p.ward) {
-      const id='player-mastery'; live.add(id);
-      const aura=this.ensureObject(id,()=>{
-        const group=new THREE.Group();
-        const shield=mesh(group,'ring',mat(0xa7ffe2,0x62e8cb,.8),0,.65,0,.52,.52,.52,false);shield.name='ward';
-        return group;
-      },p);
-      aura.position.set(this.playerMesh.position.x,0,this.playerMesh.position.z);
-      aura.rotation.y=this.reducedMotion?0:t*.65;
-    }
-    for(const anchor of game.anchors || []) {
+    for (const anchor of game.anchors || []) {
       live.add(anchor.id);
-      const obj=this.ensureObject(anchor.id,()=>{
-        const group=new THREE.Group(), material=mat(anchor.color,anchor.color,1.2);
-        mesh(group,'cylinder',mat(0x242033),0,.12,0,.46,.2,.46);
-        const crystal=mesh(group,'crystal',material,0,.76,0,.36,.52,.36);crystal.name='rune-core';
-        const ring=mesh(group,'ring',mat(0xe3ffe9,0x9dffd3,.9),0,.08,0,.65,.65,.65,false);
-        ring.rotation.x=Math.PI/2;ring.name='rune-ring';
-        for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
-          mesh(group,'crystal',material,dx*.52,.18,dz*.52,.09,.13,.09,false);
-        }
-        return group;
-      },anchor);
-      obj.getObjectByName('rune-core').rotation.y=this.reducedMotion?0:t;
-      obj.getObjectByName('rune-core').position.y=.76+(this.reducedMotion?0:Math.sin(t*3)*.04);
-      obj.getObjectByName('rune-ring').scale.setScalar(.65*(this.reducedMotion?1:1+Math.sin(t*3)*.06));
+      const obj = this.ensureObject(anchor.id, () => this.makeAnchor(anchor.color), anchor);
+      const core = obj.getObjectByName('rune-core');
+      core.rotation.y = this.reducedMotion ? 0 : t * 1.7;
+      core.position.y = this.reducedMotion ? 0 : Math.sin(t * 3.7) * .079;
+      obj.getObjectByName('rune-ring-glow').scale.setScalar(this.reducedMotion ? 1 : 1 + Math.sin(t * 3) * .045);
+      core.scale.setScalar(anchor.hp === 1 ? .82 : 1);
     }
+    const cast = encounterCast(game);
     for (const entity of [...game.enemies, ...(game.boss ? [game.boss] : [])]) {
       live.add(entity.id); const obj = this.ensureObject(entity.id, () => this.makeEnemy(entity.type, entity.variant || game.biome.guardian || game.biome.id), entity); const [x, z] = this.at(entity.x, entity.z);
       const moving = Math.abs(obj.position.x - x) + Math.abs(obj.position.z - z) > .02;
       const damping = entity.chargeSteps > 0 ? 35 : 13;
       obj.position.x = THREE.MathUtils.damp(obj.position.x, x, damping, dt); obj.position.z = THREE.MathUtils.damp(obj.position.z, z, damping, dt);
       const actor = obj.userData.actor;
-      obj.position.y = actor ? 0 : Math.abs(Math.sin(t * (entity.type === 'slime' ? 5 : 9) + entity.id)) * (moving ? .12 : .035);
-      actor?.update(['paused', 'upgrade', 'menu'].includes(game.phase) ? 0 : dt, { moving: game.active && moving, slow: entity.slow > 0, casting:entity.castTimer>0, reducedMotion:this.reducedMotion });
-      obj.scale.setScalar((entity.hitFlash > 0 ? 1.15 : 1) * (entity.type === 'sentinel' ? .8 : 1));
-      if (entity.type === 'slime' && !this.reducedMotion) { const squash = Math.sin(t * (moving ? 10 : 4) + entity.id) * (moving ? .12 : .045); const hit = entity.hitFlash > 0 ? .16 : 0; obj.scale.set(1 + squash + hit, 1 - squash - hit * .5, 1 + squash + hit); }
-      if (entity.type === 'spore' && !this.reducedMotion) { obj.scale.y=1+Math.sin(t*4+entity.id)*.035;obj.rotation.z=moving?Math.sin(t*11+entity.id)*.07:0; }
-      if (entity.type === 'weaver' && moving && !this.reducedMotion) { obj.position.y+=Math.sin(t*23)*.025;obj.rotation.z=Math.sin(t*23)*.045; }
-      if (entity.type === 'oracle') obj.position.y+=.045+Math.sin(t*3)*.035+(entity.mending>0?.1:0);
-      if (entity.type === 'mimic') { obj.position.y=entity.awake&&moving?Math.abs(Math.sin(t*13))*.1:0;obj.rotation.z=entity.awake?Math.sin(t*7)*.025:0; }
-      if (entity.type === 'beetle' && moving && !this.reducedMotion) obj.rotation.z = Math.sin(t * 22) * .065;
-      if (entity.type === 'wisp') obj.position.y += .17 + Math.sin(t*3+entity.id)*.1;
+      if (actor) {
+        // The warning clock stays aligned to simulation time through hit-stop.
+        const warning = cast?.bossId === entity.id ? cast : null;
+        if (warning && !actor.windup && !entity.stagger && actor.shot?.name !== 'Stagger')
+          actor.prepare(warning.timer, warning.signature);
+        actor.update(q.combatDt, {
+          moving: game.active && moving, slow: entity.slow > 0, reducedMotion: this.reducedMotion,
+          casting: !!warning, castTimer: warning?.timer, recovery: entity.recovery || 0,
+          hitFlash: entity.hitFlash, exposed: entity.stagger > 0 || entity.exposed > 0,
+        });
+        obj.scale.setScalar(!this.reducedMotion && entity.hitFlash > 0 ? 1.08 : 1);
+      } else animateEnemy(obj, entity, moving, t, dt, this.reducedMotion);
       if (entity.slow > 0 && Math.sin(t*15+entity.id) > .94 && dt > 0 && !this.reducedMotion) this.burst(entity.x,entity.z,0x86f5ff,1,.3);
-      if (entity.stagger > 0) {const id=`stagger-${entity.id}`;live.add(id);const stars=this.ensureObject(id,()=>{const g=new THREE.Group();for(let i=0;i<3;i++){const a=i*Math.PI*2/3;mesh(g,'crystal',mat(0xaaffe0,0x65efc7,.8),Math.sin(a)*.6,2,Math.cos(a)*.6,.08,.12,.08,false);}return g;},entity);const [sx,sz]=this.at(entity.x,entity.z);stars.position.set(sx,0,sz);stars.rotation.y=this.reducedMotion?0:t*2;}
+      if (entity.stagger > 0) {
+        const id = `stagger-${entity.id}`;
+        live.add(id);
+        const stars = this.ensureObject(id, () => {
+          const group = new THREE.Group();
+          for (let i = 0; i < 3; i++) {
+            const a = i * Math.PI * 2 / 3;
+            mesh(group, 'crystal', mat(0xaaffe0, 0x65efc7, .8), Math.sin(a) * .65, 0, Math.cos(a) * .65, .094, .153, .094, false);
+          }
+          return group;
+        }, entity);
+        stars.position.set(obj.position.x, actor?.definition.height || 1.9, obj.position.z);
+        stars.rotation.y = this.reducedMotion ? 0 : t * 2;
+      }
       if (actor && game.active) {
         const target=entity.castTimer>0 && entity.castTarget ? entity.castTarget : game.player;
         const dir=moving&&entity.facing ? entity.facing : [target.x-entity.x,target.z-entity.z];
@@ -971,128 +855,50 @@ export class ArenaScene {
           const delta=Math.atan2(Math.sin(angle-obj.rotation.y),Math.cos(angle-obj.rotation.y));
           obj.rotation.y+=delta*(1-Math.exp(-dt*10));
         }
-      } else if (moving) obj.rotation.y = Math.atan2(x - obj.position.x, z - obj.position.z);
+      } else if (!actor && (moving || entity.intent === 'cast')) {
+        const angle = moving ? Math.atan2(x - obj.position.x, z - obj.position.z)
+          : Math.atan2(p.x - entity.x, p.z - entity.z);
+        const turn = angle - obj.rotation.y;
+        obj.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (this.reducedMotion ? 1 : 1 - Math.exp(-dt * 21));
+      }
       if (entity.windup > 0) {
-        obj.scale.set(1.12, .84 + Math.sin(t * 30) * .04, 1.12); obj.rotation.y = Math.atan2(entity.chargeDir[0], entity.chargeDir[1]);
-        const id = `charge-${entity.id}`; live.add(id);
-        const lane = this.ensureObject(id, () => this.dangerTiles(entity.chargeCells, this.chargeWarningMaterial, .64), { x: (game.width - 1) / 2, z: (game.height - 1) / 2 });
-        lane.visible = this.reducedMotion || Math.sin(t * 16) > -.5;
+        obj.scale.set(1.12, .84 + (this.reducedMotion ? 0 : Math.sin(t * 13) * .04), 1.12); obj.rotation.y = Math.atan2(entity.chargeDir[0], entity.chargeDir[1]);
       }
     }
-    if (game.boss) {
-      const b = game.boss, id = `boss-seal-${b.id}`; live.add(id);
-      const seal = this.ensureObject(id, () => {
-        const group = new THREE.Group(), color = new THREE.Color(game.biome.color), material = mat(color, color, .6);
-        for (const radius of [1.05, 1.28]) mesh(group, 'ring', material, 0, .05, 0, radius, radius, radius, false).rotation.x = Math.PI / 2;
-        for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; mesh(group, 'crystal', material, Math.sin(a) * 1.15, .06, Math.cos(a) * 1.15, .065, .08, .065, false); }
-        return group;
-      }, b);
-      const [x, z] = this.at(b.x, b.z); seal.position.x = THREE.MathUtils.damp(seal.position.x, x, 13, dt); seal.position.z = THREE.MathUtils.damp(seal.position.z, z, 13, dt);
-      seal.rotation.y = this.reducedMotion ? 0 : t * (b.enraged ? -.45 : .15);
-      seal.scale.setScalar(b.enraged ? 1.07 : 1);
-    }
+    this.seal.update(this, dt, cast);
     for (const bomb of game.bombs) {
       live.add(bomb.id); const obj = this.ensureObject(bomb.id, () => this.makeBomb(), bomb);
       const urgency = Math.max(0, 1 - bomb.fuse / bomb.maxFuse), beat = this.reducedMotion ? 0 : Math.sin(t * (bomb.fuse < .7 ? 22 : 9)) * (.035 + urgency * .09);
-      obj.scale.set(1 + beat, 1 - beat * .8, 1 + beat); obj.rotation.y = Math.sin(t) * .08;
+      obj.scale.set(1 + beat, 1 - beat * .8, 1 + beat); obj.rotation.y = this.reducedMotion ? 0 : Math.sin(t) * .08;
       if (game.active && !this.reducedMotion && t > (obj.userData.sparkAt || 0)) { obj.userData.sparkAt = t + .22; this.burst(bomb.x, bomb.z, p.fire === 'azure' ? 0x6ae7ff : 0xffc478, 1, .65); }
-      if (bomb.fuse < 1.3) {
-        const id = `bomb-warning-${bomb.id}`; live.add(id);
-        this.ensureObject(id, () => this.dangerTiles(game.blastCells(bomb), this.bombWarningMaterial), { x: (game.width - 1) / 2, z: (game.height - 1) / 2 });
-      }
     }
     for (const pickup of game.pickups) {
       live.add(pickup.id); const obj = this.ensureObject(pickup.id, () => this.makePickup(pickup.type, pickup.value), pickup);
-      obj.position.y = Math.sin(t * 3 + pickup.id) * .055; obj.rotation.y = t * .9;
-    }
-    for (const echo of game.echoes) {
-      const id = `echo-warning-${echo.id}`; live.add(id);
-      this.ensureObject(id, () => this.dangerTiles(echo.cells, this.echoWarningMaterial, .55), { x: (game.width - 1) / 2, z: (game.height - 1) / 2 });
-    }
-    for (const flame of game.flames) {
-      if (flame.effect === 'snare') continue;
-      live.add(flame.id);
-      const obj = this.ensureObject(flame.id, () => {
-        const group = new THREE.Group(); group.userData.maxLife = flame.life;
-        for (const c of flame.cells) {
-          const [x, z] = this.at(c.x, c.z), material = mat(flame.fire === 'azure' ? 0xa0eeff : flame.fire === 'spectral' ? 0x80ffee : flame.enemy ? 0xff716d : 0xffcc76, flame.fire === 'azure' ? 0x189de8 : flame.fire === 'spectral' ? 0x28bfca : flame.enemy ? 0xff253b : 0xff6a12, 3);
-          mesh(group, 'box', material, x, .14, z, .91, .25, .91, false);
-          mesh(group, 'crystal', material, x, .45, z, .29, .65, .29, false);
-        }
-        return group;
-      }, { x: (game.width - 1) / 2, z: (game.height - 1) / 2 });
-      // The flash collapses quickly into low embers: the impact is already over.
-      const age = obj.userData.maxLife - flame.life;
-      obj.scale.y = Math.max(.015, Math.exp(-age * 12));
-      obj.children.forEach((part, i) => { if (i % 2) part.visible = age < .2; });
+      obj.position.y = this.reducedMotion ? 0 : Math.sin(t * 3 + pickup.id) * .055;
+      obj.rotation.y = this.reducedMotion ? 0 : t * .9;
     }
   }
   // O telegrafo de ataque, que conta o tempo no chao, e a faxina do que morreu.
   stepAvisos(dt, q) {
     const { t, game, p, px, pz, live } = q;
+    this.telegraphs.update(this);
     for (const warning of game.warnings) {
+      // Raised markers show the guardian's actual destination, not simply the
+      // far end of a pattern. The clocks themselves share one instanced mesh.
+      const spot = warning.landing || warning.path?.at(-1);
+      if (!spot) continue;
       live.add(warning.id);
       const obj = this.ensureObject(warning.id, () => {
-        // Uma marca de chão diz TRÊS coisas: onde bate, que tipo de golpe é, e
-        // quanto falta. A terceira era a que faltava — o tempo vivia só na barra
-        // do chefe, no topo da tela, longe de onde o olho do jogador está.
-        const group = new THREE.Group(), signature = warning.signature;
-        const color = warning.color || (warning.effect === 'snare' ? 0x9cddff : signature ? 0xff5fd2 : 0xf65a69);
-        const fills = [], rims = [];
-        for (const [i, c] of warning.cells.entries()) {
-          const [x, z] = this.at(c.x, c.z);
-          // Friso erguido na aresta: casas vizinhas formam um contorno contínuo,
-          // então dá para ler o FORMATO do golpe, não só casas soltas.
-          for (const [ox, oz, sx, sz] of [[-.44, 0, .055, .89], [.44, 0, .055, .89], [0, -.44, .89, .055], [0, .44, .89, .055]])
-            rims.push(mesh(group, 'box', mat(color, color, signature ? 2.1 : 1.5), x + ox, .045, z + oz, sx, .075, sz, false));
-          // Miolo que cresce do centro até estourar: é o relógio no chão.
-          const fill = mesh(group, 'box', mat(color, color, signature ? 1.1 : .55), x, .03, z, .84, .02, .84, false);
-          fill.material.transparent = true; fill.material.opacity = .5;
-          fills.push(fill);
-          if (warning.rite || (signature && i % 4 === 0)) mesh(group, 'crystal', mat(color, color, .5), x, signature ? .42 : 1.05, z, .09, signature ? .5 : .15, .09, false);
-          // Forma por tipo, não só cor: a teia cruza fios, o rito crava runas nas quinas.
-          if (warning.effect === 'snare') for (const rot of [Math.PI / 4, -Math.PI / 4])
-            mesh(group, 'box', mat(color, color, 1.2), x, .05, z, 1.15, .03, .055, false).rotation.y = rot;
-          if (warning.rite) for (const [ox, oz] of [[-.36, -.36], [.36, .36]])
-            mesh(group, 'box', mat(color, color, 1.8), x + ox, .06, z + oz, .12, .05, .12, false);
-        }
-        group.userData.fills = fills; group.userData.rims = rims; group.userData.tint = color;
-        // Destino do salto e fim da investida ganham um marco alto: o chão diz onde o guardião vai parar.
-        for (const spot of [warning.landing, warning.path?.[warning.path.length - 1]]) {
-          if (!spot) continue; const [x, z] = this.at(spot.x, spot.z);
-          mesh(group, 'crystal', mat(color, color, 1.6), x, .75, z, .2, .55, .2, false);
-        }
+        const group = new THREE.Group();
+        mesh(group, 'crystal', mat(0xffb874, 0xff5a31, .94), 0, .76, 0, .19, .5, .19, false);
         return group;
-      }, { x: (game.width - 1) / 2, z: (game.height - 1) / 2 });
-      obj.visible = true;
-      // Progresso real do telégrafo. Sem duração conhecida, trata como iminente.
-      const done = warning.duration ? Math.min(1, Math.max(0, 1 - warning.timer / warning.duration)) : 1;
-      const grow = done ** .72;
-      for (const fill of obj.userData.fills || []) {
-        fill.scale.set(.84 * grow, .02, .84 * grow);
-        fill.material.opacity = .32 + done * .55;
-      }
-      // O friso acende no fim: nos últimos 25% o contorno pulsa forte, e esse é
-      // o sinal de "agora". Sem movimento, ele ainda sobe de brilho.
-      const urgent = done > .75 ? (done - .75) / .25 : 0;
-      const beat = this.reducedMotion ? urgent : urgent * (.55 + .45 * Math.sin(t * 26));
-      for (const rim of obj.userData.rims || []) rim.scale.y = .075 * (1 + beat * 2.6);
-      obj.scale.y = 1 + (this.reducedMotion ? 0 : Math.sin(t * (warning.signature ? 13 : 8)) * (warning.signature ? .06 : .04));
-      // Fagulhas convergindo marcam a contagem sem depender de cor: uma leva na
-      // metade do tempo, outra pouco antes de estourar.
-      if (!this.reducedMotion && this.quality) {
-        const stage = done > .88 ? 2 : done > .5 ? 1 : 0;
-        if (stage > (warning.pulsed || 0)) {
-          warning.pulsed = stage;
-          for (const c of warning.cells.slice(0, stage === 2 ? 8 : 4))
-            this.burst(c.x, c.z, obj.userData.tint, stage === 2 ? 4 : 2, stage === 2 ? 1.5 : .8);
-        }
-      }
+      }, spot);
+      obj.rotation.y = this.reducedMotion ? 0 : t * 2;
     }
     for (const [id, obj] of this.objects) if (!live.has(id)) { obj.userData.actor?.dispose(); this.dynamic.remove(obj); this.objects.delete(id); }
     if (this.retiredBoss) {
       const obj = this.retiredBoss, elapsed = ['paused', 'upgrade', 'menu'].includes(game.phase) ? 0 : dt;
-      obj.userData.actor.update(elapsed); obj.userData.retireTime -= elapsed;
+      obj.userData.actor.update(elapsed, { reducedMotion: this.reducedMotion }); obj.userData.retireTime -= elapsed;
       if (obj.userData.retireTime <= 0) { obj.userData.actor.dispose(); this.retiredBoss = null; }
     }
   }
@@ -1112,13 +918,15 @@ export class ArenaScene {
     }
     this.pulses = this.pulses.filter(pulse => pulse.age < pulse.duration);
     this.flashLight.intensity *= Math.exp(-dt * 13);
-    if (this.portalRing) this.portalRing.rotation.z = t * .12;
-    if (!this.reducedMotion) this.underRing.rotation.z = t * .015;
+    this.backdrop.update(dt, this);
+
     this.atmosphere.update(dt, t);
     const base = this.baseLight;
     if (this.bossEntry) {
       this.bossEntry.age += dt;
-      const k = Math.min(1, this.bossEntry.age / this.bossEntry.duration), depth = this.bossEntry.depth ?? 1, dim = (k < .16 ? k / .16 : (1 - (k - .16) / .84) ** 1.5) * depth;
+      const k = Math.min(1, this.bossEntry.age / this.bossEntry.duration);
+      const depth = (this.bossEntry.depth ?? 1) * (this.reducedMotion ? .16 : 1);
+      const dim = (k < .16 ? k / .16 : (1 - (k - .16) / .84) ** 1.5) * depth;
       this.hemi.intensity = base.hemi * (1 - dim * .58); this.sun.intensity = base.sun * (1 - dim * .5); this.rim.intensity = base.rim * (1 + dim * .55);
       const boss = game.boss;
       if (boss) { const [bx, bz] = this.at(boss.x, boss.z); this.flashLight.position.set(bx, 3.4, bz); this.flashLight.color.set(game.biome.color); this.flashLight.distance = 12; this.flashLight.intensity = Math.max(this.flashLight.intensity, 48 * dim); }
@@ -1141,8 +949,8 @@ export class ArenaScene {
     }
     // A luz de preenchimento vira o brilho reativo do chão sob o herói: pulsa em dano e explosão.
     this.heroSpark = Math.max(0, this.heroSpark - dt * 2.4);
-    this.fill.position.set(this.playerMesh.position.x, 2.4, this.playerMesh.position.z + .6);
-    this.fill.intensity = base.fill * (1 + this.heroSpark * 1.7); this.fill.distance = 11 + this.heroSpark * 4;
+    this.fill.position.set(this.playerMesh.position.x, 2.68, this.playerMesh.position.z + .68);
+    this.fill.intensity = base.fill * (1 + this.heroSpark * (this.reducedMotion ? .18 : .98)); this.fill.distance = 11 + this.heroSpark * 4;
     if (this.scorches.length) {
       for (const scorch of this.scorches) {
         scorch.age += dt; const fade = Math.max(0, 1 - scorch.age / scorch.life) ** .55;
@@ -1197,7 +1005,10 @@ export class ArenaScene {
     return [THREE.MathUtils.clamp(x, -lx, lx), THREE.MathUtils.clamp(z, -lz, lz)];
   }
   setQuality(high) {
-    this.quality = high; this.renderer.setPixelRatio(high ? Math.min(window.devicePixelRatio, 1.6) : 1); this.renderer.shadowMap.enabled = high; this.bloom.enabled = high;
+    this.quality = high;
+    const ratio = high ? Math.min(window.devicePixelRatio, 1.6) : 1;
+    this.renderer.setPixelRatio(ratio); this.composer.setPixelRatio(ratio);
+    this.renderer.shadowMap.enabled = high; this.bloom.enabled = high;
     this.atmosphere.apply(this.style, { ...this.arenaSize, reducedMotion: this.reducedMotion, quality: high });
     if (!high) { for (const scorch of this.scorches) this.scorchMarks.setMatrixAt(scorch.slot, this.zeroMatrix); this.scorches = []; this.scorchMarks.instanceMatrix.needsUpdate = true; }
     this.resize();
@@ -1208,9 +1019,9 @@ export class ArenaScene {
     const obj = this.objects.get(event.id ?? boss?.id), actor = obj?.userData.actor;
     if (!actor) return;
     if (event.type === 'enemyHit') actor.play('Hit', { priority: 60 });
-    if (event.type === 'warning') actor.prepare(event.duration);
-    if (event.type === 'bossEnraged') actor.play('Enrage', { priority: 70 });
-    if (event.type === 'bossStagger') actor.stagger();
+    if (event.type === 'warning' && !boss?.stagger) actor.prepare(event.duration, event.signature);
+    if (event.type === 'bossPhase' && !boss?.castTimer && !boss?.stagger) actor.changePhase();
+    if (event.type === 'bossStagger') actor.stagger(boss?.stagger || (event.parry ? 2 : 4));
     if (event.type === 'bossImpact') actor.impact();
     if (event.type === 'bossDefeated') {
       actor.play('Death', { priority: 100, hold: true });

@@ -1,0 +1,78 @@
+// Handle direction keys only on the active game surface. Native controls keep Tab,
+// Enter and Space, including the reroll, purchase and refund buttons.
+const directions = {
+  ArrowUp: [0,-1], KeyW: [0,-1], ArrowDown: [0,1], KeyS: [0,1],
+  ArrowLeft: [-1,0], KeyA: [-1,0], ArrowRight: [1,0], KeyD: [1,0],
+};
+
+function focusNext(buttons, current, delta, activate = false) {
+  const list = Array.from(buttons).filter(b => !b.disabled && b.getClientRects().length);
+  if (!list.length) return;
+  const i = list.indexOf(current);
+  const next = list[i < 0 ? 0 : (i + delta + list.length) % list.length];
+  next.focus({preventScroll:true});
+  next.scrollIntoView({block:'nearest',inline:'nearest'});
+  if (activate && next !== current) next.click();
+}
+
+function neighbor(origin, dx, dy) {
+  // The main three talents stay in the same vertical order on narrow screens.
+  if (dy && !origin.classList.contains('seal')) {
+    const path = [...origin.parentElement.querySelectorAll('.star:not(.seal)')];
+    return path[path.indexOf(origin) + dy];
+  }
+  const center = el => {
+    const r = el.getBoundingClientRect();
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  };
+  const [x,y] = center(origin);
+  let best = null, score = Infinity;
+  for (const candidate of document.querySelectorAll('.star[data-inspect]')) {
+    if (candidate === origin) continue;
+    const [a,b] = center(candidate);
+    const along = dx * (a-x) + dy * (b-y);
+    const offset = Math.abs(dy * (a-x) - dx * (b-y));
+    if (along < 8 || offset > along * 1.65) continue;
+    const cost = along + offset * 1.3;
+    if (cost < score) { score = cost; best = candidate; }
+  }
+  return best;
+}
+
+export function navigateMenu(event, modal, launch, atlas) {
+  if (event.altKey || event.ctrlKey || event.metaKey) return false;
+  const [dx,dy] = directions[event.code] || [0,0];
+  const target = event.target;
+  const activate = event.code === 'Enter' || event.code === 'Space';
+  if (modal === 'upgrade' && (dx || dy)) {
+    focusNext(document.querySelectorAll('.draft-card'),target,dx || dy);
+  } else if (modal === 'meta' && target.matches('[data-refuge-tab]') && dx) {
+    focusNext(document.querySelectorAll('[data-refuge-tab]'),target,dx,true);
+  } else if (modal === 'meta' && target.matches('[data-inspect]') && (dx || dy)) {
+    const next = neighbor(target,dx,dy);
+    if (next) {
+      next.focus({preventScroll:true});
+      next.click();
+      document.querySelector('.star[aria-pressed=true]')?.scrollIntoView({block:'nearest'});
+    }
+  } else if (modal === 'meta' && target.matches('[data-inspect][aria-pressed=true]') && activate) {
+    document.querySelector('[data-invest]:enabled')?.focus();
+  } else if (modal) return false;
+  else if (!launch.root.hidden && launch.title) {
+    const selected = launch.root.querySelector('.title-pick.selected');
+    if (dy) focusNext(launch.root.querySelectorAll('.title-pick'),selected,dy);
+    else if (activate && target.matches('.title-pick')) selected.click();
+    else return false;
+  } else if (!atlas.root.hidden && (dx || dy)) {
+    // Horizontal moves along a route. Vertical jumps to the next world.
+    const to = atlas.selected + dx + 3 * dy;
+    if (to >= 1 && to <= atlas.root.querySelectorAll('[data-world]').length * 3) {
+      atlas.selected = to;
+      atlas.render();
+      atlas.root.querySelector('.mission-actions button').focus({preventScroll:true});
+      atlas.root.querySelector('[data-world][aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+    }
+  } else return false;
+  event.preventDefault();
+  return true;
+}

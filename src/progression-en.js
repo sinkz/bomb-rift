@@ -27,10 +27,10 @@ const skills = {
 };
 const rites = {
   ruins:['THE BELL TOWER FALLS','Pillars are about to fall. Blast the runes to stagger Mórthos!'],
-  forge:['THE FURNACE OPENS','Leave the orange lane. Blast the valves to cool Vulkar down!'],
+  forge:['THE FURNACE OPENS','Blast a valve to stagger Vulkar for 4s.'],
   abyss:['THE HORIZON SHATTERS','Nyxara is moving. Blast the mirrors to interrupt the queen!'],
   garden:['ROOTS BENEATH THE STONE','Roots break through pillars. Destroy the glowing bulbs!'],
-  storm:['CORE OVERLOAD','Leave the yellow circuit. Destroy the conductors to stop Fulgra!'],
+  storm:['CORE OVERLOAD','Destroy a conductor to stagger Fulgra for 4s.'],
   frost:['WINTER SHATTERS','Ice opens a diagonal. Destroy the crystals to break the crown!'],
 };
 export const PROGRESSION_EN = {

@@ -9,8 +9,8 @@ import * as THREE from 'three';
 // nunca sobre as casas jogáveis, e { flash } acende a luz de contorno por um instante.
 export const BIOME_FX = {
   ruins: {
-    sky: 0x15141c, fogDensity: .019,
-    hemi: [0xc6c2ff, 0x35262d, 1.7], sun: [0xffd5a4, 2.8], rim: [0x9572ff, 2.5], glow: 0x9e74ff, ring: 0x582e9c,
+    sky: 0x131230, fogDensity: .014,
+    hemi: [0xc5d7ff, 0x382452, 1.61], sun: [0xffdbac, 2.55], rim: [0x9a61ff, 2.25], glow: 0x43dabd, ring: 0x582e9c,
     particle: { color: 0xbaa7d9, size: .055, opacity: .34, additive: false, count: 108, rise: -.3, sway: .2, swayRate: .55, swirl: .05, low: 1.5, high: 7.4 },
     event: { every: [4.5, 9], count: 9, spread: 1.6, speed: .7, lift: -2.1, from: 'sky', flash: .16, flashColor: 0xa98cff, punch: 1.1 },
   },
@@ -95,7 +95,8 @@ export class BiomeAtmosphere {
     this.style = style; this.quiet = reducedMotion; const p = style.particle;
     this.bounds = { x: width * .55 + 4.5, z: height * .55 + 4 };
     this.count = Math.round(p.count * (reducedMotion ? .28 : quality ? 1 : .5));
-    this.material.color.set(p.color); this.material.size = p.size; this.material.opacity = reducedMotion ? p.opacity * .7 : p.opacity;
+    // PointsMaterial uses pixels, not world units, with our orthographic camera.
+    this.material.color.set(p.color); this.material.size = p.size * 31; this.material.opacity = reducedMotion ? p.opacity * .7 : p.opacity;
     this.material.blending = p.additive ? THREE.AdditiveBlending : THREE.NormalBlending; this.material.needsUpdate = true;
     for (let i = 0; i < this.count; i++) this.seed(i, true);
     this.points.geometry.setDrawRange(0, this.count); this.attribute.needsUpdate = true;
@@ -111,7 +112,7 @@ export class BiomeAtmosphere {
   }
   update(dt, t) {
     this.flash = Math.max(0, this.flash - dt * 3.6);
-    if (!this.count || dt <= 0) return;
+    if (this.quiet || !this.count || dt <= 0) return;
     const p = this.style.particle, b = this.bounds, pos = this.positions, vel = this.velocities;
     const damp = Math.exp(-dt * 1.5), turn = p.swirl * dt, cos = Math.cos(turn), sin = Math.sin(turn);
     for (let i = 0; i < this.count; i++) {

@@ -2,6 +2,7 @@ export class RankingError extends Error { constructor(code) { super(code); this.
 export class GlobalRanking {
   constructor() { this.current=null; this.rows=[]; this.config=null; this.profile=null; this.profilePromise=null; this.pending=new Map(); }
   async request(path, body) {
+    if (globalThis.location?.protocol === 'file:') throw new RankingError('ranking_unavailable');
     const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),12000);
     try {
       const r=await fetch('/api/'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:body===undefined?{}:{'Content-Type':'application/json'},body:body===undefined?undefined:JSON.stringify(body),signal:controller.signal});
@@ -15,6 +16,11 @@ export class GlobalRanking {
   }
   begin(stage, difficulty = 'easy') {
     const session={id:crypto.randomUUID(),stage,difficulty};this.current=session;
+    // A static host (including a production bundle served locally) has no profile endpoint.
+    if (this.config?.available === false || globalThis.location?.protocol === 'file:') {
+      session.promise = Promise.resolve(null);
+      return;
+    }
     session.promise=this.ensureProfile().then(()=>this.request('runs/start',{id:session.id,stage,difficulty})).catch(()=>null);
   }
   finish(row) {

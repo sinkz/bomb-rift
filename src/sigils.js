@@ -229,6 +229,6 @@ export function acionarSelo(game) {
   if (!seloPronto(game)) return null;
   const selo = seloPorId(game.sigil);
   if (!selo?.usar(game)) return null;
-  game.sigilCooldown = selo.recarga;
+  game.sigilCooldown = game.player.sigilRecharge || selo.recarga;
   return selo;
 }

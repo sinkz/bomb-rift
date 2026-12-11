@@ -1,0 +1,234 @@
+/* Keep the camera probe untouched. Only corner rails and the two narrow center bands carry information. */
+body.in-run {
+  --plate:linear-gradient(115deg,#09122bf5,#0c1834df 75%,#13274ac9);
+  --hud-tag:clamp(9px,.75vw,13px);
+}
+.in-run :is(.hero-hud,.combat-location,.loot-hud,.material-hud,.combo-hud,.build-hud,.event-feed,.round-timer,.ability-dock),
+.in-run #boss-health {
+  border:0; border-image:none; background:var(--plate); box-shadow:none; color:var(--frost); border-radius:0;
+  font-family:Barlow,'DM Sans',sans-serif; filter:drop-shadow(0 4px 3px #02062270);
+}
+.in-run .hero-hud,.in-run .build-hud {border-left:4px solid #67ecf3; padding:8px 14px 10px 6px; width:100%; background:linear-gradient(105deg,#10305be6,#07112ae6 75%,#090c22a8)}
+.in-run .hero-hud {border-radius:0 4px 23px 0; border-left-color:var(--honey); gap:10px}
+.in-run .hero-hud .hero-portrait {width:clamp(54px,5.1vw,92px); height:clamp(58px,5.5vw,100px); border:none; background:transparent; box-shadow:none}
+.hero-portrait img {display:block; position:absolute; bottom:0; left:-4%; width:111%; filter:drop-shadow(0 2px #050d24)}
+.in-run .hero-portrait>b {
+  font:italic 900 clamp(15px,1.3vw,24px)/1 var(--impact); min-width:31px; height:auto; bottom:-6px; padding:1px 7px;
+  border:0; border-radius:0; color:var(--ink); background:var(--honey); transform:translateX(-50%) skew(-8deg)
+}
+.in-run .hero-hud .hero-heading strong {font:italic 900 clamp(15px,1.45vw,28px)/1 var(--impact); letter-spacing:.03em; color:white}
+.in-run .hero-hud .combat-lives {background:#162646; border:0; height:20px; color:#fff3da; font:800 clamp(10px,.84vw,14px) Barlow; padding:1px 5px; gap:3px; border-radius:0}
+.in-run .combat-lives svg {width:22px; height:22px}
+.in-run .combat-lives small {color:var(--aqua)}
+.in-run .life-readout {margin:2px 0; gap:5px}
+.in-run .life-readout strong {font:italic 900 clamp(24px,2vw,38px)/1 var(--impact); letter-spacing:0}
+.in-run .life-readout>svg {width:22px; height:22px}
+.in-run .life-readout #combat-maxhp {font:italic 800 clamp(15px,1.1vw,21px) var(--impact); color:#a6bbd6}
+.in-run .hero-hud #combat-hp-state,.in-run .hero-hud #combat-status {display:none}
+.in-run .life-gauge,.in-run .combat-xp {transform:skew(-12deg);border:0; border-radius:0; background:#182541}
+.in-run .life-gauge {height:clamp(10px,1.6vh,20px)}
+.in-run .life-gauge #combat-life {background:linear-gradient(#c1fff0 6%,var(--life-color) 24%,color-mix(in srgb,var(--life-color),#008b94 42%)); box-shadow:none}
+.in-run .combat-xp {margin-top:4px; height:5px}
+.in-run .combat-xp span {background:linear-gradient(90deg,#c187ff,#74eeff)}
+.in-run .hero-subline {font-size:var(--hud-tag); color:#d2def2; margin-top:3px}
+.in-run .combat-location {padding:5px 10px; gap:8px; background:linear-gradient(90deg,#050d25ee,transparent); width:100%; text-transform:uppercase}
+.in-run .combat-location>span {font:italic 900 clamp(24px,2vw,38px)/1 var(--impact); border-color:#ffffff42; color:var(--honey)}
+.in-run .combat-location small {font:800 var(--hud-tag)/1.1 Barlow; color:var(--aqua); letter-spacing:.06em; margin:0 0 3px}
+.in-run .combat-location strong {font:italic 800 clamp(15px,1.25vw,24px)/1 var(--impact); color:white}
+.in-run .player-status-chips span {font:italic 800 15px var(--impact); color:var(--aqua); background:#092235d9; border:0; padding:3px 9px}
+.in-run .player-status-chips [hidden] {display:none}
+.in-run .round-timer {
+  padding:5px 16px 0; min-width:clamp(148px,13.4vw,240px);
+  background:linear-gradient(#13284fea,#08152aaf); clip-path:polygon(0 0,100% 0,91% 100%,9% 100%);
+}
+.in-run .round-timer .micro {font:800 clamp(10px,.85vw,16px)/1 Barlow; color:var(--aqua); letter-spacing:.1em}
+.in-run .round-timer #timer {font:italic 900 clamp(30px,4.4vh,54px)/1 var(--impact); margin:2px 0; color:#fff7dd; letter-spacing:.04em}
+.in-run .round-timer .timer-track {height:4px; width:100%; margin:3px auto 0; background:#303b58}
+.in-run .round-timer .timer-track span {background:var(--honey)}
+.in-run .round-timer[data-mode=alert] .micro,.in-run .round-timer #timer.urgent {color:#ff7d65}
+.in-run .round-timer[data-mode=frenzy] {background:linear-gradient(160deg,#ffdc64,#ff8e14); filter:drop-shadow(0 0 10px #ff653c)}
+.in-run .round-timer[data-mode=frenzy] :is(#timer,.micro) {color:var(--ink)}
+.in-run .round-timer[data-mode=frenzy] #timer-fill {background:var(--ink)}
+.in-run.battle-cutscene :is(.round-timer,#boss-health,.event-feed,.ability-dock,.build-hud,.combo-hud) {
+  visibility:hidden; pointer-events:none;
+}
+.in-run.frenzy-active .combat-location small {color:var(--honey)}
+.in-run .loot-hud,.in-run .material-hud {clip-path:var(--slash); padding:6px 16px; width:auto; min-width:0}
+.in-run .loot-token b {font:italic 900 clamp(20px,1.7vw,32px)/1 var(--impact); color:white; text-align:left; min-width:auto}
+.in-run .loot-token>svg {width:26px; height:26px; grid-row:1/3}
+.in-run .loot-token>span {font:800 var(--hud-tag) Barlow; color:#b6c9e7; letter-spacing:.03em}
+.in-run .material-hud small {display:none}
+.in-run .material-hud {padding:3px 14px}
+.in-run .material-strip {margin:0}
+.in-run .material-strip b {font:italic 800 clamp(16px,1.45vw,23px) var(--impact)}
+.in-run .material-strip svg {width:26px; height:26px}
+.in-run .combo-hud {padding:5px 14px; text-align:right; background:linear-gradient(270deg,#1a1328bf,transparent)}
+.in-run .combo-hud>strong {font:italic 900 clamp(38px,4.3vw,72px)/1 var(--impact); color:var(--honey); text-shadow:0 3px #d43a18,0 5px var(--ink)}
+.in-run .combo-hud>span {font:italic 800 clamp(16px,1.3vw,24px) var(--impact); color:white}
+.in-run .arena-top button,.in-run .combat-tools button {border:1px solid #5d80a5; box-shadow:none; background:#0e1c35dc; border-radius:3px; color:var(--frost)}
+.in-run .scene-control>svg,.in-run .combat-menu-button>svg {width:26px; height:26px}
+.in-run .build-hud {padding:5px 10px; width:fit-content; max-width:100%; border-radius:0 16px 0 0}
+.in-run .build-heading {font:italic 800 clamp(15px,1.2vw,21px)/1 var(--impact); color:#eff6ff; margin:0; min-width:130px; gap:12px; letter-spacing:0}
+.in-run .build-heading svg {width:24px; height:24px}
+.in-run .build-heading kbd,.in-run .move-hint kbd {font:800 11px Barlow; color:var(--aqua); border-color:#43809a}
+.in-run .build-hud>p,.in-run .build-hud :is(.build-runes,.relic-belt):empty {display:none}
+.in-run .prepared-gear {gap:4px; margin:3px 0}
+.in-run .prepared-gear>span,.in-run .combat-hud .build-rune {width:clamp(32px,2.7vw,48px); height:clamp(32px,2.7vw,48px); border-radius:2px; background:#151f40; border:1px solid #7395cc59}
+.in-run .event-feed {padding:8px 10px; border-left:3px solid var(--notice-color); width:100%; color:var(--notice-color)}
+.in-run .event-feed strong {font:italic 800 clamp(16px,1.25vw,22px)/1.12 var(--impact); letter-spacing:.02em; text-transform:uppercase}
+.in-run .event-feed small {font:600 clamp(12px,.94vw,17px)/1.3 'DM Sans'; color:#deeafa}
+.in-run .move-hint {font:800 11px Barlow; color:#bac9dc}
+.in-run .ability-dock {background:none; padding:0; gap:10px}
+.in-run .ability-dock .action-slot {
+  --tone:var(--skill-color,#c5b3ff); justify-content:flex-end; gap:2px;
+  padding:0 3px 4px; border:2px solid color-mix(in srgb,var(--tone) 75%,#10152d);
+  background:linear-gradient(150deg,color-mix(in srgb,var(--tone) 25%,#0b1633),#08112bed 76%);
+  box-shadow:0 3px 0 #040a1b,inset 0 -3px color-mix(in srgb,var(--tone) 45%,#10152d); border-radius:8px 2px;
+}
+.in-run .ability-dock .bomb-action {--tone:#ffc442}
+.in-run .ability-dock .dash-action {--tone:#5cf5de}
+.in-run .ability-dock .dash-action.perfect-ready {
+  border-color:#f8ffff; background:linear-gradient(#177e92,#103858);
+  box-shadow:0 0 0 2px #52ffec,0 0 25px #1afee9bb,inset 0 0 10px #37ffe280;
+}
+.in-run .ability-dock .dash-action.perfect-ready #dash-ready-label {
+  background:#66ffe4; color:#071b32; font-weight:900; padding:0 4px;
+}
+.in-run .ability-dock .forge-ready {--tone:#ffcf56}
+.in-run .ability-dock .action-key {font:800 clamp(10px,.76vw,13px) Barlow; color:var(--ink); background:var(--tone); border:none; border-radius:0; padding:1px 7px; transform:translateX(-50%) skew(-8deg)}
+.in-run .ability-dock .action-counter {top:24%; right:1px; font:italic 900 clamp(14px,1.15vw,19px) var(--impact); background:#050f28e6}
+.in-run .ability-dock .action-slot strong {font:italic 800 clamp(13px,1.04vw,18px)/1 var(--impact); margin:0; white-space:nowrap; letter-spacing:.01em}
+.in-run .ability-dock .action-slot small {font:800 clamp(9px,.7vw,12px) Barlow; color:var(--tone)}
+.in-run .ability-dock .action-art,.in-run .ability-dock .forge-rune {width:100%; min-height:0; margin:0; display:grid; place-items:center; flex:1; padding-top:4px}
+.in-run .ability-dock .action-art svg,.in-run .ability-dock .forge-rune svg {position:absolute; height:120%; width:100%; top:-4%; left:0}
+.in-run .ability-dock .forge-rune {position:relative}
+.in-run .ability-dock .action-mini {height:8px; margin:2px auto 0}
+.in-run .ability-dock .action-mini span.available {background:var(--honey)}
+.in-run .ability-dock .dock-divider {height:40px; background:#84a9d14d}
+.in-run .ability-dock .forge-action:disabled {opacity:.73}
+.in-run .ability-dock .action-slot:has(.cooldown-number:not(:empty)) .action-art {opacity:.22}
+.in-run .ability-dock .action-slot:has(.cooldown-number:not(:empty)) small {font-size:0}
+.in-run .ability-dock .action-slot:has(.cooldown-number:not(:empty)) small::before {content:""; height:3px; background:#506589; width:32px}
+@media(min-width:701px) and (min-height:551px) and (pointer:fine) {
+ .in-run .ability-dock .action-slot {width:clamp(69px,6vw,104px); height:clamp(66px,9vh,96px)}
+}
+.in-run #boss-health {
+  --cue:#ced6f3;
+  background:linear-gradient(90deg,transparent,#06122aef 9%,#101530fa 91%,transparent); padding:1px 30px 4px;
+  border:0; box-shadow:none; width:clamp(320px,39vw,620px); pointer-events:none; top:4px;
+}
+.in-run #boss-health .boss-identity {position:absolute; inset:0 30px auto; font:800 var(--hud-tag) Barlow; justify-content:center; text-transform:uppercase}
+.in-run #boss-health #boss-title {display:none}
+.in-run #boss-health #boss-phase {font:800 var(--hud-tag) Barlow; padding:3px 6px; background:none; border:none; margin:0}
+.in-run #boss-health>div:nth-child(2) {font:italic 900 clamp(19px,1.65vw,32px)/1 var(--impact); letter-spacing:.02em}
+.in-run #boss-health>div:nth-child(2)>svg {display:none}
+.in-run #boss-health>div:nth-child(2)>b {font:italic 800 clamp(15px,1.25vw,22px)/1 var(--impact); color:#f5d5ec}
+.in-run #boss-health .boss-track {margin-top:2px; border:none; background:#4a2034; transform:skew(-15deg); height:clamp(7px,1.06vh,14px)}
+.in-run #boss-health .boss-track>span {background:linear-gradient(0deg,#dd2750,#ff7589 78%,#ffd4c9)}
+.in-run #boss-health .boss-attack-readout {margin:3px 0 0; min-height:0}
+.in-run #boss-health .boss-attack-readout>span:is(:first-child,:last-child) {font:italic 800 clamp(14px,1.25vw,22px)/1.1 var(--impact); letter-spacing:.015em; color:var(--cue); text-transform:uppercase; max-width:64%}
+.in-run #boss-health .boss-attack-readout>span:last-child {display:block; flex-shrink:0}
+.in-run #boss-health .boss-attack-readout>span:first-child {max-width:none}
+.in-run #boss-health #boss-quote:empty {display:none}
+.in-run #boss-health .boss-cast-track {margin-top:2px; background:none}
+.in-run #boss-health .boss-cast-track>span {background:var(--cue); box-shadow:none}
+.in-run #boss-health[data-signal=cast] {--cue:#ffc24e}
+.in-run #boss-health:is([data-signal=open],[data-signal=rite],[data-signal=dodge]) {--cue:var(--aqua)}
+.in-run #boss-health[data-kind=hunt] :is(.boss-identity,.boss-act-mark),.in-run #boss-health[data-kind=chase] .boss-act-mark:first-of-type {display:none}
+.in-run .cinematic strong {font:italic 900 clamp(32px,6vw,104px)/1 var(--impact); letter-spacing:.01em}
+.in-run .cinematic small {font:600 clamp(14px,1.3vw,24px) 'DM Sans'}
+.in-run .combat-floater {font-family:var(--impact); font-style:italic; font-weight:900}
+.in-run .player-tag>span {font:italic 800 12px var(--impact)}
+@media(max-width:1020px) {
+ .in-run .hero-hud .combat-lives small,.in-run #boss-health .boss-identity {display:none}
+ .in-run .hero-hud .combat-lives {font-size:10px}
+ .in-run .hero-hud {gap:5px; padding-inline:4px 9px}
+ .in-run .hero-hud .hero-portrait {width:44px; height:49px}
+ .in-run .hero-hud .hero-heading strong {font-size:14px}
+ .in-run #boss-health {padding-inline:16px}
+ .in-run .loot-hud {gap:8px; padding-inline:12px}
+ .in-run .loot-token>span {font-size:9px}
+ .in-run .loot-token>svg {width:20px; height:20px}
+}
+@media(max-width:700px) {
+ .in-run .hero-hud .combat-lives {height:15px; gap:1px; padding:0 3px}
+ .in-run .hero-hud .combat-lives svg {width:17px; height:17px}
+ .in-run .hero-hud .hero-portrait {width:36px; height:42px}
+ .in-run .hero-portrait>b {font-size:12px; min-width:22px}
+ .in-run .life-readout strong {font-size:20px}
+ .in-run .life-readout #combat-maxhp {font-size:12px}
+ .in-run .life-readout svg {width:16px; height:16px}
+ .in-run .life-gauge {height:9px}
+ .in-run .hero-hud {padding:3px 8px 6px 2px}
+ .in-run .combat-location {padding:2px 5px}
+ .in-run .combat-location>div {display:block}
+ .in-run .combat-location small {font-size:9px; margin:0}
+ .in-run .combat-location strong {font-size:13px}
+ .in-run .combat-location>span {font-size:19px}
+ .in-run .round-timer {top:8px; left:calc(50% + 33px); min-width:0; width:clamp(68px,23vw,100px); padding:3px 4px 0}
+ .in-run .round-timer #timer {font-size:24px}
+ .in-run .round-timer .micro {font-size:8px; letter-spacing:0}
+ .in-run #boss-health {top:111px; width:min(96vw,430px)}
+ .in-run .hud-rail-tr {top:54px; max-width:calc(100vw - min(192px,46vw) - 12px); flex-wrap:wrap; justify-content:end; gap:2px}
+ .in-run .player-status-chips {position:absolute; right:calc(14px - 100vw + min(192px,46vw)); top:77px}
+ .in-run .player-status-chips span {font-size:11px; padding:1px 4px}
+ .in-run .combo-hud {position:absolute; right:0; top:52px}
+ .in-run.boss-encounter .combo-hud {top:110px}
+ .in-run .loot-hud {padding-inline:6px; gap:2px}
+ .in-run .loot-token {column-gap:1px}
+ .in-run .loot-token b {font-size:17px}
+ .in-run .loot-token>span {display:none}
+ .in-run .material-hud {padding:4px 7px}
+ .in-run .material-strip svg {width:18px; height:18px}
+ .in-run .ability-dock {gap:4px}
+ .in-run .ability-dock .action-slot {width:clamp(45px,15vw,66px)}
+ .in-run .ability-dock:has(.sigil-action:not(.hidden)) .action-slot {width:clamp(44px,calc((100vw - 142px) / 4),66px)}
+ .in-run .ability-dock .action-slot small {font-size:8px}
+ .in-run .ability-dock .action-slot strong {font-size:11px}
+ .in-run .build-heading {min-width:0; margin:0; font-size:13px}
+ .in-run .build-hud {padding:3px 7px; max-width:58vw}
+ .in-run .build-heading kbd,.in-run .build-runes {display:none}
+ .in-run .event-feed {max-width:55vw}
+ .in-run .event-feed small {font-size:11px}
+ .in-run .event-feed strong {font-size:14px}
+}
+@media(max-height:550px) and (orientation:landscape) {
+ .in-run .round-timer {top:4px; left:50%}
+ .in-run .round-timer #timer {font-size:24px}
+ .in-run #boss-health {top:4px; width:min(41vw,360px); padding:0 10px}
+ .in-run .hero-hud .hero-portrait,.in-run .combat-location strong,.in-run .material-hud,.in-run .build-runes {display:none}
+ .in-run .build-heading {min-width:0}
+ .in-run .ability-dock {gap:5px}
+ .in-run .ability-dock .action-slot strong {font-size:11px}
+ .in-run .ability-dock .action-slot small {font-size:8px}
+}
+
+/* A two-second illustrated entrance, only while the simulation is stopped. */
+.in-run .cinematic.arrival {
+  --world-color:var(--cinematic-color);
+  inset:16% 0 16% auto; width:40%; padding-right:4%;
+  background:linear-gradient(100deg,transparent 5%,#050b24ac 36%,#040922eb 80%);
+  align-content:end; justify-items:end; text-align:right; gap:5px; padding-bottom:3%;
+}
+.in-run .cinematic.arrival::before {display:none}
+.in-run .cinematic.arrival .guardian-art {
+  width:min(39vw,56dvh); height:auto; aspect-ratio:1.12; inset:auto 2% 23% auto;
+}
+.in-run .cinematic.arrival.visible .guardian-art {animation:guardian-flash .55s cubic-bezier(.12,.9,.22,1.1) both}
+.in-run .cinematic.arrival strong {position:relative; font-size:min(6.8vw,11vh); text-shadow:0 .06em #05091d,0 0 24px var(--world-color)}
+.in-run .cinematic.arrival small {
+  font-size:clamp(15px,1.5vw,26px); border:none; border-right:4px solid var(--world-color);
+  text-align:right; background:#060c20e6; color:white; letter-spacing:0;
+}
+@keyframes guardian-flash {from {translate:60% 0; opacity:.3; filter:brightness(3)}}
+@media(orientation:portrait) {
+ .in-run .cinematic.arrival {width:100%; padding-bottom:12%; background:linear-gradient(0deg,#050b24d9,transparent)}
+ .in-run .cinematic.arrival .guardian-art {width:min(90vw,49vh); bottom:26%}
+ .in-run .cinematic.arrival strong {font-size:13vw}
+}
+@media(max-height:550px) and (orientation:landscape) {
+ .in-run .cinematic.arrival {padding-bottom:1%; padding-right:3%}
+ .in-run .cinematic.arrival small {font-size:12px; padding:4px 8px}
+ .in-run .cinematic.arrival strong {font-size:9vh}
+}
+.reduced-motion.in-run .cinematic.arrival.visible .guardian-art {animation:none}

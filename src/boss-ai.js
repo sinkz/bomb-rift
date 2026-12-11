@@ -17,7 +17,8 @@ function freeSteps(game, b) {
 export function updateBossAI(game, dt, hazards = null) {
   const b = game.boss; if (!b) return;
   b.cooldown -= dt;
-  for (const key of ['hitFlash','slow','frozen','stagger','castTimer','recovery','dodgeCooldown','throwCooldown']) b[key] = Math.max(0,(b[key] || 0)-dt);
+  for (const key of ['hitFlash','slow','frozen','stagger','castTimer','recovery','dodgeCooldown','throwCooldown','touchCooldown']) b[key] = Math.max(0,(b[key] || 0)-dt);
+  if (!b.recovery) b.exposed = 0;
   if (b.stagger || b.frozen) { b.intent = 'stagger'; return; }
   if (b.entranceTimer > 0) {
     b.entranceTimer = Math.max(0,b.entranceTimer-dt);
@@ -25,7 +26,10 @@ export function updateBossAI(game, dt, hazards = null) {
     if (!b.entranceTimer) game.openBossArena();
     return;
   }
-  if (b.castTimer || b.recovery) { b.intent = b.castTimer ? 'cast' : 'recover'; return; }
+  // Warning resolution runs after AI. On its last frame the guardian still
+  // has to commit, even if a long frame ran its cast clock down to zero.
+  if (b.castTimer || game.warnings.some(w => w.bossId === b.id)) { b.intent = 'cast'; return; }
+  if (b.recovery) { b.intent = 'recover'; return; }
   // Backing off is part of the choreography: a guardian that just committed to
   // an attack centred on itself needs the player at arm's length to threaten.
   if (b.retreat > 0) {
@@ -81,9 +85,9 @@ export function updateBossAI(game, dt, hazards = null) {
     } else if(next && game.tile(next.x,next.z)>0) {
       const duration=1.2;
       b.castTimer=duration;b.intent='cast';b.castTarget=next;
-      game.warnings.push({id:game.nextId++,bossId:b.id,cells:[next],duration,timer:duration,breach:true,damage:18});
+      game.warnings.push({id:game.nextId++,bossId:b.id,cells:[next],duration,timer:duration,breach:true,damage:18,name:'RUPTURA'});
       game.emit('warning',{id:b.id,cells:[next],duration,name:'RUPTURA',phase:b.phase||1});
     }
   }
-  toqueDoGuardiao(game, b, dt);
+  toqueDoGuardiao(game, b);
 }

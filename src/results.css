@@ -1,0 +1,124 @@
+/* End of a stage and end of an expedition are different rewards. */
+#modal-root .modal:has(.expedition-result) {max-height:calc(100dvh - 24px); padding:clamp(14px,2dvh,26px) clamp(16px,2vw,36px)}
+#modal-root .result-heading {
+  margin:0 auto 12px; padding:0 0 12px; position:relative; top:auto;
+  text-align:center; background:none; border-bottom:1px solid #709bbd4d
+}
+#modal-root .result-heading::after {display:none}
+#modal-root .result-heading .eyebrow,#global-ranking-body .eyebrow {font:800 13px Barlow; color:var(--honey); letter-spacing:.12em}
+#modal-root .result-heading h2 {font:italic 900 clamp(29px,5dvh,52px)/1 var(--impact); margin:2px auto}
+#modal-root .result-heading p {font:800 13px Barlow; color:var(--aqua); margin:3px auto 0}
+#modal-root .result-trophy {background:linear-gradient(#060f2594,#08132c); border:0; border-left:3px solid var(--aqua); padding:10px}
+#modal-root .result-art {width:min(84%,23vh); max-width:260px; aspect-ratio:1.14; margin:0 auto; position:relative}
+#modal-root .result-art .guardian-art {filter:drop-shadow(0 0 18px color-mix(in srgb,var(--world-color) 30%,transparent))}
+#modal-root .result-trophy>span {font:italic 800 clamp(17px,2.4dvh,26px)/1 var(--impact); color:#e1cdff}
+#modal-root .final-score {border:0; padding:6px 3px; margin:8px 0; background:#122546}
+#modal-root .final-score :is(span,small) {font:800 12px Barlow; color:#c2d7fa; letter-spacing:.06em}
+#modal-root .final-score strong {font:italic 900 clamp(34px,5.3dvh,62px)/1 var(--impact); letter-spacing:.03em; margin:0; color:var(--honey)}
+#modal-root .legacy-result {background:none; border:0; padding:4px; display:grid; gap:6px; margin:10px auto}
+#modal-root .result-trophy .legacy-result {margin:3px auto 0}
+#modal-root .legacy-result :is(small,span) {color:#d5e5fe; font:600 12px 'DM Sans'}
+#modal-root .legacy-result>span {color:#f2f6fd; font:800 13px Barlow}
+#modal-root .legacy-result>span b {font:800 13px Barlow; color:var(--aqua)}
+#modal-root .legacy-result .cache-ready {justify-self:center; min-height:36px}
+#modal-root .result-feats h3 {font-size:clamp(18px,2.2vh,25px); color:white; margin:0 0 7px}
+#modal-root .run-metrics {gap:5px; margin-bottom:13px}
+#modal-root .run-metric {border:0; padding:6px; font:500 12px/1.26 'DM Sans'; background:#122545; color:#dceaff; grid-template-columns:22px 1fr auto; gap:5px}
+#modal-root .run-metric svg {width:22px;height:22px}
+#modal-root .run-metric b {font:italic 800 18px var(--impact); color:var(--honey)}
+#modal-root .result-build {margin:3px 0 11px}
+#modal-root .result-build>span {border:1px solid #637b9b; background:#0c1830}
+#modal-root .result-build b {background:#172a4a; font:800 11px Barlow; color:var(--honey)}
+#modal-root .result-build>p {margin:0; font-size:13px}
+#modal-root .result-publication {border:0; background:#0d1a31; margin:8px 0 0; padding:7px 12px}
+#modal-root .result-publication p {font-size:13px; color:#c1d2eb; margin:2px 0}
+#modal-root .result-actions {border-top:1px solid #7b99c655; margin:12px 0 0; padding:10px 0 0; gap:8px}
+#modal-root .result-actions p {margin:0 0 3px; font-size:13px; color:#b3cce5}
+#modal-root .result-actions button {margin:0; min-height:42px; font-size:18px; padding:9px 20px}
+#modal-root .score-breakdown {margin:9px 0 0}
+#modal-root .score-breakdown summary {color:var(--aqua); font:600 13px 'DM Sans'}
+#modal-root .score-breakdown p,#modal-root .score-breakdown dt small {font:500 12px/1.36 'DM Sans'; color:#c3d8f0}
+#modal-root .modal-intermission:not(.wide) {padding:clamp(18px,2.8dvh,34px); width:min(94vw,710px)}
+#modal-root .modal-intermission .modal-emblem {margin:0 auto 5px}
+#modal-root .modal-intermission:not(.wide) h2 {margin-block:7px}
+#modal-root .modal-intermission .victory-map-note {font-size:13px; margin:8px 0}
+#modal-root .modal-intermission .life-shop {margin:7px 0}
+#modal-root .stage-progress,#modal-root .next-stage {border:0; border-left:3px solid var(--world-color,var(--aqua)); background:#09152e; padding:12px 14px; margin:10px 0}
+#modal-root .stage-progress-heading {font:800 13px Barlow; color:#c4e3ff}
+#modal-root .stage-progress-track span,#modal-root .stage-progress-pips i.done {background:var(--aqua)}
+#modal-root .next-stage .micro {font:800 12px Barlow; color:var(--world-color); letter-spacing:.08em}
+#modal-root .next-stage strong {font:italic 800 24px/1.1 var(--impact); color:white; margin:4px 0; text-transform:uppercase}
+#modal-root .next-stage small {font:500 13px/1.3 'DM Sans'; color:#d3e3f6}
+#modal-root .modal-intermission:not(.wide)>.full-width {min-height:40px; padding:7px 16px; font-size:20px; margin:7px auto 0}
+#modal-root .modal-build {padding:clamp(18px,3.3dvh,42px)}
+#modal-root .build-summary {gap:12px; flex-wrap:wrap}
+#modal-root .build-summary span {font:italic 800 18px var(--impact); color:var(--honey)}
+#modal-root .equipped-skills {grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr)); gap:10px}
+#modal-root :is(.equipped-skill,.relic-entry) {padding:12px; background:#0e1a38; border:0; border-left:2px solid var(--skill-color); gap:8px}
+#modal-root :is(.equipped-skill,.relic-entry) p {font:500 13px/1.32 'DM Sans'; color:#becee6}
+#modal-root .equipped-skill small {font:800 12px Barlow}
+#modal-root .equipped-skill .mastery-progress {padding:8px; margin:8px 0; background:#1b2b48; border:0}
+#modal-root .equipped-skill .mastery-progress b {font:800 13px Barlow}
+#modal-root .equipped-skill .mastery-progress small {font:500 12px 'DM Sans'}
+#modal-root .modal-build .small-note {margin:10px 0; font-size:13px}
+#modal-root .board-pagination[hidden],#global-ranking-body [hidden] {display:none}
+#modal-root #global-ranking-body h2 {margin-top:6px}
+#global-ranking-body .board-controls {margin:18px 0; gap:10px}
+#global-ranking-body .board-controls label {color:#c6dff5; min-width:0; font:800 13px Barlow}
+#global-ranking-body .board-controls select {font:500 14px 'DM Sans'; padding:9px; min-width:0; max-width:100%}
+#global-ranking-body .board-controls button {margin:0; min-height:40px}
+#global-ranking-body .home-ranking-list {list-style:none; padding:0; margin:10px 0}
+#global-ranking-body .home-ranking-list li {display:flex; align-items:center; gap:14px; padding:6px 16px; background:#0e213f; border-left:3px solid #587591; margin:5px 0}
+#global-ranking-body .home-ranking-list li:first-child {background:linear-gradient(105deg,#6f4a2e,#19243e); border-color:var(--honey)}
+#global-ranking-body .home-ranking-list li :is(em,img) {width:44px; text-align:center; font:italic 900 23px var(--impact)}
+#global-ranking-body .home-ranking-list span {font:800 13px Barlow; color:white}
+#global-ranking-body .home-ranking-list li>b {margin-left:auto; font:italic 900 23px var(--impact); color:var(--honey)}
+#global-ranking-body .home-ranking-list small {display:block; color:#cbddf3; font:500 12px 'DM Sans'}
+#global-ranking-body .home-ranking-empty {text-align:center; padding:18px; color:#b6cee9; background:#0a162d}
+#global-ranking-body .home-ranking-empty b {font:italic 800 25px var(--impact); color:white; text-transform:uppercase}
+@media (min-width:920px) and (max-height:800px) {
+ #modal-root .result-heading {padding-bottom:7px; margin-bottom:9px}
+ #modal-root .result-art {width:min(20vh,173px)}
+ #modal-root .result-heading h2 {font-size:30px}
+ #modal-root .result-trophy {padding:8px}
+ #modal-root .run-metric {padding:5px; font-size:12px}
+ #modal-root .result-actions {gap:5px; padding-top:6px; margin-top:7px}
+ #modal-root .result-actions p {font-size:12px}
+}
+@media(max-width:700px) {
+ #modal-root .modal:has(.expedition-result) {padding:10px; width:100%}
+ #modal-root .expedition-result {display:flex; flex-direction:column}
+ #modal-root .result-heading {width:100%; padding:4px 0 10px}
+ #modal-root .result-heading h2 {font-size:28px}
+ #modal-root .result-trophy {display:grid; grid-template-columns:39% 1fr; align-items:center; gap:2px 5px}
+ #modal-root .result-art {width:100%; grid-column:1; grid-row:1}
+ #modal-root .result-trophy>span {grid-column:1; grid-row:2}
+ #modal-root .final-score {grid-column:2; grid-row:1/3; margin:0}
+ #modal-root .result-trophy :is(.legacy-result,.score-breakdown) {grid-column:1/-1}
+ #modal-root .result-feats .run-metrics {grid-template-columns:repeat(2,minmax(0,1fr))}
+ #modal-root .run-metric {padding:4px; grid-template-columns:17px minmax(0,1fr) auto; gap:3px; font-size:11px}
+ #modal-root .result-actions {display:grid;grid-template-columns:1fr 1fr;gap:5px}
+ #modal-root .result-actions>p,#modal-root .result-actions .primary-button {grid-column:1/-1}
+ #modal-root .result-actions .secondary-button {font-size:15px; padding:6px 11px}
+ #global-ranking-body .board-controls {grid-template-columns:1fr}
+ #global-ranking-body .home-ranking-list li {padding:7px; gap:6px}
+ #global-ranking-body .home-ranking-list li :is(em,img) {width:28px}
+ #global-ranking-body h2 {padding-right:32px}
+}
+
+#modal-root .modal-build .relic-codex {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:7px}
+#modal-root .modal-build .relic-entry,#modal-root .modal-build .equipped-skill {display:flex; align-items:center; text-align:left; min-width:0}
+#modal-root .modal-build .relic-entry>.skill-art,#modal-root .modal-build .equipped-skill>.skill-art {width:56px; height:56px; flex:none}
+#modal-root .modal-build .equipped-skills {overflow:visible; max-height:none; margin:12px 0}
+#modal-root .modal-build .equipped-skills>p {grid-column:1/-1; font-size:14px; color:#c5d4e8}
+#modal-root .modal-build .duos {margin:12px 0; grid-template-columns:repeat(auto-fit,minmax(min(100%,325px),1fr))}
+#modal-root .modal-build .duo>div:first-child {display:flex; flex:none}
+#modal-root .modal-build .duo svg {width:40px; height:40px}
+#modal-root .modal-build .duo svg+svg {margin-left:-10px}
+#modal-root .modal-build .duos h3 {margin:0}
+@media(max-width:700px) {
+ #modal-root .result-actions {position:sticky; z-index:2; bottom:-10px; padding:7px 0 4px; background:#0a152df7}
+ #modal-root .result-actions button {min-height:36px}
+ #modal-root .result-actions p {font-size:11px; margin:0}
+ #modal-root .modal-build .relic-entry>.skill-art,#modal-root .modal-build .equipped-skill>.skill-art {width:43px; height:43px}
+}

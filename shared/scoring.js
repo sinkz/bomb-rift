@@ -15,6 +15,7 @@ export function captureRun(game) {
     metrics: Object.fromEntries(METRIC_KEYS.map(k => [k, whole(game.stats?.[k])])),
     bosses: whole(game.bosses), crystals: whole(game.collected), crates: whole(game.cratesBroken),
     levels: whole(game.level - 1), masteries: [...new Set(game.masteries || [])],
+    ...(game.oath && !game.oathBroken && game.masteries.includes(game.oath) ? { oath: game.oath } : {}),
     skills: { ...game.skillLevels }, relics: [...game.relics || []],
     materials: { scrap: whole(game.materials?.scrap), cores: whole(game.materials?.cores) },
   };
