@@ -70,6 +70,7 @@ import './encounters.css';
 import { Wardrobe } from './wardrobe.js';
 import './wardrobe.css';
 import { Bestiary } from './bestiary.js';
+import { fieldBook } from './field-book.js';
 import './bestiary.css';
 
 const ICONS = { Bomb, Flame, Expand, Heart, Wind, Magnet, Timer, Zap, HeartPulse, Droplets, ArrowUpRight, ArrowRight, ChevronRight, Gem, Skull, Trophy, Swords, Shield, LockKeyhole, Plus, Volume2, VolumeX, Maximize, Minimize, Settings2, Pause, Play, X, RotateCcw, BookOpen, Sparkles, CircleHelp, MoveUp, MoveDown, MoveLeft, MoveRight, Check, Target, Infinity: InfinityIcon, Crosshair, Sprout };
@@ -638,12 +639,21 @@ function frame(now) {
 // A link from the visual report selects an existing atlas button. The player
 // still starts the rehearsal, which unlocks audio without touching the run.
 function selectSharedPractice() {
+  if (fatal || game.phase!=='menu' || modalType || intro.active) return;
+  const member=fieldBook.findIndex(e=>e.family===0 && location.hash==='#bestiario-'+e.type);
+  if (member>=0) {
+    launch.hide();
+    atlas.show(game.meta.unlockedStage);
+    refuge.tab='bestiary';
+    showMeta();
+    bestiary.show(member);
+    return;
+  }
   const [_,mode,index]=/^#(solo|golpe|treino|eco)-(\d{1,2})$/.exec(location.hash) || [];
   const stage=Number(index);
   if (!stage || stage>CAMPAIGN_LENGTH) return;
   if (mode==='solo' && stageFor(stage).miniboss || mode==='golpe' && stageFor(stage).kind!=='chase') return;
   if (mode==='eco' && !stageFor(stage).miniboss) return;
-  if (fatal || game.phase!=='menu' || modalType || intro.active) return;
   launch.hide();
   atlas.show(stage);
   const action={golpe:'strike',solo:'solo',treino:'practice',eco:'echo'}[mode];

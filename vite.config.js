@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 // The review pages already contain their final JS, fonts, models and video.
 // Vite's HTML transform would parse up to 98 MB per request, inject HMR and
 // split the offline game's module out of its single-file build.
-const pages = new Set(['BOMB-RIFT', 'MODELOS-3D', 'ENCONTROS', 'RELATORIO-VISUAL']
+const pages = new Set(['BOMB-RIFT', 'MODELOS-3D', 'ELENCO-3D', 'ENCONTROS', 'RELATORIO-VISUAL']
   .map(name => '/standalone/' + name + '.html'));
 
 export default defineConfig({

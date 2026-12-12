@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Camarim · Bomb Rift</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./lab/cast/stage.css">
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand"><img src="./src/assets/overdrive/title.webp" alt="Bomb Rift"><b>Camarim</b></div>
+      <nav id="groups" aria-label="Elenco"></nav>
+      <a id="film" class="cap" aria-label="Ver encontros"><i data-icon="Clapperboard"></i><span>Encontros</span></a>
+    </header>
+    <div class="layout">
+      <section class="stage" aria-label="Modelo 3D">
+        <div class="light"></div>
+        <div class="rotor"></div>
+        <canvas tabindex="0" aria-label="Girar o modelo com o mouse, toque ou setas" id="view"></canvas>
+        <div class="view-tools">
+          <button id="spin" title="Giro automático" aria-label="Giro automático"><i data-icon="Rotate3d"></i></button>
+          <button id="camera" title="Ângulo da arena" aria-label="Ângulo da arena"><i data-icon="ScanEye"></i></button>
+          <button id="grow" title="Aproximar" aria-label="Aproximar"><i data-icon="ZoomIn"></i></button>
+          <button id="shrink" title="Afastar" aria-label="Afastar"><i data-icon="ZoomOut"></i></button>
+          <button id="reset" title="Vista inicial" aria-label="Vista inicial"><i data-icon="RotateCcw"></i></button>
+        </div>
+        <a class="cap" id="compare" hidden><i data-icon="Columns2"></i>Comparar</a>
+        <div class="loading" id="status" role="status">Abrindo o camarim…</div>
+        <div class="help"><i data-icon="MoveHorizontal"></i>Arraste para girar</div>
+      </section>
+      <aside>
+        <div class="top">
+          <span class="overline" id="role"></span>
+          <h1 id="name" aria-live="polite"></h1>
+          <button id="file" title="Baixar modelo original em GLB" aria-label="Baixar modelo original em GLB"><i data-icon="Download"></i><small>GLB</small></button>
+        </div>
+        <div class="card">
+          <div class="info">
+            <div class="tech"><i data-icon="Sparkles"></i><h2 id="move"></h2></div>
+            <p id="tip"></p>
+          </div>
+          <section id="closet" hidden aria-label="Visual">
+            <div class="palette">
+              <span class="overline">Tintura</span>
+              <div id="paints"></div>
+              <b id="paint-name"></b>
+            </div>
+            <div class="gear">
+              <span class="overline">Conjunto</span>
+              <div id="sets"></div>
+            </div>
+          </section>
+          <section class="tracks" aria-label="Animações">
+            <div class="track-label">
+              <span class="overline">Animações</span>
+              <button id="listen" hidden><i data-icon="Volume2"></i>Ativar som</button>
+            </div>
+            <div id="moves"></div>
+          </section>
+          <div class="transport">
+            <button id="play" title="Pausar ou continuar"></button>
+            <div class="scroll">
+              <div class="times"><span id="playing"></span><time id="time"></time></div>
+              <input id="seek" aria-label="Posição da animação" min="0" max="1000" value="0" type="range">
+            </div>
+            <button id="speed" aria-label="Alterar velocidade">1×</button>
+          </div>
+          <a class="action" id="start"><i data-icon="Gamepad2"></i><span>Abrir jogo</span><i data-icon="ChevronRight"></i></a>
+        </div>
+      </aside>
+      <section class="rail" aria-label="Escolha">
+        <div class="row-name"><span id="group-name"></span><span id="current"></span></div>
+        <div class="strip">
+          <button id="prev" aria-label="Anterior"><i data-icon="ChevronLeft"></i></button>
+          <div id="list"></div>
+          <button id="next" aria-label="Próximo"><i data-icon="ChevronRight"></i></button>
+        </div>
+      </section>
+    </div>
+  </main>
+  <!-- ARCHIVE -->
+  <script type="module" src="./lab/cast/viewer.js"></script>
+</body>
+</html>

@@ -11,6 +11,7 @@
     "standalone": "node scripts/standalone.mjs",
     "report": "node scripts/visual-report/build.mjs",
     "encounters": "node scripts/encounters/build.mjs",
+    "cast": "node lab/cast/pack.mjs",
     "build:cloudflare": "node scripts/build-cloudflare.mjs"
   },
   "dependencies": {
