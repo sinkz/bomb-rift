@@ -69,6 +69,8 @@ def verify(ctx,folder,screens=False):
               return ids;
             }""")
             clips+=len(got)
+            if gi==1:
+                await_reel(page,actor,screens)
             if actor=='spark':
                 page.evaluate("""async()=>{
                   for(let i=0;i<7;i++) {
@@ -127,8 +129,62 @@ def verify(ctx,folder,screens=False):
     page.wait_for_function("document.querySelector('.field-book.ready [data-page-id=\"7\"][aria-pressed=true]')")
     page.click('button[data-demo]')
     page.wait_for_function("document.querySelector('button[data-demo]').getAttribute('aria-disabled')==='true'")
+    # A direct link from the review opens a film first. The call to action
+    # must focus the game even when the browser blocks autoplay with sound.
+    page.goto(source+'#weaver/Cast?arena=1')
+    page.wait_for_selector('#rush[open]')
+    assert page.evaluate("document.querySelector('#fight').poster.startsWith('data:image/webp;')")
+    page.click('#rush-begin')
+    page.wait_for_function("document.querySelector('#fight').currentTime>.16")
+    page.click('#rush-game')
+    page.wait_for_function("document.activeElement?.matches('.field-book.ready [data-study-trial]')")
+    page.keyboard.press('Enter')
+    page.wait_for_selector('.drill-guide')
+    assert page.evaluate("bombRift.snapshot().enemyIntents[0].type")=='weaver'
     page.close()
     print('All poses, downloads, sound and field-book link OK',flush=True)
+
+
+def await_reel(page,actor,screens):
+    page.click('#watch')
+    page.wait_for_function("""()=>{
+      const f=document.querySelector('#fight');
+      return document.querySelector('#rush').open && f.readyState>=2 && f.currentTime>.06;
+    }""",timeout=8000)
+    result=page.evaluate("""()=>{
+      const f=document.querySelector('#fight');
+      return [f.duration,f.videoWidth,f.videoHeight,f.src.startsWith('data:video/mp4;'),document.querySelector('#rush-game').hash];
+    }""")
+    assert 18<result[0]<21 and result[1:]==[1024,576,True,'#frenesi-'+actor],result
+    for key in ('dash','wave','score','hand'):
+        page.click('[data-at="'+key+'"]')
+        page.wait_for_function("""k=>{
+          const f=document.querySelector('#fight');
+          const t=parseFloat(document.querySelector('[data-at="'+k+'"]').title.replace(',','.'));
+          return !f.paused&&!f.seeking&&f.readyState>=2&&Math.abs(f.currentTime-t)<.9;
+        }""",arg=key,timeout=5000)
+    if actor=='slime':
+        page.evaluate("document.querySelector('#fight').pause()")
+        for w,h in SIZES+[(568,320)]:
+            page.set_viewport_size(dict(width=w,height=h))
+            bad=page.evaluate("""async()=>{
+              await stepPaint();
+              const dlg=document.querySelector('#rush');
+              const failures=[];
+              for(const el of [dlg,...dlg.querySelectorAll('button,h2,video,a')]) {
+                const r=el.getBoundingClientRect();
+                if(r.left<-.5||r.right>innerWidth+.5||r.top<-.5||r.bottom>innerHeight+.5||
+                   el.scrollWidth>el.clientWidth+2)failures.push(el.id||el.textContent);
+              }
+              return failures;
+            }""")
+            assert not bad,(w,h,bad)
+            if screens and w in (320,390,568,740,1366):
+                page.screenshot(path=OUT/f'reel-{w}.jpg',quality=94)
+        page.set_viewport_size(dict(width=1366,height=768))
+    page.keyboard.press('Escape')
+    page.wait_for_function("!document.querySelector('#rush').open && !document.querySelector('#fight').hasAttribute('src')")
+    page.evaluate('mediaLog.length=0')
 
 
 def main():

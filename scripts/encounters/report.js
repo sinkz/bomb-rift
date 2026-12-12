@@ -130,11 +130,27 @@
   function until(i) {return item.chapters[i+1]?.from??item.duration}
   function compareAt(t){
     let target=relative+'MODELOS-3D.html';
-    if(item.key){
+    let pose=relative+'ELENCO-3D.html#';
+    const c=chapter,frame=(Math.floor(30*t+.001)+1)/30;
+    const frozen=hero.hidden && film.paused;
+    $('models').hidden=!item.key || c.kind==='champion';
+    if(c.kind==='champion'){
+      let clip='Entrance',elapsed;
+      if(frame>=c.reply && c.returned) {
+        clip='Stagger';elapsed=frame-c.reply;
+      } else if(frame>=c.slam) {
+        clip='Echo';
+        elapsed=frame<=c.reply ? .88*(frame-c.slam)/(c.reply-c.slam) : .88+frame-c.reply;
+        if(elapsed>1.6){clip='Idle';elapsed-=1.6;}
+      } else if(frame>=c.call) {
+        clip='Leap';elapsed=.88*(frame-c.call)/(c.slam-c.call);
+      }
+      pose+=c.key+'/'+clip;
+      if(frozen && Number.isFinite(elapsed))pose+='?t='+elapsed.toFixed(4);
+    } else if(item.key){
       // A capture frame follows two complete 60 Hz ticks. Convert the time
       // of the displayed frame back to the rig's own playhead. The lead-in
       // of a strike can be stretched by the game, its recovery is fixed.
-      const c=chapter,frame=(Math.floor(30*t+.001)+1)/30;
       let clip='Solo',seconds;
       if(c.kind==='solo' && frame>=c.soloAt && frame-c.soloAt<960/item.bpm)
         seconds=frame-c.soloAt;
@@ -147,9 +163,13 @@
           seconds=frame<c.impactAt?(frame-c.swingAt)/(c.impactAt-c.swingAt):1+frame-c.impactAt;
       }
       target+='?chefe='+item.key+'&anim='+clip;
-      if(hero.hidden && film.paused && Number.isFinite(seconds))
+      pose+=item.key+'/'+clip;
+      if(frozen && Number.isFinite(seconds)){
         target+='&pausa=1&tempo='+seconds.toFixed(4);
-    }
+        pose+='?t='+seconds.toFixed(4);
+      }
+    } else pose+='spark/'+(current===3?'Plant':current===1?'Block':'Cheer');
+    if($('dressing').getAttribute('href')!==pose)$('dressing').href=pose;
     if($('models').getAttribute('href')!==target)$('models').href=target;
   }
   function display(t) {

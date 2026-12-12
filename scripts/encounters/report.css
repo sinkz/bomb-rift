@@ -239,6 +239,20 @@ footer i{width:5px;height:5px;background:var(--tone);transform:skew(-14deg)}
   #cues button{font-size:10px;padding:0 4px}
   #map{width:58px}#tip{font-size:11.5px}
 }
+@media(max-width:850px){
+  #dressing span{display:none}
+  #dressing{padding:0;width:38px}
+  #dressing svg{width:18px}
+}
+@media(max-width:520px){
+  #models span{display:none}
+  #models,#dressing{font-size:0;gap:0;width:35px}
+  #models svg,#dressing svg{height:18px}
+}
+@media(max-width:360px){
+  #models,#dressing{width:32px}
+  #train{gap:2px}
+}
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
 }

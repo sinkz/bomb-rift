@@ -57,6 +57,7 @@
             <div class="track-label">
               <span class="overline">Animações</span>
               <button id="listen" hidden><i data-icon="Volume2"></i>Ativar som</button>
+              <button id="watch" hidden aria-haspopup="dialog"><i data-icon="Clapperboard"></i>Ver na arena</button>
             </div>
             <div id="moves"></div>
           </section>
@@ -81,6 +82,25 @@
       </section>
     </div>
   </main>
+  <dialog id="rush" aria-labelledby="rush-title">
+    <div class="rush-head">
+      <div><span class="overline" id="rush-world"></span><h2 id="rush-title"></h2></div>
+      <button id="close-film" class="cap" aria-label="Fechar vídeo" autofocus>×</button>
+    </div>
+    <div class="rush-screen">
+      <video id="fight" playsinline controls preload="metadata" aria-label="Treino de Frenesi sem dano"></video>
+      <button id="rush-begin" hidden><i data-icon="Play"></i>Assistir com som</button>
+    </div>
+    <div class="rush-bar">
+      <div class="rush-marks" aria-label="Ir para o momento" role="group">
+        <button data-at="hand">Carta</button>
+        <button data-at="wave">Pulso</button>
+        <button data-at="dash">Esquiva</button>
+        <button data-at="score">Placar</button>
+      </div>
+      <a class="action" id="rush-game"><i data-icon="Gamepad2"></i><span>Treinar</span><i data-icon="ChevronRight"></i></a>
+    </div>
+  </dialog>
   <!-- ARCHIVE -->
   <script type="module" src="./lab/cast/viewer.js"></script>
 </body>

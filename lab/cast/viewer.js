@@ -55,6 +55,7 @@ function refresh(){
   $('play').innerHTML=icon(channel.running?'Pause':'Play');
   $('play').setAttribute('aria-label',channel.running?'Pausar':'Reproduzir');
   $('listen').hidden=!item.music;
+  $('watch').hidden=item.kind!=='horde';
   if (item.music) {
     $('listen').innerHTML=icon(channel.enabled?'Volume2':'VolumeX')+
       (channel.enabled?'Som ligado':hasSound?'Ativar som':'Ouvir entrada');
@@ -67,10 +68,10 @@ function refresh(){
   let link=item.link;
   if(boss && (gesture==='Strike'||gesture==='Escape'))link='golpe-'+(item.index*3+2);
   if(boss && (gesture==='Attack'||gesture==='Death'))link='treino-'+(item.index*3+3);
-  if(item.kind==='horde')link='bestiario-'+item.id;
+  if(item.kind==='horde')link='frenesi-'+item.id;
   $('start').href=external+'BOMB-RIFT.html'+(link?'#'+link:'');
   $('start').querySelector('span').textContent=hero?(equipped?'Treinar contra '+item.crest.boss:'Jogar Bomb Rift'):
-    mini?'Treinar o Eco':boss?(link.startsWith('golpe')?'Treinar o golpe':link.startsWith('solo')?'Treinar o solo':'Treinar o duelo'):'Ver no bestiário';
+    mini?'Treinar o Eco':boss?(link.startsWith('golpe')?'Treinar o golpe':link.startsWith('solo')?'Treinar o solo':'Treinar o duelo'):'Treinar Frenesi';
   text('move',enter && item.line?'Apresentação':item.move);
   text('tip',enter && item.line?'“'+item.line+'”':item.tip);
   for (const b of $('moves').children) pressed(b,b.dataset.clip===gesture);
@@ -103,6 +104,7 @@ function makeStrip(collection) {
   }
 }
 async function select(choice,clip,at) {
+  if ($('rush').open) $('rush').close();
   const current=++ticket;
   $('file').disabled=true;
   message.textContent='Carregando…';
@@ -167,6 +169,49 @@ $('next').onclick=()=>step(1);
 $('play').onclick=()=>{if (actor){channel.toggle();refresh();}};
 $('speed').onclick=()=>{if(actor){channel.slow();refresh();}};
 $('file').onclick=()=>download(actor.bytes,item.id+'.glb');
+const fight=$('fight'), rush=$('rush');
+let film;
+function playFilm() {
+  const take=film;
+  fight.play().catch(()=>{if(take===film && fight.paused)$('rush-begin').hidden=false;});
+}
+function watch(direct=false) {
+  if(item.kind!=='horde' || rush.open)return;
+  if(!$('archive')) {
+    location.href=external+'ELENCO-3D.html#'+item.id+'/'+gesture+'?arena=1';
+    return;
+  }
+  film=asset('reels')[item.id];
+  text('rush-title',item.name);
+  text('rush-world','Frenesi '+String(film.stage).padStart(2,'0')+' · '+film.skill+' · Sem dano');
+  $('rush-game').href=$('start').href;
+  for(const b of rush.querySelectorAll('[data-at]')) {
+    const time=film[b.dataset.at]||0;
+    b.title=time.toFixed(1).replace('.',',')+' s';
+    b.onclick=()=>{
+      fight.currentTime=time;
+      playFilm();
+    };
+  }
+  fight.poster=film.poster;
+  fight.src=film.src;
+  $('rush-begin').hidden=!direct;
+  rush.showModal();
+  if(direct)$('rush-begin').focus();
+  else playFilm();
+}
+$('watch').onclick=()=>watch();
+$('rush-begin').onclick=playFilm;
+fight.onplaying=()=>{ $('rush-begin').hidden=true; };
+$('close-film').onclick=()=>rush.close();
+rush.onclose=()=>{
+  fight.pause();
+  fight.removeAttribute('poster');
+  fight.removeAttribute('src');
+  fight.load();
+  film=null;
+  then=performance.now();
+};
 $('listen').onclick=()=>{
   if (!channel.enabled && !item.music?.[gesture]) change('Entrance');
   channel.sound();
@@ -174,6 +219,7 @@ $('listen').onclick=()=>{
 };
 seek.oninput=()=>{if(actor){channel.seek(seek.value/1000);refresh();}};
 window.addEventListener('keydown',event=>{
+  if(rush.open)return;
   if (!actor || event.ctrlKey || event.altKey || event.metaKey || event.target===seek) return;
   if (event.code==='Space' && !event.target.closest('button,a')) {
     event.preventDefault();
@@ -193,10 +239,12 @@ function openHash(){
   const q=new URLSearchParams(query||'');
   const selected=findItem(id,q.get('trofeu'));
   const t=q.has('t')?parseFloat(q.get('t')):NaN;
-  select(selected,clip,Number.isFinite(t)?t:undefined);
+  select(selected,clip,Number.isFinite(t)?t:undefined).then(()=>{
+    if(q.get('arena')==='1' && item===selected && $('archive'))watch(true);
+  });
 }
 function loop(now) {
-  if (actor && !document.hidden) {
+  if (actor && !document.hidden && !rush.open) {
     const dt=Math.max(0,Math.min(.081,(now-then)*.001));
     channel.advance(dt);
     if (channel.running) readout();

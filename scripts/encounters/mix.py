@@ -10,6 +10,7 @@ from capture import MEDIA, WORLD, TAKES, FPS
 SCREEN = MEDIA.parent / 'screen'
 BILLING = ('forge','ruins','abyss','garden','storm','frost','cards')
 NAMES = dict(zip(WORLD,('Mórthos','Vulkar','Nyxara','Briarok','Fulgra','Nivor')))
+MINIS = dict(zip(WORLD,('Bronzo','Fúsel','Nácar','Urze','Vóltis','Sérac')))
 SHOT = dict(solo='Entrada e solo', strike='Golpe, salto e fuga', duel='Duelo final', champion='Minichefe')
 SEGMENTS = tuple((key,kind) for key in BILLING for kind in (('cards',) if key=='cards' else TAKES))
 
@@ -47,7 +48,7 @@ def stills(key,kind,info):
         t,crop=dict(solo=lambda:(event(info,'wave',0)+.075,'608:380:392:123'),
                     strike=lambda:(event(info,'instrumentHit')-.076,'416:260:404:192'),
                     duel=lambda:(event(info,'bossImpact')-.28,'896:560:192:80'),
-                    champion=lambda:(event(info,'voice')+1,'592:370:0:60'))[kind]()
+                    champion=lambda:(event(info,'slam')+.49,'528:330:376:150'))[kind]()
         extract(t,'','256:160','crop='+crop+',')
 
 
@@ -81,6 +82,8 @@ def build(key,segments,rate):
             stream.write(fade(audio))
             playlist.extend(["file '../media/"+label+".mp4'",'duration '+format(length/FPS,'.9f')])
             title='Habilidades e maestria' if kind=='cards' else NAMES[world]+' | '+SHOT[kind]
+            if kind=='champion':
+                title=MINIS[world]+' | Salto e eco'
             chapters.extend(['[CHAPTER]','TIMEBASE=1/'+str(FPS),'START='+str(frames),
                              'END='+str(frames+length),'title='+title])
             boundaries.append(format(frames/FPS,'.7f'))

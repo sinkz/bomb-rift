@@ -136,6 +136,8 @@ def report(ctx, screenshots, concert):
                 assert page.evaluate("location.href").endswith('/'+(['solo','golpe','duelo','minichefe'][j]
                     if 'key' in item else str(j+1)))
                 assert page.evaluate('train.href').endswith('BOMB-RIFT.html'+('#'+c['link'] if 'link' in c else ''))
+                actor=c.get('key',item.get('key','spark'))
+                assert page.evaluate('dressing.href').split('#')[1].startswith(actor+'/')
                 for k,(_,t) in enumerate(c['points']):
                     page.locator('#cues button').nth(k).click()
                     page.wait_for_function('!film.seeking&&film.readyState>=2&&!film.paused')
@@ -161,6 +163,7 @@ def report(ctx, screenshots, concert):
         page.goto(source+'#nyxara/golpe')
         page.wait_for_function('film.readyState>=2&&film.currentTime>11&&film.paused')
         print('Verified',count,'shortcuts, speed, frame steps, captions, looping, playlist and deep links',flush=True)
+        assert count==131,count
         strike=next(r for r in roster if r['key']=='nyxara')['chapters'][1]
         page.evaluate('t=>film.currentTime=t',strike['leaveAt']+1)
         page.wait_for_function('!film.seeking&&models.href.includes("anim=Escape&pausa=1")')
@@ -185,6 +188,22 @@ def report(ctx, screenshots, concert):
         game.wait_for_function('document.activeElement?.dataset.action==="strike"')
         assert game.evaluate("bombRift.snapshot().selectedStage") == 8
         game.close()
+        mini=next(r for r in roster if r['key']=='nyxara')['chapters'][3]
+        page.evaluate("at=>film.currentTime=at",(mini['slam']+mini['reply'])/2)
+        page.wait_for_function("!film.seeking && dressing.href.includes('#nacar/Echo?t=')")
+        progress=float(page.evaluate("dressing.href.split('?t=')[1]"))
+        assert abs(progress-.44)<.037,progress
+        with page.expect_popup() as mini_studio:
+            page.click('#dressing')
+        cast=mini_studio.value
+        cast.wait_for_function("document.querySelector('#view').dataset.clip==='Echo'")
+        assert cast.locator('h1').inner_text().lower()=='nácar'
+        assert cast.locator('#play').get_attribute('aria-label')=='Reproduzir'
+        assert abs(float(cast.locator('#seek').input_value())*.0016-progress)<.002
+        cast.click('#start')
+        cast.wait_for_function('document.activeElement?.dataset.action==="echo"')
+        assert cast.evaluate("bombRift.snapshot().selectedStage")==7
+        cast.close()
         print('Playable links OK',flush=True)
     except Exception:
         checkpoint(page,'report-error')
@@ -195,12 +214,15 @@ def report(ctx, screenshots, concert):
 
 
 def main():
+    global OFFLINE
     ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument('--dir',type=Path,default=OFFLINE,help='Folder of extracted HTMLs')
     ap.add_argument('--combat',nargs='*',choices=CAST)
     ap.add_argument('--screens',action='store_true')
     ap.add_argument('--concert',action='store_true',help='Let the playlist play to completion')
     ap.add_argument('--report',action='store_true')
     args=ap.parse_args()
+    OFFLINE=args.dir.resolve()
     with sync_playwright() as pw:
         browser=pw.chromium.launch(channel='chrome',args=['--mute-audio','--enable-unsafe-swiftshader',
             '--disable-background-timer-throttling','--disable-renderer-backgrounding'])

@@ -1,5 +1,5 @@
 import { WORLDS, stageFor } from '../../src/campaign.js';
-import { CHAMPIONS } from '../../src/champions.js';
+import { CHAMPIONS, CHAMPION_KEYS } from '../../src/champions.js';
 import { SOLOS } from '../../src/solo-score.js';
 import { studyMoves, patternDiagram } from '../../src/study-patterns.js';
 import { cast } from '../../lab/catalog.js';
@@ -51,11 +51,13 @@ export function program(id,recordings) {
   const moves=studyMoves({stage:stageFor(chase+1),world:id});
   const solo=moves.find(m=>m.solo),strike=moves.find(m=>m.strike),leap=moves.find(m=>m.pursuit);
   const finisher=moves.find(m=>m.signature);
-  const champion=studyMoves({stage:stageFor(chase-1),world:id,tip:mini.tip})[0];
+  const echo=studyMoves({stage:stageFor(chase-1),world:id,tip:mini.tip}).find(m=>m.echo);
   let duration=0;
   const chapters=takes.map(kind=>{
     const info=recordings[id+'-'+kind],log=info.log,from=duration;
     if(info.world!==id||info.kind!==kind)throw Error('Cena incorreta '+kind+' '+id);
+    if(!info.spark || info.actor!==(kind==='champion'?CHAMPION_KEYS[id]:key))
+      throw Error('Modelo incorreto em '+id+' '+kind);
     duration+=pc(info);
     const e=(type,n)=>at(log,type,n);
     const t=(type,n)=>from+e(type,n).t;
@@ -86,10 +88,17 @@ export function program(id,recordings) {
         caption:caption(name,w.grudgeLine),hint:hint(finisher),
         points:[['Arena',from],['Revanche',t('bossEntrance')],['Entrada',t('entrance')],
           ['Especial',t('bossSignature')-.15],['Impacto',t('bossImpact')-.4]]};
-    case 'champion':
-      return {...common,label:title(mini.name),sub:'Minichefe',
-        caption:caption(title(mini.name),mini.line),hint:hint(champion),
-        points:[['Voz',from],['Aviso',t('warning')-.12],['Salto',t('air')-.13],['Queda',t('slam')-.27]]};
+    case 'champion': {
+      const returned=log.some(e=>e.type==='bossStagger');
+      return {...common,label:title(mini.name),sub:'Minichefe',link:'eco-'+info.stage,
+        key:info.actor,call:t('warning'),slam:t('slam'),reply:t('reply'),returned,
+        caption:caption(title(mini.name),mini.line),hint:hint(echo),
+        leap:{...hint({name:echo.name,cells:echo.after,tip:returned?
+          'Atravesse a segunda marca nos últimos 0,45 s para devolver o Eco. O minichefe fica atordoado por 2 s.':
+          'Fique fora do vermelho e ataque depois da segunda pancada. Cada acerto causa 1 ponto de dano extra durante a recuperação.'}),time:t('slam')},
+        points:[['Voz',from],['Aviso',t('warning')-.12],['Salto',t('air')-.13],
+          ['Queda',t('slam')-.27],[returned?'Devolver':'Eco',t('reply')-.68]]};
+    }
     }
   });
   return {id,index,key,name,area:w.name,title:w.title,tone:w.color,instrument:score.instrument,

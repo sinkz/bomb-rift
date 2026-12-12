@@ -5,7 +5,7 @@ async ({stage,kind}) => {
   const dev=window.bombRiftDev, scene=dev.scene(), {sound,intro}=dev;
   const {skillById}=await import('/src/skills.js');
   sound.init();
-  dev.actions.practice(stage,kind==='solo',kind==='strike');
+  dev.actions.practice(stage,kind==='solo',kind==='strike',kind==='champion');
   // The existing four zoom steps leave the gameplay camera untouched.
   for (let i=0;i<4;i++) dev.actions['zoom-in']();
   const g=dev.game, p=g.player, world=g.biome.id, seat=g.bossSeat;
@@ -20,7 +20,7 @@ async ({stage,kind}) => {
       case 'warning':
         record('warning',{move:e.name||e.move,bar:e.solo?.bar,duration:e.duration});break;
       case 'slamLanded':
-        record(e.parry?'counter':'slam',{target:e.target,kind:e.kind});break;
+        record(e.response?'reply':e.parry?'counter':'slam',{target:e.target,kind:e.kind});break;
       case 'soloImpact':
         record('wave',{bar:e.bar,echoes:e.echoes,reflected:e.reflected});break;
       case 'barriersBroken':
@@ -67,7 +67,7 @@ async ({stage,kind}) => {
     for(let x=-3;x<=3;x++) tile(x,3,0);
     scene.buildArena();
   }
-  await Promise.all([scene.prepareBoss(), intro.prepare(g.stage), sound.solos.load(world),
+  await Promise.all([scene.heroReady,scene.horde.ready,scene.prepareBoss(), intro.prepare(g.stage), sound.solos.load(world),
     sound.instruments.load(world),document.fonts.ready]);
   if(!intro.buffer||!sound.solos.cache.get(world)||!sound.instruments.buffers.has(world)||
      scene.bossStatus!=='ready') throw new Error('Missing native models or audio');
@@ -143,7 +143,11 @@ async ({stage,kind}) => {
       if (kind==='strike') playStrike(w,t);
       if (kind==='cards') playCards(t);
       if (kind==='champion') {
-        doOnce('evade',w?.champion&&w.timer<.24,()=>dash(1,0));
+        doOnce('evade',w?.reply&&w.timer<.24,()=>dash(1,0));
+        // Three exposed finishes and three returns. Only use the second
+        // dash if the first actually earned its cooldown refund.
+        if (['ruins','abyss','storm'].includes(world))
+          doOnce('reply',w?.response&&w.timer<.32,()=>dash(0,world==='abyss'?1:-1));
       }
       if (kind==='duel') {
         doOnce('dodge',w?.signature&&w.timer<.2,()=>dash(1,0));
@@ -159,11 +163,7 @@ async ({stage,kind}) => {
       // Begin at a particular point in the attack cycle. The AI chooses
       // the actual footprint, locks and resolves it exactly as in play.
       if (g.finale) g.spawnClock=Infinity;
-      if (kind==='champion') {
-        doOnce('late',!!g.champion,()=>Object.assign(g.champion,
-          {attackIndex:2,castCooldown:.88,cooldown:1.3}));
-        if (when('slam')) end=when('slam')+1.12;
-      }
+      if (kind==='champion' && when('reply')) end=when('reply')+1.18;
       if (kind==='duel') {
         doOnce('signature',!!b,()=>Object.assign(b,{hp:Math.max(1,Math.floor(.25*b.maxHp)),entranceTimer:0}));
         if (when('bossImpact')) end=when('bossImpact')+1.07;
@@ -175,7 +175,8 @@ async ({stage,kind}) => {
     stopped:()=>performance.now()*.001>=end,
     inspect:()=>({time:performance.now()/1000,game:g.phase,world,log,
       density:scene.renderer.getPixelRatio(),msaa:scene.composer.readBuffer.samples,
-      actor:scene.objects.get(g.boss?.id)?.userData.actor?.key,
+      actor:scene.objects.get(g.finale?.id)?.userData.actor?.key,
+      spark:scene.playerMesh.userData.pose.native,
       voice:sound.solos.voice?.world, audio:sound.ctx.currentTime, status:scene.bossStatus,
       player:point(p),hp:p.hp,boss:g.boss?.hp,webgl:scene.renderer.getContext().getError()}),
   };

@@ -3,7 +3,7 @@ import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import { Play, StepBack, StepForward, Repeat, ListVideo, ChevronRight, Volume2,
   Crosshair, Swords, Boxes, ScanLine, Music2, Film, Gamepad2, Pause, Radio,
-  Clapperboard, AudioLines, CircleHelp, Sparkles, RotateCcw, Captions } from 'lucide';
+  Clapperboard, AudioLines, CircleHelp, Sparkles, RotateCcw, Captions, Shirt } from 'lucide';
 import {billing,takes,program} from './catalog.mjs';
 
 const here=dirname(fileURLToPath(import.meta.url));
@@ -60,7 +60,7 @@ const css=fonts.join('\n')+'\n:root{--sky:url('+await game('sky')+');--faces:url
 const licenses=await Promise.all(['lucide','@fontsource/barlow-condensed','@fontsource/dm-sans'].map(
   key=>readFile(join(root,'node_modules',key,'LICENSE'),'utf8')));
 const icons={Play,StepBack,StepForward,Repeat,ListVideo,ChevronRight,Volume2,Crosshair,Swords,Boxes,
-  ScanLine,Music2,Film,Gamepad2,Pause,Radio,Clapperboard,AudioLines,CircleHelp,Sparkles,RotateCcw,Captions};
+  ScanLine,Music2,Film,Gamepad2,Pause,Radio,Clapperboard,AudioLines,CircleHelp,Sparkles,RotateCcw,Captions,Shirt};
 const icon=name=>{
   if(!icons[name])throw Error('Ícone desconhecido '+name);
   return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">'+
