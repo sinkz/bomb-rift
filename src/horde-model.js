@@ -59,6 +59,7 @@ export class HordeBatch {
     this.key=key;
     this.clips=asset.clips;
     this.idleBounds=asset.idleBounds;
+    this.labelHeight=asset.idleBounds.max.y+.16;
     this.geometry=preview ? new T.BufferGeometry().copy(asset.geometry) : asset.geometry;
     this.material=hordeSurface(asset.texture);
     this.depth=hordeSurface(asset.texture,'depth');

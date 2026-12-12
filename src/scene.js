@@ -934,6 +934,7 @@ export class ArenaScene {
         if (!obj.userData.native) {
           obj.clear(); obj.scale.setScalar(1); obj.position.y=0;
           obj.rotation.set(0,obj.rotation.y,0); obj.userData.native=true;
+          obj.userData.labelHeight=batch.labelHeight;
         }
         hordePose(obj.userData,entity,moving,dt,this.reducedMotion,spell);
       } else animateEnemy(obj, entity, moving, t, dt, this.reducedMotion);

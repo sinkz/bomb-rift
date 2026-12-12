@@ -103,6 +103,7 @@ export function rewardPerfectDash(game, path) {
   game.emit('perfectDash', {
     x:p.x, z:p.z, fromX:path[0].x, fromZ:path[0].z, cells:path, color:'#54f6dd',
     bossId: crossed.find(w => w.bossId)?.bossId,
+    echo: crossed.some(w => w.response),
   });
   return true;
 }

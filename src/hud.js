@@ -10,8 +10,8 @@ import { ENEMY_NAMES, relicById } from './campaign.js';
 import { CHAMPIONS } from './champions.js';
 import { perfectNearby } from './frenzy.js';
 import { encounterSignal, rivalBeacon } from './battle-signals.js';
+import { CaptionLanes, hordeCaption } from './combat-captions.js';
 
-const chants={ wisp:'◈ ORBE DA MARÉ',weaver:'✦ TEIA',spore:'✦ ESPOROS',sentinel:'✦ ABALO' };
 const escapeText = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class GameHud {
@@ -146,7 +146,7 @@ export class GameHud {
     clearTimeout(this.cinematicTimer);
     this.cinematicTimer = setTimeout(() => el.classList.remove('visible'), hold + words.length * 70);
   }
-  floating(text, x, z, style = 'damage', source = '') {
+  floating(text, x, z, style = 'damage', source = '', rival = false) {
     if (this.floaters.length >= 32) { this.floaters.shift().el.remove(); }
     const el = document.createElement('span'); el.className = `combat-floater ${style}`; setText(el, text);
     if (source) {
@@ -154,7 +154,9 @@ export class GameHud {
       setText(label,source);
       el.append(label);
     }
-    document.querySelector('#world-overlay').append(el); this.floaters.push({ el, x, z, age: 0, life: style === 'skill' ? 1.8 : style === 'signature' ? 1.5 : 1 });
+    document.querySelector('#world-overlay').append(el);
+    const priority=style.includes('wound')?4:style.includes('amplified')?3:style.includes('reward')?2:rival?1:0;
+    this.floaters.push({el,x,z,age:0,priority,rival,life:style==='skill'?1.8:style==='signature'?1.5:1});
   }
   notice(title, detail = '', color = '#ffd39b', art = null, remaining = null) {
     const el = this.el['event-feed']; el.style.setProperty('--notice-color', color);
@@ -191,7 +193,7 @@ export class GameHud {
       this.el['event-feed'].classList.remove('visible');
     }
     if (event.type === 'perfectDash') {
-      this.floating('PERFEITA!',event.x,event.z,'healing');
+      this.floating(event.echo?'ECO DEVOLVIDO!':'PERFEITA!',event.x,event.z,'healing reward');
       this.notice('Esquiva perfeita','Escudo e esquiva restaurados',event.color,'dash');
     }
     if (event.type === 'frenzyStart') this.notice(event.name,'Escudo ativo · esquiva em dobro',event.color,'ward');
@@ -207,12 +209,14 @@ export class GameHud {
     if (event.type === 'frenzyEnd') this.notice('Frenesi superado', '',event.color);
     if (event.type === 'synergy') this.notice('DUPLA · '+event.name,event.desc || '',event.color);
     if (event.type==='rimCrack') this.notice('A borda vai cair','Volte para o centro','#ffbf6e',null,()=>g.fracture?.timer/event.duration);
-    if (event.type==='slamLanded' && event.parry) this.floating('CONTRA-ATAQUE!',event.target.x,event.target.z,'healing');
+    if (event.type==='slamLanded' && event.parry)
+      this.floating('CONTRA-ATAQUE!',event.target.x,event.target.z,'healing reward','',true);
     if (event.type === 'bossStagger' && event.parry)
       this.notice(event.solo?'Solo interrompido':'Golpe interrompido','2s para atacar','#68f5de',null,()=>g.finale?.stagger/2);
     if (event.type === 'enemyHit') {
       const bonus=(event.entityType==='boss' || event.champion) && event.stagger>0;
-      this.floating(`−${event.damage}`, event.x, event.z, bonus?'damage amplified':'damage', bonus?'+50%':'');
+      this.floating(`−${event.damage}`,event.x,event.z,bonus?'damage amplified':'damage',bonus?'+50%':'',
+        event.entityType==='boss'||event.champion);
     }
     if (event.type === 'pickup' && ['heart', 'crystal'].includes(event.entityType)) this.floating(event.entityType === 'heart' ? '+20 ♥' : `+${event.value} ◆`, event.x, event.z, event.entityType === 'heart' ? 'healing' : 'crystal');
     if (event.type === 'pickup' && ['scrap', 'cores'].includes(event.entityType)) this.pop(this.el[`combat-${event.entityType}`].parentElement, 'loot-pop');
@@ -244,12 +248,12 @@ export class GameHud {
     if (event.type === 'bossSignature') {
       this.bossBar.classList.add('signature'); clearTimeout(this.signatureTimer);
       this.signatureTimer = setTimeout(() => this.bossBar.classList.remove('signature'), (event.duration || 1.2) * 1000 + 500);
-      this.floating(`✸ ${event.name}`, event.x, event.z, 'signature');
+      this.floating(`✸ ${event.name}`,event.x,event.z,'signature','',true);
     }
-    if (event.type === 'bossDash') this.floating('⇒ INVESTIDA', event.x, event.z, 'guardian');
-    if (event.type === 'bossDodge') this.floating('↯ DESVIOU', event.x, event.z, 'guardian');
+    if (event.type === 'bossDash') this.floating('⇒ INVESTIDA',event.x,event.z,'guardian','',true);
+    if (event.type === 'bossDodge') this.floating('↯ DESVIOU',event.x,event.z,'guardian','',true);
     if (event.type === 'bossEnraged') { setText(this.el['boss-quote'], 'A fenda responde à sua fúria.'); this.notice(`${g.biome.boss} · FÚRIA`, 'Ataques mais rápidos. Observe a preparação.', '#ff8b91'); }
-    if (event.type === 'bossEnraged') this.floating('FÚRIA!', event.x, event.z, 'player-damage');
+    if (event.type === 'bossEnraged') this.floating('FÚRIA!',event.x,event.z,'player-damage','',true);
     if (event.type === 'kill' && g.combo > 1) this.pop(this.el['combo-hud'], 'combo-pop');
   }
   frame(dt, scene) {
@@ -258,6 +262,7 @@ export class GameHud {
     if (this.game.active && this.el.cinematic.classList.contains('visible'))
       this.el.cinematic.classList.remove('visible');
     const p = scene.projectPlayer(); const tag = this.el['player-tag'];
+    p.y-=5;
     tag.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-100%)`;
     const protegido = this.game.player.invincible > .1;
     const signal = encounterSignal(this.game);
@@ -316,34 +321,75 @@ export class GameHud {
     const seloPronto = this.game.sigil && (this.game.sigilCooldown || 0) <= 0;
     if (seloPronto && this.seloCarregando) this.pop(this.root.querySelector('.sigil-action'), 'dash-recharged');
     this.seloCarregando = this.game.sigil && !seloPronto;
-    const ids = new Set();
-    for (const enemy of [...this.game.enemies, ...(this.game.boss ? [this.game.boss] : [])]) {
-      if (enemy === this.game.finale) continue;
-      if (enemy.hp === enemy.maxHp && !enemy.windup && enemy.intent !== 'evade' && enemy.type !== 'sentinel' && enemy.intent !== 'cast' && !enemy.slow && !enemy.mending && enemy.intent !== 'ambush') continue;
+    this.positionCaptions(scene,p,dt);
+  }
+  positionCaptions(scene,player,dt) {
+    const {game}=this;
+    const {clientWidth:w,clientHeight:h}=scene.container;
+    const unit=h/Math.max(1,scene.camera.top-scene.camera.bottom);
+    const lanes=new CaptionLanes(w,h,scene.safeArea.top,scene.safeArea.bottom);
+    const body=unit*1.36+7;
+    lanes.reserve(player.x,player.y+body,Math.max(64,unit*1.38),body+26);
+    const rival=game.finale;
+    let crown;
+    if (rival) {
+      crown=scene.projectEntity(rival);
+      const feet=scene.projectWorld(rival.x,rival.z,0);
+      lanes.reserve(crown.x,feet.y,unit*(rival.champion?1.83:2.45),Math.max(0,feet.y-crown.y)+3);
+    }
+
+    // One layout read per new impact, never a read after each transform.
+    for (const f of this.floaters) if (f.screen!==w || !f.width) {
+      f.screen=w;
+      f.width=f.el.offsetWidth;
+      f.height=f.el.offsetHeight;
+    }
+    // Keep the original list in creation order for the 32-element cap.
+    const ordered=this.floaters.length>1 ? [...this.floaters].sort((a,b)=>b.priority-a.priority) : this.floaters;
+    for (const f of ordered) {
+      f.age+=dt;
+      if (f.age>=f.life) { f.el.remove(); continue; }
+      const pos=scene.projectWorld(f.x,f.z,f.rival?3.7:1.55);
+      const reward=f.priority===2, wound=f.priority===4;
+      if (crown && f.rival) pos.y=Math.min(pos.y,crown.y);
+      const rise=scene.reducedMotion?0:Math.min(1,f.age*3.2)*(wound?25:12)+f.age*6;
+      const at=lanes.hit(pos.x,pos.y-rise-(wound||reward?32:7),f.width+7,f.height+2,f.lane,wound||reward);
+      if (!at) { f.el.style.opacity=0; continue; }
+      f.lane=at.lane;
+      f.el.style.transform=`translate(${at.x}px,${at.y}px) translate(-50%,-100%)`;
+      f.el.style.opacity=Math.min(1,(f.life-f.age)*3);
+    }
+    this.floaters=this.floaters.filter(f=>f.age<f.life);
+
+    const ids=new Set();
+    for (const enemy of game.enemies) {
+      if (enemy===rival) continue;
+      const caption=hordeCaption(enemy,game.warnings);
+      if (!caption) continue;
+      const [title,icon,state]=caption;
       ids.add(enemy.id);
-      if (!this.labels.has(enemy.id)) {
-        const el = document.createElement('div'); el.className = 'enemy-tag'; setHTML(el, '<span></span><div><i></i></div>'); document.querySelector('#world-overlay').append(el); this.labels.set(enemy.id, el);
+      let el=this.labels.get(enemy.id);
+      if (!el) {
+        el=document.createElement('div');
+        el.className='enemy-tag';
+        setHTML(el,'<span></span><div><i></i></div>');
+        document.querySelector('#world-overlay').append(el);
+        this.labels.set(enemy.id,el);
       }
-      const el = this.labels.get(enemy.id), pos = scene.projectEntity(enemy);
-      el.style.transform = `translate(${pos.x}px,${pos.y}px) translate(-50%,-100%)`;
-      setText(el.firstElementChild, enemy.mending ? '✦ CURANDO A HORDA' : enemy.intent === 'ambush' ? '⚠ EMBOSCADA' : enemy.windup ? '⚠ INVESTIDA' : enemy.slow ? '❄ LENTO' : enemy === this.game.champion ? '★ CAMPEÃO' : enemy.type === 'sentinel' ? '◆ SENTINELA' : enemy.intent === 'cast' ? chants[enemy.type] || '✦ CONJURANDO' : enemy.intent === 'evade' ? '↗' : '');
-      el.querySelector('i').style.width = `${Math.max(0, enemy.hp / enemy.maxHp * 100)}%`;
-      el.classList.toggle('charging', enemy.windup > 0);
+      if (el.dataset.state!==state) {
+        el.dataset.state=state;
+        el.dataset.icon=icon;
+        setText(el.firstElementChild,title);
+      }
+      const pos=scene.projectEntity(enemy);
+      const width=title?Math.max(34,el.firstElementChild.textContent.length*6.7+9):30;
+      const at=lanes.status(pos.x,pos.y-4,width,title?22:4);
+      el.hidden=!at;
+      if (!at) continue;
+      el.classList.toggle('compact',!!at.compact);
+      el.style.transform=`translate(${at.x}px,${at.y}px) translate(-50%,-100%)`;
+      el.querySelector('i').style.width=Math.max(0,enemy.hp/enemy.maxHp*100)+'%';
     }
-    for (const [id, el] of this.labels) if (!ids.has(id)) { el.remove(); this.labels.delete(id); }
-    for (const f of this.floaters) {
-      f.age += dt;
-      // A counter can hit the horde and the much taller guardian together.
-      // Keep the bonus above the crowd so the damage figures stay distinct.
-      const bonus=f.el.classList.contains('amplified');
-      const pos = scene.projectWorld(f.x, f.z, (bonus?3.45:1.3) + f.age * .8);
-      const impact=f.el.classList.contains('wound');
-      const x=impact || bonus ? Math.min(innerWidth-62,Math.max(62,pos.x)) : pos.x;
-      const y=bonus ? Math.max(102,pos.y) : impact ? Math.max(61,pos.y-(scene.reducedMotion?17:11+Math.min(1,f.age*4)*24)) : pos.y;
-      f.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
-      f.el.style.opacity = Math.min(1, (f.life - f.age) * 3);
-      if (f.age >= f.life) f.el.remove();
-    }
-    this.floaters = this.floaters.filter(f => f.age < f.life);
+    for (const [id,el] of this.labels) if (!ids.has(id)) { el.remove(); this.labels.delete(id); }
   }
 }

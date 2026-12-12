@@ -10,6 +10,7 @@ export const EN = { ...CHALLENGERS_EN, ...OVERDRIVE_EN, ...PROGRESSION_EN, ...RE
   'VULNERÁVEL · ATAQUE AGORA': 'VULNERABLE · ATTACK NOW',
   'GOLPE PREPARANDO · SAIA DA MARCA': 'ATTACK INCOMING · LEAVE THE MARK',
   'CONTRA-ATAQUE!': 'COUNTERATTACK!',
+  'ECO DEVOLVIDO!': 'ECHO RETURNED!',
   'O GUARDIÃO ESTÁ TE CAÇANDO': 'THE GUARDIAN IS HUNTING YOU',
   'RUPTURA': 'BREACH',
   // Repertório dos guardiões (nomes de golpe mostrados na barra do chefe).
@@ -321,6 +322,7 @@ export const EN = { ...CHALLENGERS_EN, ...OVERDRIVE_EN, ...PROGRESSION_EN, ...RE
   "⚠ EMBOSCADA": "⚠ AMBUSH",
   "⚠ INVESTIDA": "⚠ CHARGE",
   "❄ LENTO": "❄ SLOWED",
+  "❄ CONGELADO": "❄ FROZEN",
   "◆ SENTINELA": "◆ SENTINEL",
   "✦ CONJURANDO": "✦ CASTING",
   "Mapa dos mundos": "World map",
