@@ -4,6 +4,7 @@ import hashlib
 import json
 import subprocess
 import sys
+import time
 from pathlib import Path
 from struct import unpack_from
 from tempfile import TemporaryDirectory
@@ -81,6 +82,23 @@ def audit(archive, dest, files):
         subprocess.run([sys.executable,'-B','-u',ROOT/script,'--dir',dest,*flags],check=True)
 
 
+def install_archive(path, result):
+    # An open ZIP preview or a file scan can briefly block a replacement
+    # on Windows. Keep the last playable package intact while retrying.
+    for delay in (.1, .2, .4, .8, 1.6, 3.2, None):
+        try:
+            path.replace(result)
+            return
+        except PermissionError as exc:
+            if getattr(exc, 'winerror', None) not in (5, 32, 33):
+                raise
+            if delay is None:
+                pending = result.with_name(result.stem+'-'+path.parent.name+result.suffix)
+                path.rename(pending)
+                raise PermissionError(f'{result} is in use. Verified copy saved to {pending}') from exc
+            time.sleep(delay)
+
+
 def bundle(verify=False):
     files = {name: ROOT / 'standalone' / name for name in
              ('ENCONTROS.html', 'BOMB-RIFT.html', 'MODELOS-3D.html', 'ELENCO-3D.html')}
@@ -113,7 +131,7 @@ def bundle(verify=False):
                 raise ValueError(f'Invalid archive member {failed}')
             if verify:
                 audit(z,Path(folder)/'Bomb Rift - Revisão',{**files,video.name:video})
-        path.replace(result)
+        install_archive(path, result)
     print(result, round(result.stat().st_size/1e6, 2), 'MB')
 
 
