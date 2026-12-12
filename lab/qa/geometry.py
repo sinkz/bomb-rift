@@ -1,0 +1,122 @@
+"""Run after node lab/qa/poses.mjs cpp --dump. Tests the rendered, weighted meshes."""
+from pathlib import Path
+from itertools import combinations
+import sys
+import json
+import re
+from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
+
+root = Path(__file__).resolve().parents[2] / 'shots/cpp26/qa'
+targets = dict(morthos='Bell', vulkar='Phoenix', nyxara='Lyre', briarok='BloomTom',
+               fulgra='Vinyl', nivor='Triad')
+props = re.compile(r'^(Bell|Clapper|Phoenix|Amp|Lyre|TideStar|BloomTom|Console|Vinyl|Faders|Resonator|Keys|Triad|Stand)')
+playing = re.compile('^(Grip|PlayingArm|PlayingForearm)')
+mounts = [{'Bell', 'Clapper'}, {'Lyre','TideStar'}, {'Faders', 'Console'}, {'Vinyl', 'Console'},
+          {'Keys', 'Triad'}, {'Keys', 'Stand'}, {'Stand', 'Resonator'}]
+
+
+def matrix(values):
+    return Matrix((values[:4], values[4:8], values[8:12], values[12:])).transposed()
+
+
+def wanted(a, b, solo):
+    # The colored facets on the drums are fixed to their own shells.
+    if a.startswith('Rind'+b[-1]) and b.startswith('BloomTom') or b.startswith('Rind'+a[-1]) and a.startswith('BloomTom'):
+        return False
+    if not solo:
+        if 'Wand' in (a,b):
+            return 'HandL' not in (a,b)
+        return (a.startswith("Hand") and not b.startswith(('Hand', 'Forearm', 'Arm'))) or (
+            b.startswith("Hand") and not a.startswith(('Hand', 'Forearm', 'Arm')))
+    if props.match(a) and props.match(b) and {props.match(a)[1], props.match(b)[1]} in mounts:
+        return False
+    if a.startswith('PlayingArm') and b in ('Torso', 'Recital') or b.startswith('PlayingArm') and a in ('Torso', 'Recital'):
+        return False
+    if playing.match(a) and playing.match(b) and a[-1] == b[-1] and 'PlayingForearm' in (playing.match(a)[1], playing.match(b)[1]):
+        return False
+    return bool(playing.match(a) or playing.match(b) or props.match(a) or props.match(b))
+
+
+def check(path):
+    data = json.loads(path.read_text(encoding='utf8'))
+    key, mode = data['key'], data['id']
+    solo = mode == 'Solo'
+    parts = {p['name']: p for p in data['parts']}
+    assert len(parts) == len(data['parts'])
+    joints = [(a, b) for a, b in combinations(parts, 2) if wanted(a, b, solo)]
+    used = {a for pair in joints for a in pair}
+    idx = {k: i for i, k in enumerate(parts)}
+    data_points = {k: [Vector(v) for v in parts[k]['xyz']] for k in used}
+    failures = {}
+    max_gap = 0
+    cache, meshes, clouds, bounds = {}, {}, {}, {}
+
+    def error(reason, frame, pt=None):
+        if reason not in failures:
+            failures[reason] = (frame, None if pt is None else tuple(round(x, 3) for x in pt))
+
+    def nearby(a,b):
+        m,n=bounds[a],bounds[b]
+        return all(m[i]<=n[3+i] and n[i]<=m[3+i] for i in range(3))
+
+    for frame, values in enumerate(data['frames']):
+        for k in used:
+            new=values[idx[k]]
+            if cache.get(k)==new:
+                continue
+            cache[k]=new
+            transform=matrix(new)
+            pts=clouds[k]=[transform@pt for pt in data_points[k]]
+            meshes[k]=BVHTree.FromPolygons(pts,parts[k]['tri'],all_triangles=True)
+            bounds[k]=[f(p[i] for p in pts) for f in (min,max) for i in range(3)]
+        for a,b in joints:
+            if not nearby(a,b):
+                continue
+            pairs=meshes[a].overlap(meshes[b])
+            if pairs:
+                pt=clouds[a][parts[a]['tri'][pairs[0][0]][0]]
+                error((a,b),frame,pt)
+        if solo:
+            for side in ('L','R'):
+                hand='Grip'+side
+                target=targets[key]+(side if key not in ('nyxara','vulkar') else '')
+                closest=.15
+                for pt in clouds[hand]:
+                    distance=meshes[target].find_nearest(pt,closest)[-1]
+                    if distance is not None:
+                        closest=min(closest,distance)
+                # A string can meet the middle of the pick edge between
+                # vertices. Subdivide only candidates near the instrument.
+                if closest > .008:
+                    points=clouds[hand]
+                    candidates={i for i,v in enumerate(points)
+                                if meshes[target].find_nearest(v,.04)[-1] is not None}
+                    edges={(min(i,j),max(i,j)) for a,b,c in parts[hand]['tri']
+                           for i,j in ((a,b),(b,c),(c,a)) if i in candidates and j in candidates}
+                    for i,j in edges:
+                        for t in (.25,.5,.75):
+                            distance=meshes[target].find_nearest(points[i].lerp(points[j],t),closest)[-1]
+                            if distance is not None:
+                                closest=min(closest,distance)
+                max_gap=max(max_gap,closest)
+                if closest>.009:
+                    error(('gap',hand,target),frame)
+                chain=['PlayingArm'+side,'PlayingForearm'+side,hand]
+                for a,b in zip(chain,chain[1:]):
+                    if not meshes[a].overlap(meshes[b]):
+                        error(('detached',a,b),frame)
+    if failures or solo:
+        print(key,mode,len(data['frames']),'max gap',round(max_gap,5),'issues',len(failures),flush=True)
+        for rule, info in failures.items():
+            print('   ',rule,info,flush=True)
+    return len(failures)
+
+
+args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+files=sorted(root.glob((args[0] if args else 'cpp-*-Solo')+'.json'))
+assert files
+issues=sum(check(p) for p in files if not p.stem.endswith('-bounds'))
+print("Total issues",issues,flush=True)
+if '--strict' in args:
+    assert not issues

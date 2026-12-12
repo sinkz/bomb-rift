@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090c19">
+  <meta name="color-scheme" content="dark">
+  <title>Bomb Rift · Estúdio dos Guardiões</title>
+  <script id="file-mode">
+    if(location.protocol==='file:')location.replace('./standalone/MODELOS-3D.html'+location.search+location.hash);
+  </script>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./lab/lab.css">
+</head>
+<body>
+<main aria-label="Estúdio dos Guardiões">
+  <header>
+    <img class="brand" alt="Bomb Rift" src="./src/assets/overdrive/title.webp" draggable="false">
+    <div id="identity" aria-live="polite">
+      <h1 id="name"></h1>
+      <div id="epithet"></div>
+    </div>
+    <nav id="roster" aria-label="Guardiões"></nav>
+    <div class="tools">
+      <button id="sound" aria-pressed="false" aria-label="Ouvir o solo" data-hint="Ouvir o solo · M"></button>
+      <button id="help" data-symbol="info" aria-label="Controles" data-hint="Controles · ?" aria-haspopup="dialog"></button>
+      <button id="fullscreen" aria-label="Tela cheia" data-hint="Tela cheia · F"></button>
+    </div>
+  </header>
+  <section id="stage" aria-label="Comparador 3D">
+    <div class="pane" id="pane-a"></div>
+    <div class="pane" id="pane-b"></div>
+    <canvas id="world" aria-hidden="true"></canvas>
+    <div id="orbit" role="group" aria-label="Câmera sincronizada">
+      <button id="turn" aria-label="Giro automático" data-hint="Giro automático · G" data-symbol="orbit" aria-pressed="false"></button>
+      <button id="quarter" aria-label="Girar 90 graus" data-hint="Girar 90° · R" data-symbol="quarter"></button>
+      <span></span>
+      <button id="closer" aria-label="Aproximar" data-hint="Aproximar · +" data-symbol="plus"></button>
+      <button id="further" aria-label="Afastar" data-hint="Afastar · −" data-symbol="minus"></button>
+      <button id="hands" aria-label="Inspecionar mãos" data-hint="Inspecionar mãos · H" data-symbol="hands" aria-pressed="false"></button>
+      <span></span>
+      <button id="reset" aria-label="Repor a câmera" data-hint="Repor a câmera · 0" data-symbol="reset"></button>
+    </div>
+    <div id="message" role="status" hidden></div>
+  </section>
+  <footer>
+    <nav id="modes" aria-label="Animações"></nav>
+    <section id="timeline" aria-label="Reprodução">
+      <div class="transport">
+        <button id="previous" data-symbol="back" aria-label="Quadro anterior" data-hint="Quadro anterior · ←"></button>
+        <button id="play"></button>
+        <button id="next" data-symbol="forward" aria-label="Próximo quadro" data-hint="Próximo quadro · →"></button>
+      </div>
+      <output id="time" for="seek"></output>
+      <div class="track">
+        <input type="range" id="seek" min="0" max="1" value="0" step="any" aria-label="Posição da animação">
+        <div id="beats" aria-hidden="true"></div>
+      </div>
+      <span id="end"></span>
+      <label class="rate" data-hint="Velocidade">
+        <select id="speed" aria-label="Velocidade">
+          <option value="0.25">0,25×</option><option value="0.5">0,5×</option>
+          <option value="1" selected>1×</option><option value="1.5">1,5×</option><option value="2">2×</option>
+        </select>
+        <i data-symbol="down"></i>
+      </label>
+      <button id="loop" aria-label="Repetir" data-hint="Repetir · L" data-symbol="loop" aria-pressed="true"></button>
+      <div id="song"></div>
+    </section>
+  </footer>
+</main>
+<template id="side">
+  <div class="backdrop"></div>
+  <div class="actions">
+    <label class="edition">
+      <b></b>
+      <select>
+        <option value="cpp">C++26</option>
+        <option value="js">Three.js</option>
+        <option value="old">Anterior</option>
+      </select>
+      <i data-symbol="down"></i>
+    </label>
+    <button class="download" data-symbol="download"></button>
+    <button class="expand"></button>
+  </div>
+  <div class="status" role="status"></div>
+</template>
+<dialog id="manual" aria-labelledby="how">
+  <form method="dialog"><button data-symbol="close" aria-label="Fechar"></button></form>
+  <h2 id="how">Controles</h2>
+  <p>Troque a versão em cada palco para comparar as duas esculturas novas com a versão anterior do jogo.</p>
+  <dl>
+    <dt>Girar e inclinar</dt><dd>Arraste o modelo</dd>
+    <dt>Deslocar</dt><dd>Botão direito ou dois dedos</dd>
+    <dt>Zoom</dt><dd>Roda do mouse ou pinça</dd>
+    <dt>Isolar ou comparar</dt><dd>Clique duplo</dd>
+    <dt>Trocar de guardião</dt><dd><kbd>1</kbd> – <kbd>6</kbd></dd>
+    <dt>Pausar ou tocar</dt><dd><kbd>Espaço</kbd></dd>
+    <dt>Avançar ou recuar 1/60 s</dt><dd><kbd>←</kbd> <kbd>→</kbd></dd>
+    <dt>Giro automático ou 90°</dt><dd><kbd>G</kbd> <kbd>R</kbd></dd>
+    <dt>Alternar as mãos no solo</dt><dd><kbd>H</kbd></dd>
+    <dt>Repor a câmera</dt><dd><kbd>0</kbd></dd>
+  </dl>
+  <p>Os solos usam a faixa do respectivo chefe. As duas versões acompanham o mesmo trecho e a mesma velocidade.</p>
+</dialog>
+<div id="tip" role="tooltip" hidden></div>
+<noscript>Ative o JavaScript para ver os modelos 3D.</noscript>
+<!-- ARCHIVE -->
+<script type="module" src="./lab/viewer.js"></script>
+</body>
+</html>
