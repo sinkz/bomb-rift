@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 import time
@@ -85,7 +86,7 @@ def audit(archive, dest, files):
 def install_archive(path, result):
     # An open ZIP preview or a file scan can briefly block a replacement
     # on Windows. Keep the last playable package intact while retrying.
-    for delay in (.1, .2, .4, .8, 1.6, 3.2, None):
+    for delay in (.1, .2, .4, .8, 1.6, None):
         try:
             path.replace(result)
             return
@@ -93,10 +94,32 @@ def install_archive(path, result):
             if getattr(exc, 'winerror', None) not in (5, 32, 33):
                 raise
             if delay is None:
-                pending = result.with_name(result.stem+'-'+path.parent.name+result.suffix)
-                path.rename(pending)
-                raise PermissionError(f'{result} is in use. Verified copy saved to {pending}') from exc
+                break
             time.sleep(delay)
+
+    # A Windows reader with FILE_SHARE_DELETE permits renaming the old
+    # file, but cannot stay open across MoveFileEx(REPLACE_EXISTING).
+    # Keep both copies out of the scratch directory until the swap succeeds.
+    pending = result.with_name(f'{result.stem}-{path.parent.name}{result.suffix}')
+    previous = pending.with_suffix('.previous.zip')
+    path.rename(pending)
+    try:
+        if result.exists():
+            if not result.is_file() or not os.access(result, os.W_OK):
+                raise PermissionError(result)
+            result.rename(previous)
+        try:
+            pending.rename(result)
+        except BaseException:
+            if previous.exists() and not result.exists():
+                previous.rename(result)
+            raise
+    except OSError as exc:
+        raise OSError(f'Cannot replace {result}. Verified copy saved to {pending}') from exc
+    try:
+        previous.unlink(missing_ok=True)
+    except PermissionError:
+        print('Previous archive still in use:', previous, flush=True)
 
 
 def bundle(verify=False):
