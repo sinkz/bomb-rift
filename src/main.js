@@ -64,7 +64,7 @@ import './workshop.css';
 import './draft.css';
 import './battle.css';
 import './results.css';
-import { createPractice, practiceMenu, recordPractice } from './practice.js';
+import { createPractice, createHordePractice, practiceMenu, recordPractice } from './practice.js';
 import { EncounterIntro, isIntroduction } from './encounter-intro.js';
 import './encounters.css';
 import { Wardrobe } from './wardrobe.js';
@@ -175,7 +175,9 @@ function useGame(next) {
 }
 function startPractice(stage = atlas.selected, solo = game.soloPractice, strike = game.strikePractice, echo = game.echoPractice) {
   if (fatal || (!game.practice && game.phase !== 'menu')) return;
-  const next = createPractice(campaign, game.practice ? game.round : stage, solo, strike, echo);
+  const member=game.frenzyPractice || (typeof stage==='string' ? stage : null);
+  const next = member ? createHordePractice(campaign,member) :
+    createPractice(campaign, game.practice ? game.round : stage, solo, strike, echo);
   if (!next) return;
   useGame(next);
   sound.init(); launch.hide(); atlas.hide(); scene.preview?.clear();
@@ -184,9 +186,15 @@ function startPractice(stage = atlas.selected, solo = game.soloPractice, strike 
 }
 function leavePractice() {
   if (!game.practice) return;
+  const member=game.frenzyPractice;
   const stage = game.round, solo=game.soloPractice, strike=game.strikePractice, echo=game.echoPractice;
   useGame(campaign);
   $('#mobile-controls').classList.remove('running');
+  if (member) {
+    atlas.show(atlas.selected);
+    updateHud();
+    return showHordePage(fieldBook.findIndex(e=>e.type===member),true);
+  }
   atlas.show(stage); updateHud();
   const drill=echo?'echo':strike?'strike':solo?'solo':'practice';
   atlas.root.querySelector('[data-action="'+drill+'"]')?.focus({ preventScroll:true });
@@ -335,7 +343,7 @@ function handleEvents() {
   for (const event of game.drainEvents()) {
     if (game.practice) recordPractice(game,event);
     if (['arena','map','stageCleared','dead','bossFlee','upgrade'].includes(event.type)) intro.close();
-    if (event.type === 'arena') intro.prepare(game.stage);
+    if (event.type === 'arena' && !game.frenzyPractice) intro.prepare(game.stage);
     scene?.handle(event); hud.handle(event);
     if (event.type !== 'upgrade') sound.play(event.type, event);
     if (isIntroduction(event,game.stage)) {
@@ -348,6 +356,10 @@ function handleEvents() {
     // Marca e resolve depois do laco: assim o VFX da morte e a fala do finale
     // chegam na cena antes de o modal cobrir a arena.
     if (event.type === 'stageCleared') venceuFase = true;
+    if (event.type === 'rehearsalComplete') {
+      clearTimeout(celebracao);
+      celebracao=setTimeout(showIntermission,550);
+    }
     if (event.type === 'miniboss') announce('SENTINELA DA FENDA · RELÍQUIA GARANTIDA', 'danger');
     if (event.type === 'arenaCleared') { sound.play('arenaRite'); hud.notice('A FENDA RESPONDE', 'Você limpou o mapa. Ela mandou o que sobrou.', event.color); }
     // Os tres momentos narrativos do novo ritmo de campanha.
@@ -638,15 +650,20 @@ function frame(now) {
 }
 // A link from the visual report selects an existing atlas button. The player
 // still starts the rehearsal, which unlocks audio without touching the run.
+function showHordePage(member,focus) {
+  refuge.tab='bestiary';
+  showMeta();
+  bestiary.show(member);
+  if (focus) $('.field-book [data-study-trial]').focus();
+}
 function selectSharedPractice() {
   if (fatal || game.phase!=='menu' || modalType || intro.active) return;
-  const member=fieldBook.findIndex(e=>e.family===0 && location.hash==='#bestiario-'+e.type);
+  const page=/^#(bestiario|frenesi)-([a-z]+)$/.exec(location.hash);
+  const member=page ? fieldBook.findIndex(e=>e.family===0 && page[2]===e.type) : -1;
   if (member>=0) {
     launch.hide();
     atlas.show(game.meta.unlockedStage);
-    refuge.tab='bestiary';
-    showMeta();
-    bestiary.show(member);
+    showHordePage(member,page[1]==='frenesi');
     return;
   }
   const [_,mode,index]=/^#(solo|golpe|treino|eco)-(\d{1,2})$/.exec(location.hash) || [];

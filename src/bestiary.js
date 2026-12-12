@@ -75,6 +75,7 @@ export class Bestiary extends Turntable {
         showIntro(this.entry.stage);
       }
       if ('studyTrial' in d && practice) {
+        if (!this.entry.stage) return practice(this.entry.type);
         const skill=this.moves[this.pattern];
         const strike=this.entry.type==='boss' && !!(skill.strike || skill.pursuit);
         practice(this.entry.stage.number-Number(strike),!!skill.solo,strike,!!skill.echo);
@@ -121,7 +122,9 @@ export class Bestiary extends Turntable {
       b.setAttribute('aria-pressed',String(i===n));
     }
     root.querySelector('[data-study-intro]').hidden=!e.stage;
-    root.querySelector('[data-study-trial]').hidden=!e.stage || !this.canPractice;
+    const trial=root.querySelector('[data-study-trial]');
+    trial.hidden=!this.canPractice;
+    setText(trial,e.stage?'Treino':'Treinar Frenesi');
     root.querySelector('[data-demo]').disabled=true;
     const soloButton=root.querySelector('[data-study-solo]');
     soloButton.hidden=e.type!=='boss';

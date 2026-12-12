@@ -296,6 +296,22 @@ body.in-run {
  .in-run .ability-dock {gap:5px}
  .in-run .ability-dock .action-slot strong {font-size:11px}
  .in-run .ability-dock .action-slot small {font-size:8px}
+ .in-run .hud-rail-bl {width:clamp(144px,24vw,204px);gap:3px}
+ .in-run .hud-rail-bl .event-feed {width:100%;gap:4px;padding:5px 7px}
+ .in-run .hud-rail-bl .notice-art {display:none}
+ .in-run .event-feed strong {font-size:14px;line-height:1.07}
+ .in-run .event-feed small {font-size:11px;line-height:1.16;margin-top:2px}
+ .in-run .build-hud {padding:3px 7px}
+ .in-run .build-heading {font-size:13px;margin:0}
+ .in-run.frenzy-active .combat-location small {display:none}
+ .in-run.frenzy-active .combat-location strong {display:block;font-size:12px}
+}
+@media(max-height:380px) and (orientation:landscape) {
+ .in-run .build-heading kbd {display:none}
+ .in-run .combat-location {padding-block:0}
+ .in-run .hud-rail-bl .event-feed {padding-block:4px}
+ .in-run .hud-rail-bl:has(.event-feed.visible) .build-hud {padding-block:1px}
+ .in-run .hud-rail-bl .event-feed small {font-size:10.5px}
 }
 
 /* A two-second illustrated entrance, only while the simulation is stopped. */

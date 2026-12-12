@@ -125,7 +125,8 @@ export class Game {
   }
   get forgeCost() { return Math.floor((20 + this.forgeCount * 10) * (this.masteries.includes('alchemy') ? .75 : 1)); }
   get rerollCost() { return this.level >= 2 && this.rerolls === 0 ? 0 : 6; }
-  get canReroll() { return this.phase === 'upgrade' && this.crystals >= this.rerollCost && hasAlternatives(this); }
+  get rehearsalHand() { return !!this.frenzyPractice && !this.totalTime; }
+  get canReroll() { return this.phase === 'upgrade' && !this.rehearsalHand && this.crystals >= this.rerollCost && hasAlternatives(this); }
   get active() { return this.phase === 'playing' || this.phase === 'boss'; }
   generateArena() {
     this.cratesTotal = 0;
@@ -1200,7 +1201,15 @@ export class Game {
         // A packed enemy spawn can fail. Let movement and bombs free space
         // for a retry. Only a successful cut-in owns this whole tick.
         if (this.finale || this.phase==='transition') return;
-      } else tickFrenzy(this, dt);
+      } else {
+        tickFrenzy(this, dt);
+        if (this.frenzyPractice && this.frenzyPlayed && !this.frenzy) {
+          // Do not fabricate a guardian kill, a stage reward or a score.
+          this.phase='intermission';
+          this.emit('rehearsalComplete');
+          return;
+        }
+      }
     }
     this.stepHazards(dt);
     this.checkArenaCleared();
@@ -1351,7 +1360,10 @@ export class Game {
         flame.move=w.move;
         flame.name=w.technique || w.name;
         this.flames.push(flame); this.applyFlame(flame);
-        if ((w.frenzy || w.solo) && this.active) strikeHorde(this, w.cells);
+        if ((w.frenzy || w.solo) && this.active) {
+          const count=strikeHorde(this, w.cells);
+          if (count && this.frenzyPractice) this.emit('pulseHit',{count});
+        }
         if (!w.solo) this.emit(w.effect === 'snare' ? 'webBurst' : 'enemyExplosion', { cells:w.cells,source:origin, target:w.target, effect:w.effect, move:w.move });
       }
     }

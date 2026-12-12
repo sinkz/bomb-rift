@@ -66,6 +66,8 @@
 .draft-actions>span,.draft-actions button b {display:flex; align-items:center; gap:3px}
 .draft-actions svg {width:29px;height:29px}
 .draft-actions button b {color:var(--aqua); font:inherit}
+.draft-actions.drill-guide>span {max-width:39ch;line-height:1.18;text-align:left;color:#bcf2ff}
+.draft-actions.drill-guide>button {flex:none}
 .duos {margin:18px 0; text-align:left; display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
 .duos h3 {grid-column:1/-1}
 .duo {padding:10px; background:#0e1d3b; display:flex; align-items:center; gap:10px; border-left:3px solid var(--skill-color)}

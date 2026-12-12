@@ -53,13 +53,17 @@ export function draftMarkup(game) {
   const oath = momentoDeJurar(game);
   const heading = oath ? 'A quem você jura?' : 'Escolha seu poder';
   const cost = game.rerollCost;
-  return `<div class="draft-title"><span>${game.upgradeCost?'FORJA':`NÍVEL ${game.level}`}</span>
+  const banner = game.rehearsalHand?'FRENESI':game.upgradeCost?'FORJA':`NÍVEL ${game.level}`;
+  return `<div class="draft-title"><span>${banner}</span>
       <h2 id="modal-title">${heading}</h2></div>
     ${oath?'<p>Escolha uma habilidade e ela sempre voltará. Se mantiver o juramento, ela desperta na quarta escolha.</p>':''}
     <div class="draft-hand">${game.offers.map((s,i)=>card(game,s,i)).join('')}</div>
-    <div class="draft-actions"><span>${pixelIcon('Gem')} ${game.crystals} cristais</span>
+    ${game.rehearsalHand?`<div class="draft-actions drill-guide">
+      <span>Sobreviva aos pulsos. Atraia os monstros para as marcas.</span>
+      <button class="secondary-button" data-action="leave-practice">Voltar ao bestiário</button>
+    </div>`:`<div class="draft-actions"><span>${pixelIcon('Gem')} ${game.crystals} cristais</span>
       <button class="secondary-button" data-action="reroll" ${game.canReroll?'':'disabled'}>
         <kbd>R</kbd> Sortear novamente <b>${cost ? `${cost} ${pixelIcon('Gem')}` : 'Grátis'}</b>
       </button>
-    </div>`;
+    </div>`}`;
 }

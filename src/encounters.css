@@ -170,6 +170,7 @@ body.reduced-motion .vs-sparks {display:none}
   background:radial-gradient(closest-side,color-mix(in srgb,var(--world-color) 35%,transparent),transparent);
 }
 .practice-view>strong {color:var(--world-color); font:italic 900 21px/1 var(--impact); text-transform:uppercase}
+.practice-view .drill-art>.skill-art {position:absolute; inset:5%; width:90%; height:90%}
 .modal .practice-view h2 {margin:0; font-size:clamp(30px,6dvh,54px); line-height:1}
 .modal .practice-view p {margin:2px 0 9px; max-width:38ch}
 .practice-view>button {margin:0}

@@ -88,9 +88,14 @@ export function tickFrenzy(game, dt) {
 // applyFlame here: that would trigger the player's lightning and rune breaks.
 export function strikeHorde(game, cells) {
   const power = 2 + Math.floor((game.round - 1) * .35);
+  let count=0;
   for (const enemy of [...game.enemies]) {
-    if (!enemy.champion && cells.some(c => c.x === enemy.x && c.z === enemy.z)) game.damageEnemy(enemy, power);
+    if (!enemy.champion && cells.some(c => c.x === enemy.x && c.z === enemy.z)) {
+      game.damageEnemy(enemy, power);
+      count++;
+    }
   }
+  return count;
 }
 
 export function rewardPerfectDash(game, path) {

@@ -4,10 +4,12 @@ import { studyTip } from './study-cues.js';
 import { formatNumber } from './i18n.js';
 import { challengerFor } from './champions.js';
 import { sheet } from './pixel-atlas.js';
+import { skillArt } from './skill-art.js';
+import { prepareHorde, rehearsalStage } from './horde-practice.js';
 
 // Practice never borrows the campaign's inventory, RNG, expedition or events.
 // A stable layout lets a retry teach the same approach and the same opener.
-export function createPractice(campaign,number,solo=false,strike=false,echo=false) {
+function practiceState(campaign,number) {
   if (!Number.isInteger(number) || number<1 || number>CAMPAIGN_LENGTH) return null;
   const meta=structuredClone(campaign.meta);
   const trial=new Game({meta,random:seededRandom(74149+number*71)});
@@ -17,6 +19,18 @@ export function createPractice(campaign,number,solo=false,strike=false,echo=fals
   trial.meta.unlockedStage=CAMPAIGN_LENGTH;
   trial.drainEvents();
   trial.start(number);
+  return trial;
+}
+
+export function createHordePractice(campaign,type) {
+  const trial=practiceState(campaign,rehearsalStage(type));
+  if (trial) prepareHorde(trial,type);
+  return trial;
+}
+
+export function createPractice(campaign,number,solo=false,strike=false,echo=false) {
+  const trial=practiceState(campaign,number);
+  if (!trial) return null;
   trial.soloPractice=!!solo && !trial.stage.miniboss;
   trial.strikePractice=!!strike && !trial.soloPractice && trial.stage.kind==='chase';
   trial.echoPractice=!!echo && trial.stage.miniboss;
@@ -87,6 +101,7 @@ export function recordPractice(game,event) {
   if (event.type==='perfectDash') log.perfect++;
   if (event.type==='slamLanded' && event.parry) log.counters++;
   if (event.type==='soloImpact' && event.reflected) log.reflections++;
+  if (event.type==='pulseHit') log.hits+=event.count;
   if (event.type==='hurt') log.hit=event;
 }
 
@@ -132,11 +147,13 @@ function lastStrike(game,rival) {
 
 function practiceResult(game,rival) {
   const log=game.practiceLog;
+  const metric=game.frenzyPractice?'Acertos dos pulsos':game.soloPractice?'Solos interrompidos':'Saltos anulados';
+  const count=game.frenzyPractice?log.hits:game.soloPractice?log.reflections:log.counters;
   const seconds=Math.max(0,game.totalTime-(game.stats.bossStartedAt || 0));
   const time=formatNumber(seconds,{minimumFractionDigits:1,maximumFractionDigits:1})+' s';
   return `<dl class="drill-results">
       <div><dt>Tempo de luta</dt><dd>${time}</dd></div>
-      <div><dt>${game.soloPractice?'Solos interrompidos':'Saltos anulados'}</dt><dd>${game.soloPractice?log.reflections:log.counters}</dd></div>
+      <div><dt>${metric}</dt><dd>${count}</dd></div>
       <div><dt>Esquivas perfeitas</dt><dd>${log.perfect}</dd></div>
       <div><dt>Dano recebido</dt><dd>${game.stats.damageTaken}</dd></div>
     </dl>
@@ -144,18 +161,19 @@ function practiceResult(game,rival) {
 }
 
 export function practiceMenu(game,paused=false) {
-  const s=game.stage, rival=challengerFor(s);
+  const s=game.stage, type=game.frenzyPractice;
+  const rival=type?{...ENEMY_TACTICS[type],name:ENEMY_NAMES[type]}:challengerFor(s);
   const title=paused?'Treino em pausa':game.phase==='dead'?'Tente outra vez':'Treino concluído';
   const flawless=!paused && game.phase==='intermission' && !game.stats.damageTaken;
   return `<div class="practice-view" style="--world-color:${s.world.color}">
-    <div class="drill-art">${sheet('guardian-art'+(s.miniboss?' champion-art':''),s.worldIndex)}</div>
+    <div class="drill-art">${type?skillArt('enemy-'+type):sheet('guardian-art'+(s.miniboss?' champion-art':''),s.worldIndex)}</div>
     <strong>${rival.name}</strong>
     <h2 id="modal-title">${title}</h2>
     ${flawless?'<b class="drill-perfect"><i aria-hidden="true">★</i> Sem dano</b>':''}
     ${paused?'<p>As lutas de treino não usam vidas, não dão recompensas e não alteram o ranking.</p>':practiceResult(game,rival)}
     ${paused?'<button class="primary-button full-width" data-action="resume">Continuar treino</button>':''}
     <button class="${paused?'secondary':'primary'}-button full-width" data-action="practice">Repetir treino</button>
-    <button class="text-button" data-action="leave-practice">Voltar ao atlas</button>
+    <button class="text-button" data-action="leave-practice">${type?'Voltar ao bestiário':'Voltar ao atlas'}</button>
     ${paused?'<div class="pause-links"><button class="text-button" data-action="guide">Como jogar</button><button class="text-button" data-action="settings">Opções</button></div>':''}
   </div>`;
 }
