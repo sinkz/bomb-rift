@@ -6,7 +6,14 @@ Guie Faísca por 18 arenas, combine poderes e enfrente os seis guardiões da fen
 
 ## Guardiões em combate
 
-Abra [Encontros](standalone/ENCONTROS.html) e escolha **Vulkar → Golpe e fuga**. Pause o golpe e use **Comparar 3D** para conferir as duas versões da animação. Em **Treinar**, pressione Enter para tentar desviar da guitarra e interromper o salto. Mantenha `ENCONTROS.html`, `MODELOS-3D.html` e `BOMB-RIFT.html` na mesma pasta para usar esses atalhos offline.
+Abra [Encontros](standalone/ENCONTROS.html#vulkar/golpe) e escolha **Vulkar → Golpe e fuga**. Pause o golpe e use **Comparar 3D** para conferir as duas versões da animação. Em **Treinar**, pressione Enter para desviar da guitarra e interromper o salto.
+
+No [Camarim 3D](standalone/ELENCO-3D.html), gire os 21 personagens do jogo, compare os seis troféus de Faísca e escolha uma das 164 animações. O gerador em C++26 cria a geometria, os esqueletos e os movimentos. Three.js lê os arquivos GLB no navegador e mantém a câmera da partida.
+
+- [Treinar o Eco de Nácar](standalone/BOMB-RIFT.html#eco-7). Desvie da primeira onda e atravesse a segunda ao ver **AGORA!**.
+- [Ver o Frenesi da Tecelã](standalone/ELENCO-3D.html#weaver/Cast?arena=1). Clique em **Esquiva** para rever a resposta e em **Treinar** para tentar. No bestiário, pressione Enter ou **Treinar Frenesi**.
+
+Mantenha `ENCONTROS.html`, `ELENCO-3D.html`, `MODELOS-3D.html` e `BOMB-RIFT.html` na mesma pasta para usar os atalhos offline.
 
 [Guia dos encontros, vídeos e testes](docs/ENCONTROS-CPP.md) · [Estúdio dos guardiões](lab/README.md)
 
@@ -14,9 +21,9 @@ Abra [Encontros](standalone/ENCONTROS.html) e escolha **Vulkar → Golpe e fuga*
 
 Abra **Jogar → Caldeira Rubra → Fase 06 → Solo**. Duas ondas saem da guitarra e as duas seguintes miram Faísca. Cruze duas marcas nos últimos 0,45 s com **Shift** para devolver o som. O guardião fica atordoado por 2 s e recebe 50% a mais de dano.
 
-[![O palco de Vulkar no relatório visual](docs/overdrive/palco.webp)](standalone/RELATORIO-VISUAL.html)
+[![Vulkar toca a guitarra na Caldeira Rubra enquanto a onda atinge as barreiras](docs/overdrive/solo-vulkar.webp)](standalone/ENCONTROS.html#vulkar/solo)
 
-Abra o [relatório visual](standalone/RELATORIO-VISUAL.html) em um navegador para girar os seis modelos, ouvir as faixas e comparar as telas com a versão anterior. Use **Ver mãos** para acompanhar os dedos de [Nyxara na harpa](standalone/RELATORIO-VISUAL.html?chefe=nyxara) ou a palheta de Vulkar. Guarde o [jogo offline](standalone/BOMB-RIFT.html) na mesma pasta para usar **Treinar fase** nos vídeos.
+Na [harpa de Nyxara](standalone/MODELOS-3D.html?chefe=nyxara&anim=Solo), pressione **H** para acompanhar cada mão e **M** para ouvir a música. Para ver a evolução do HUD, dos cenários e dos modelos, o [primeiro relatório visual](standalone/RELATORIO-VISUAL.html) conserva as capturas anteriores à adoção do elenco C++26.
 
 ## Overdrive
 
@@ -26,7 +33,7 @@ A abertura dá acesso direto ao atlas, à árvore de talentos, ao refúgio explo
 - Plante uma bomba no alvo dourado do salto e saia do caminho. Se o pavio ainda estiver aceso na queda, você interrompe o golpe e recupera a esquiva.
 - Nos seis frenesis, as marcas também atingem monstros. Ao atravessar uma marca de dano com a esquiva nos últimos 0,45 s, você ganha um escudo e recupera a esquiva.
 - As 16 habilidades formam oito duplas. Um juramento mantido permite despertar a habilidade na quarta escolha dela. O despertar comum exige cinco.
-- O legado inclui nove talentos, seis selos ativos, nove equipamentos, trajes, contratos e nove baús de ranque. Os baús já conquistados por perfis antigos ficam em **Contratos**.
+- O legado inclui nove talentos, seis selos ativos, nove equipamentos, trajes, contratos e nove baús de ranque. Os baús já conquistados por perfis antigos ficam em **Contratos**. Cada duelo vencido libera um dos seis troféus de capacete em **Visual → Troféus**.
 - Concluir a campanha em Easy desbloqueia Medium. Concluir Medium desbloqueia Hard.
 
 Habilidades da fase, relíquias e cristais reiniciam entre arenas. As vidas e a pontuação acompanham a tentativa. O legado permanece salvo neste navegador. Recarregar a página encerra a tentativa em andamento. Veja as [regras de expedição](docs/EXPEDITIONS.md).

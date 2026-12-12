@@ -2,7 +2,7 @@
 
 Para ouvir a guitarra de Vulkar, abra **Jogar → Caldeira Rubra → Fase 06 → Solo**. O mesmo atalho fica disponível nas 12 perseguições e duelos, inclusive em fases bloqueadas. O resultado do ensaio mostra quantos solos você interrompeu. **Treino** continua disponível para praticar o salto e a bomba na casa dourada.
 
-[![Vulkar no palco do relatório visual, com a guitarra e as duas caixas de som](overdrive/palco.webp)](../standalone/RELATORIO-VISUAL.html)
+Ouça [a entrada de Vulkar e o primeiro acorde](../standalone/ENCONTROS.html#vulkar/solo). Ao pausar, use **Comparar 3D** e pressione **H** para enquadrar cada mão. No [Camarim](../standalone/ELENCO-3D.html#vulkar/Solo), escolha **Ângulo da arena** para conferir o movimento com a inclinação do jogo.
 
 ## Como devolver o som
 
@@ -31,7 +31,9 @@ Em **Talentos → Bestiário → Guardiões**, selecione um rival e toque no bot
 
 ![A guitarra de Vulkar e o diagrama do solo no bestiário](overdrive/solo-bestiario.webp)
 
-## Relatório visual e jogo offline
+## Primeiro relatório visual
+
+As capturas e os comandos desta seção pertencem à versão anterior à escolha do elenco C++26. Os arquivos atuais, os testes e o roteiro das gravações estão no [guia de Encontros](ENCONTROS-CPP.md).
 
 Abra [RELATORIO-VISUAL.html](../standalone/RELATORIO-VISUAL.html) no Chrome ou Edge. Selecione um guardião e escolha **Ouvir solo**. Para conferir o movimento dos dedos, clique em **Ver mãos**. Os dois botões sobre o modelo seguem as mãos durante a música. Você também pode pausar, mover a barra de tempo e arrastar o guardião para ver a pose por outro ângulo.
 
@@ -81,6 +83,8 @@ python qa/overdrive.py --layout --campaign
 O teste de sincronismo conta quantas fontes de áudio tocam por solo, mede o tempo real contra a partitura e confirma os quatro compassos no modelo. A medição depende do hardware e da carga da máquina. O piloto de treino usa o perfil inicial no Easy.
 
 ### Encaixe dos instrumentos
+
+Para os modelos C++26 e as alternativas do comparador, siga a [verificação do Camarim](../lab/README.md#verificação). Ela inclui as animações de golpe e os encaixes da turbina de Fulgra. Os comandos abaixo verificam o conjunto anterior.
 
 O [teste de ângulos](../qa/instrument-views.py) salva oito vistas de cada guardião em `shots/instruments`. Para verificar uma pose específica, passe os índices dos modelos de 0 a 5 e o tempo em batidas. Por exemplo, `python qa/instrument-views.py --models 2 --beats 1 2 3 4` mostra Nyxara em quatro momentos do primeiro compasso.
 
