@@ -152,6 +152,23 @@ body.in-run {
 .in-run #boss-health[data-signal=cast] {--cue:#ffc24e}
 .in-run #boss-health:is([data-signal=open],[data-signal=rite],[data-signal=dodge],[data-signal=counter]) {--cue:var(--aqua)}
 .in-run #boss-health[data-kind=hunt] :is(.boss-identity,.boss-act-mark),.in-run #boss-health[data-kind=chase] .boss-act-mark:first-of-type {display:none}
+.in-run #boss-health[data-kind=hunt] .boss-act-mark:first-of-type {
+  display:block; left:50%!important; width:5px; transform:translateX(-50%);
+  background:#532538; border-inline:1px solid var(--honey);
+}
+.in-run #boss-health[data-kind=hunt][data-pair] .boss-identity {
+  display:flex; justify-content:center; inset:0 0 auto; pointer-events:none;
+}
+.in-run #boss-health[data-kind=hunt][data-pair] #boss-phase {
+  color:#ffe493; font:italic 800 clamp(12px,1.1vw,18px)/1 var(--impact);
+  padding:3px 8px; transform:skew(-6deg); letter-spacing:.055em;
+}
+.in-run #boss-health[data-kind=hunt][data-pair] #boss-phase::before {
+  content:'';display:inline-block;width:.53em;height:.72em;margin-right:.35em;border-inline:.19em solid currentColor;
+}
+.in-run #boss-health[data-pair] .boss-cast-track {
+  background:linear-gradient(to right,transparent 32.9%,#fff1a044 32.9% 33.7%,transparent 33.7% 66%,#fff1a044 66% 66.8%,transparent 66.8%);
+}
 .in-run .cinematic strong {font:italic 900 clamp(32px,6vw,104px)/1 var(--impact); letter-spacing:.01em}
 .in-run .cinematic small {font:600 clamp(14px,1.3vw,24px) 'DM Sans'}
 .in-run #cinematic.flee {

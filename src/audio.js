@@ -118,7 +118,7 @@ export class Sound {
       this.musicGate.gain.setTargetAtTime(musicOn ? 1.32 : 0, this.ctx.currentTime, .009);
     }
     const stage = game.stage, world = stage.world.id;
-    const playingBoss=game.phase==='boss' && game.boss;
+    const playingBoss=game.phase==='boss' && (game.boss || game.champion);
     if (musicOn && game.boss) this.solos.load(world);
     if (fx && game.boss) this.instruments.load(world);
     const concert=musicOn && !preview ? liveSolo(game) : null;
@@ -130,7 +130,7 @@ export class Sound {
     const ended = game.phase === 'dead' || game.phase === 'intermission';
     const key = sceneKey || (game.phase === 'menu' || ended ? 'menu' : world);
     const boss = !!(game.boss || game.champion) && !ended;
-    const act = game.boss?.phase ?? 1;
+    const act = game.boss?.phase ?? (game.champion && game.champion.hp<=game.champion.maxHp/2 ? 2 : 1);
     const energy = boss ? act : game.frenzy || game.surge || game.elapsed >= 104 ? 3 : game.elapsed >= 72 ? 2 : game.elapsed >= 24 ? 1 : 0;
     const mix = game.phase === 'transition' ? .18 : quietPhases.has(game.phase) ? .4 : 1;
     const playing = key !== 'refuge' && key !== 'menu';

@@ -150,7 +150,7 @@ test('the field book describes every rig, with a working stage and translated ta
   }
 });
 
-test('the 56 tactical previews match the moves and fit the diagram, including swings and leaps',()=>{
+test('the 62 tactical previews match the moves and fit the diagram, including swings, leaps and replies',()=>{
   const moves=fieldBook.slice(8).flatMap(e=>{
     const pages=studyMoves(e);
     assert.equal(pages[0].name,e.move);
@@ -169,7 +169,8 @@ test('the 56 tactical previews match the moves and fit the diagram, including sw
     }
     return pages;
   });
-  assert.equal(moves.length,56);
+  assert.equal(moves.length,62);
+  assert.equal(moves.filter(m=>m.echo && m.after.length).length,6);
   assert.equal(moves.filter(m=>m.strike).length,6);
   assert.equal(moves.filter(m=>m.pursuit && m.cells.length===5).length,6);
   assert.equal(moves.filter(m=>m.solo).length,6);
@@ -177,7 +178,7 @@ test('the 56 tactical previews match the moves and fit the diagram, including sw
     assert.equal(sequence.length,4);
     assert(sequence.every(cells=>cells.length && cells.every(c=>c.x>0&&c.x<10&&c.z>0&&c.z<10)));
   }
-  assert.equal(moves.filter(m=>m.after).length,2);
+  assert.equal(moves.filter(m=>m.after && !m.echo).length,2);
   assert.equal(moves.filter(m=>m.signature).length,6);
 });
 

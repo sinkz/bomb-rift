@@ -3,7 +3,7 @@ import { inkPreview } from './spark-finish.js';
 import { Turntable } from './turntable.js';
 import { fieldBook, folio } from './field-book.js';
 import { studyMoves, patternDiagram } from './study-patterns.js';
-import { bossKeyFor, loadBossLibrary } from './boss-models.js';
+import { rivalKeyFor, loadBossLibrary } from './boss-models.js';
 import { fitGuardian, arenaFinish } from './encounter-art.js';
 import { animateEnemy } from './arena-monsters.js';
 import { animateEncounter, resetGesture } from './encounter-motion.js';
@@ -76,8 +76,8 @@ export class Bestiary extends Turntable {
       }
       if ('studyTrial' in d && practice) {
         const skill=this.moves[this.pattern];
-        const strike=!!(skill.strike || skill.pursuit);
-        practice(this.entry.stage.number-Number(strike),!!skill.solo,strike);
+        const strike=this.entry.type==='boss' && !!(skill.strike || skill.pursuit);
+        practice(this.entry.stage.number-Number(strike),!!skill.solo,strike,!!skill.echo);
       }
     };
     this.show(this.page);
@@ -135,30 +135,32 @@ export class Bestiary extends Turntable {
     root.classList.remove('ready');
     if (!this.render) return;
     const ticket=this.ticket;
-    if (e.type==='boss') {
-      this.ready=loadBossLibrary(this.arena.bossSources,[bossKeyFor(e.world)]).then(lib=>{
+    if (e.type==='boss' || e.type==='sentinel') {
+      const key=rivalKeyFor(e.world,e.type==='sentinel');
+      this.ready=loadBossLibrary(this.arena.bossSources,[key]).then(lib=>{
         if (ticket!==this.ticket || !root.isConnected) return;
-        this.actor=lib.create(e.world);
+        this.actor=lib.create(key);
         fitGuardian(this.actor,offStage,true);
         this.display(this.actor.root);
       }).catch(()=>{
-        if (ticket===this.ticket && root.isConnected) this.display(this.arena.makeEnemy('boss',e.world));
+        if (ticket===this.ticket && root.isConnected) this.fallback(e);
       });
-    } else {
-      const puppet=this.arena.makeEnemy(e.type,e.world);
-      // The arena's stencil follows the live player. Keep it off the podium.
-      if (e.type==='sentinel') {
-        for (const part of puppet.children) if (part.material.isMeshStandardMaterial) {
-          if (!this.skin) {
-            this.skin=part.material.clone();
-            arenaFinish(this.skin,offStage,puppet.userData.accent);
-          }
-          part.material=this.skin;
+    } else this.fallback(e);
+  }
+  fallback(e) {
+    const puppet=this.arena.makeEnemy(e.type,e.world);
+    // The arena's stencil follows the live player. Keep it off the podium.
+    if (e.type==='sentinel') {
+      for (const part of puppet.children) if (part.material?.isMeshStandardMaterial) {
+        if (!this.skin) {
+          this.skin=part.material.clone();
+          arenaFinish(this.skin,offStage,puppet.userData.accent);
         }
+        part.material=this.skin;
       }
-      this.display(puppet);
-      this.ready=Promise.resolve();
     }
+    this.display(puppet);
+    this.ready=Promise.resolve();
   }
   technique(n) {
     const {moves,root}=this;
@@ -234,12 +236,13 @@ export class Bestiary extends Turntable {
       const local=({x,z})=>({x:x-5,z:z-5});
       move.cells=skill.cells.map(local);
       move.after=skill.after?.map(local);
-      const radius=Math.max(1,...move.cells.map(c=>Math.hypot(c.x,c.z)));
+      if (skill.echo) move.reply=180/SOLOS[world].bpm;
+      const radius=Math.max(1,...[...move.cells,...move.after||[]].map(c=>Math.hypot(c.x,c.z)));
       move.spread=Math.min(1,(mini?1.62:2.32)/radius);
       if (skill.strike) move.strike=true;
       else move.slam={kind:elements[world].kind,from:origin,to:origin,jump:!!skill.pursuit,
         flight:skill.pursuit ? .77 : .58,height:mini ? 1.31 : skill.pursuit ? .81 : .34};
-      this.actor?.prepare(duration,!!skill.signature,!!skill.strike);
+      this.actor?.prepare(duration,!!skill.signature,!!skill.strike,skill.pursuit?'Leap':null);
       this.root.dataset.wave='windup';
     }
     this.demo=move;
@@ -299,8 +302,23 @@ export class Bestiary extends Turntable {
         actor?.impact();
         if (world) {
           puppet.userData.touchdown=.42;
-          this.root.dataset.wave='first';
-          this.sound.play(demo.strike?'instrumentHit':'slamLanded',{world,kind:elements[world].kind});
+          this.root.dataset.wave=demo.response?'second':'first';
+          this.sound.play(demo.strike?'instrumentHit':'slamLanded',{world,kind:elements[world].kind,response:demo.response});
+          if (demo.reply) {
+            const duration=demo.reply;
+            // Keep the first impact on the floor while the actor winds up
+            // the response. The field book uses the same three-beat gap.
+            demo.first=demo.cells;
+            demo.cells=demo.after;
+            demo.after=null;
+            demo.slam={...demo.slam,jump:false,height:.32,flight:.43};
+            demo.response=true;
+            demo.reply=null;
+            demo.duration=duration;
+            demo.timer+=duration;
+            actor?.prepare(duration,false,false,'Echo');
+            this.sound.play('warning',{world,response:true});
+          }
         } else {
           puppet.userData.strike=.44;
           this.sound.play(type==='weaver'?'webBurst':type==='oracle'?'enemyHeal':type==='ember'?'enemyCharge':'enemyExplosion',{entityType:type});
@@ -337,6 +355,10 @@ export class Bestiary extends Turntable {
       const move=cast?demo:null;
       animateEncounter(this,puppet,entity,move,dt);
       if (cast) prepareStrike(field,this,demo,elements[world]);
+      if (cast && demo.first && !this.soft) {
+        field.group.scale.x=field.group.scale.z=demo.spread;
+        elementalImpact(field,demo.first,elements[world],demo.duration-demo.timer,this.quality,3);
+      }
       if (release) {
         const second=demo.after && demo.timer<=-.42;
         if (second && this.root.dataset.wave!=='second') this.root.dataset.wave='second';

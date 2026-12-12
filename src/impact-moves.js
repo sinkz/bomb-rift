@@ -94,7 +94,7 @@ export function armImpact(g, caster, w, { jump = false, hammer = false, landing 
     center = point(target);
     w.landing = center;
     caster.castTarget = point(center);
-  } else if (hammer) center=point(g.player);
+  } else if (hammer) center=point(landing || g.player);
   w.slam = {
     from:point(caster), to:center, kind:style.kind, jump:vault,
     flight:Math.min(w.duration*.6,style.time), height:style.lift * (caster.champion ? .86 : 1),
@@ -140,6 +140,7 @@ export function landImpact(g,caster,w) {
     }
   }
   g.emit('slamLanded',{id:caster.id, ...point(caster), from, target:to, kind, jump, parry:armed,
-    champion:!!caster.champion, color:g.biome.color, cells:w.cells});
+    champion:!!caster.champion, response:!!w.response, musicTime:caster.musicTime,
+    color:g.biome.color, cells:w.cells});
   return armed;
 }

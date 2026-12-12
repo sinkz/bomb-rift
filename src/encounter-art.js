@@ -7,6 +7,7 @@ import * as THREE from 'three';
 export const ARENA_HEIGHT = {
   morthos: 3.54, vulkar: 3.82, nyxara: 4.12,
   briarok: 3.76, fulgra: 3.36, nivor: 4.24,
+  bronzo: 2.87, fusel: 2.93, nacar: 2.97, urze: 2.86, voltis: 2.92, serac: 3.09,
 };
 
 // The same stipple is used for the painted surface and its outline. Discard

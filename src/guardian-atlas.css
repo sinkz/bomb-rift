@@ -97,7 +97,9 @@
 .mission-shortcuts [data-action="practice"] {color:var(--honey)}
 .mission-shortcuts [data-action="solo"] {color:#ff9cac}
 .mission-shortcuts [data-action="strike"] {color:#a4ecff}
-.mission-shortcuts :is([data-action="practice"],[data-action="solo"],[data-action="strike"]):focus {color:var(--aqua); outline:2px solid currentColor; outline-offset:2px}
+.mission-shortcuts [data-action="echo"] {color:#ffb362}
+.mission-shortcuts .echo-meter {display:block; width:11px; height:15px; border-inline:4px solid currentColor; transform:skew(-9deg)}
+.mission-shortcuts :is([data-action="practice"],[data-action="solo"],[data-action="strike"],[data-action="echo"]):focus {color:var(--aqua); outline:2px solid currentColor; outline-offset:2px}
 .mission-shortcuts:has([data-action="strike"]) button span {display:none}
 .mission-shortcuts:has([data-action="strike"]) {gap:clamp(6px,1vw,16px)}
 @media (max-width:1120px) {
@@ -107,10 +109,10 @@
 .level-meter::before,.level-meter::after {display:block;content:'';background:currentColor;height:12px;transform:translate(-7px,4px)}
 .level-meter::after {height:9px;transform:translate(7px,-5px)}
 @media(max-width:1090px) {
-  .mission-shortcuts:has([data-action="solo"]) button span {display:none}
+  .mission-shortcuts:has([data-action="solo"],[data-action="echo"]) button span {display:none}
 }
 @media(max-width:415px) {
-  .mission-shortcuts:has([data-action="solo"]) [data-action="practice"] img {display:none}
+  .mission-shortcuts:has([data-action="solo"],[data-action="echo"]) [data-action="practice"] img {display:none}
   .mission-shortcuts .level-meter {scale:.75;margin:0 7px}
 }
 .mission-shortcuts button:hover {color:var(--aqua)}
@@ -184,7 +186,7 @@
  .mission-shortcuts:has([data-action="strike"]) .level-meter {display:none}
  .mission-shortcuts:has([data-action="strike"]) {gap:9px}
  .mission-shortcuts:has([data-action="strike"]) button[data-action="workshop"] {width:26px}
- .mission-shortcuts :is([data-action="practice"],[data-action="solo"],[data-action="strike"]):focus {outline-offset:1px}
+ .mission-shortcuts :is([data-action="practice"],[data-action="solo"],[data-action="strike"],[data-action="echo"]):focus {outline-offset:1px}
 }
 @media (max-width:560px) and (max-height:640px) {
  .journey {min-height:548px; gap:3px; padding:5px 0; grid-template-rows:auto auto minmax(185px,1fr) auto}

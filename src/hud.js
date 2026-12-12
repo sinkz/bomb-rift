@@ -291,6 +291,7 @@ export class GameHud {
       const active = mode === 'cast' || mode === 'dodge' || mode === 'counter';
       this.bossBar.dataset.signal = mode;
       this.bossBar.toggleAttribute('data-solo',!!cast?.solo);
+      this.bossBar.toggleAttribute('data-pair',!!(cast?.reply || cast?.response));
       const echoes = cast?.solo ? cast.solo.echoes + Number(!!cast.perfect) : 0;
       if (echoes) this.bossBar.dataset.echo=String(echoes);
       else this.bossBar.removeAttribute('data-echo');

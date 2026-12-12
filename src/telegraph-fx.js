@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { perfectTiming } from './frenzy.js';
 
-const FORM = { strike: 0, signature: 1, web: 2, passage: 3, frenzy: 4, bomb: 5, echo: 6, charge: 7, solo: 8 };
-const TINT = [0xff3b51, 0xff318b, 0x6cc6ff, 0x71e8cf, 0xff503e, 0xff942c, 0xb487ff, 0xff6532, 0xff2647].map(hex => new THREE.Color(hex));
+const FORM = { strike: 0, signature: 1, web: 2, passage: 3, frenzy: 4, bomb: 5, echo: 6, charge: 7, solo: 8, forecast:9, response:10 };
+const TINT = [0xff3b51, 0xff318b, 0x6cc6ff, 0x71e8cf, 0xff503e, 0xff942c, 0xb487ff, 0xff6532, 0xff2647, 0xffc955, 0xff315a].map(hex => new THREE.Color(hex));
 const vertex = `
 attribute vec3 tile;
 attribute vec4 signal;
@@ -84,6 +84,18 @@ void main() {
     mark = line(d.x, .086) * meter + line(d.x-.295, .084) * (1.0-step(.29, d.y));
     ink = vec3(1., .73, .48);
     alpha += .09;
+  } else if (form >= 9.0) {
+    // II is the same glyph before and after the downbeat. Only the
+    // active second strike gets a solid border and countdown fill.
+    mark = line(d.x - .195, .076) * (1. - smoothstep(.31, .38, d.y));
+    ink = vec3(1., .85, .41);
+    if (form == 9.0) {
+      frame = line(distance - .80, .042) * step(.41, min(d.x,d.y));
+      mark *= .68 + .24 * done;
+      alpha = .063;
+      urgent = 0.;
+      glow = .6;
+    }
   }
   float body = clamp(mark + frame, 0.0, 1.0);
   vec3 color = hue * (.48 + .27 * fill) + hue * glow * body;
@@ -107,7 +119,7 @@ void main() {
 export function telegraphCue(warning, dashCooldown = 0) {
   const { timer, duration } = warning;
   const form = warning.damage === 0 ? FORM.passage : warning.effect === 'snare' ? FORM.web
-    : warning.solo ? FORM.solo : warning.signature ? FORM.signature : warning.frenzy ? FORM.frenzy : FORM.strike;
+    : warning.response ? FORM.response : warning.solo ? FORM.solo : warning.signature ? FORM.signature : warning.frenzy ? FORM.frenzy : FORM.strike;
   const perfect = dashCooldown <= 0 && perfectTiming(warning);
   return { form, done: duration ? THREE.MathUtils.clamp(1 - timer / duration, 0, 1) : 1, perfect };
 }
@@ -142,7 +154,7 @@ export class TelegraphField {
     for (const { x, z } of cells) {
       const key = z * this.width + x;
       const prev = this.cells.get(key);
-      const rank = form === FORM.passage ? 3 : form === FORM.web ? 2 : form === FORM.echo ? 1 : 0;
+      const rank = form === FORM.forecast ? 4 : form === FORM.passage ? 3 : form === FORM.web ? 2 : form === FORM.echo ? 1 : 0;
       const prior = prev && (prev.rank < rank || (prev.rank === rank && prev.timer <= timer));
       if (prior) {
         if (rank === 0) prev.overlap = true;
@@ -158,6 +170,7 @@ export class TelegraphField {
     for (const warning of game.warnings) {
       const { form, done, perfect } = telegraphCue(warning, game.player.dashCooldown);
       this.add(warning, warning.cells, form, done, warning.timer, perfect, game.player.facing);
+      if (warning.reply) this.add(warning.reply,warning.reply.cells,FORM.forecast,done,warning.timer+warning.reply.duration);
       const stage = done > .88 ? 2 : done > .5 ? 1 : 0;
       if (stage > (this.progress.get(warning) || 0)) {
         this.progress.set(warning, stage);

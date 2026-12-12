@@ -88,7 +88,7 @@ def study(page, all_models=False):
           try {
             for(let i=0;i<20;i++) {
               book.show(i);await book.ready;
-              if(!book.puppet || i>=14 && !book.actor) throw Error('missing rig '+i);
+              if(!book.puppet || i>=8 && !book.actor?.native) throw Error('missing rig '+i);
               book.demonstrate();
               book.render.render=()=>{};
               for(let j=0;j<62;j++){
@@ -124,7 +124,7 @@ def study(page, all_models=False):
             count++;
           }
         }
-        if(count!==56) throw Error('missing pages');
+        if(count!==62) throw Error('missing pages');
       } finally {book.render.render=draw}
     }""")
     page.locator('button[data-family="2"]').click()

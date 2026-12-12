@@ -17,7 +17,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeSpark, animateSpark, mergeParts } from './arena-actors.js';
 import { relicById } from './campaign.js';
 import { skillById } from './skills.js';
-import { loadBossLibrary, bossKeyFor } from './boss-models.js';
+import { loadBossLibrary, rivalKeyFor } from './boss-models.js';
 import { enamel } from './spark-finish.js';
 import { fitGuardian, arenaFinish } from './encounter-art.js';
 import { SpellFX } from './spell-fx.js';
@@ -124,19 +124,21 @@ export class ArenaScene {
   }
   prepareBoss() {
     if (!this.bossSources) return this.bossesReady;
-    const key = bossKeyFor(this.game.biome.id);
+    const selected = () => rivalKeyFor(this.game.biome.id,this.game.stage?.miniboss);
+    const key = selected();
     this.bossStatus = 'loading';
     this.bossesReady = loadBossLibrary(this.bossSources, [key]).then(library => {
-      if (key !== bossKeyFor(this.game.biome.id)) return;
+      if (key !== selected()) return;
       this.bossModels = library; this.bossStatus = 'ready';
-      const boss = this.game.boss, previous = boss && this.objects.get(boss.id);
+      const boss = this.game.finale, previous = boss && this.objects.get(boss.id);
       if (previous && !previous.userData.actor) {
-        const next = this.makeEnemy('boss', boss.variant);
+        const next = this.makeEnemy(boss.type,boss.variant);
         next.position.copy(previous.position); next.quaternion.copy(previous.quaternion);
+        if (boss.attackIndex || boss.castTimer) next.userData.actor?.reset();
         this.dynamic.remove(previous); this.dynamic.add(next); this.objects.set(boss.id, next);
         this.warmGuardian(next);
       }
-    }).catch(error => { if (key === bossKeyFor(this.game.biome.id)) this.bossStatus = 'fallback'; console.error('Falha ao carregar os guardiões:', error); });
+    }).catch(error => { if (key === selected()) this.bossStatus = 'fallback'; console.error('Falha ao carregar os guardiões:', error); });
     return this.bossesReady;
   }
   warmGuardian(model) {
@@ -352,8 +354,9 @@ export class ArenaScene {
   }
   makePlayer() { return makeSpark(mesh, mat); }
   makeEnemy(type, variant = 'ruins') {
-    if (type === 'boss' && this.bossModels?.has(variant)) {
-      const actor = this.bossModels.create(variant);
+    const rival=type==='boss'||type==='sentinel' ? rivalKeyFor(variant,type==='sentinel') : null;
+    if (rival && this.bossModels?.has(rival)) {
+      const actor = this.bossModels.create(rival);
       fitGuardian(actor, this.playerMesh?.position || new THREE.Vector3(100,0,100), this.game?.stage?.kind !== 'chase');
       actor.play('Spawn', { priority: 20 });
       return actor.root;
@@ -528,7 +531,7 @@ export class ArenaScene {
   use(modulo) { if (modulo?.handle) this.extras.push(modulo); return this; }
   // Estado base da cena: arena, ator do guardiao e a pose do heroi.
   handleFrame(event) {
-    if (['start','nextRound','boss'].includes(event.type)) this.prepareBoss();
+    if (['start','nextRound','boss','champion'].includes(event.type)) this.prepareBoss();
     if (event.type === 'arena') this.buildArena();
     if (this.signatureCharge && ['bossStagger','bossDefeated','bossFlee','bossPhase','bossImpact'].includes(event.type)) {
       for (const pulse of this.signatureCharge.rings) {
@@ -538,7 +541,6 @@ export class ArenaScene {
       this.signatureCharge = null;
     }
     this.animateBoss(event);
-    if (event.type==='champion') this.ensureObject(event.id, () => this.makeEnemy('sentinel',this.game.biome.id),event);
     if (event.type==='championDefeated') retireChampion(this,event);
     if (['boss','champion','slamLanded','bossTeleport','bossFlee'].includes(event.type)) poseEvent(this,event);
     if (['bomb','dash','hurt','blocked','skill'].includes(event.type)) {
@@ -901,9 +903,9 @@ export class ArenaScene {
       const actor = obj.userData.actor;
       if (actor) {
         // The warning clock stays aligned to simulation time through hit-stop.
-        const warning = cast?.bossId === entity.id ? cast : null;
+        const warning = entity===game.finale ? cast : null;
         if (warning && !warning.solo && !actor.windup && !entity.stagger && actor.shot?.name !== 'Stagger')
-          actor.prepare(warning.duration, warning.signature, warning.strike);
+          actor.prepare(warning.duration, warning.signature, warning.strike, warning.gesture);
         resetGesture(actor);
         actor.update(q.combatDt, {
           moving: game.active && moving, slow: entity.slow > 0, reducedMotion: this.reducedMotion,
@@ -1107,18 +1109,19 @@ export class ArenaScene {
   }
   animateBoss(event) {
     const boss = this.game.boss;
-    if (event.type === 'boss' && boss) {
-      const model=this.ensureObject(boss.id, () => this.makeEnemy('boss', boss.variant), boss);
+    if ((event.type==='boss' || event.type==='champion') && this.game.finale) {
+      const rival=this.game.finale;
+      const model=this.ensureObject(rival.id, () => this.makeEnemy(rival.type, rival.variant), rival);
       this.warmGuardian(model);
     }
     const obj = this.objects.get(event.id ?? boss?.id), actor = obj?.userData.actor;
     if (!actor) return;
     if (event.type === 'enemyHit') actor.play('Hit', { priority: 60 });
-    if (event.type === 'warning' && !event.solo && !boss?.stagger) actor.prepare(event.duration, event.signature, event.strike);
+    if (event.type === 'warning' && !event.solo && !boss?.stagger) actor.prepare(event.duration, event.signature, event.strike,event.gesture);
     if (event.type === 'bossPhase' && !boss?.castTimer && !boss?.stagger) actor.changePhase();
     if (event.type === 'bossStagger') actor.stagger(boss?.stagger || (event.parry ? 2 : 4));
-    if (event.type === 'bossImpact') actor.impact();
-    if (event.type === 'bossDefeated') {
+    if (event.type === 'bossImpact' || event.type==='championImpact') actor.impact();
+    if (event.type === 'bossDefeated' || event.type==='championDefeated') {
       resetGesture(actor);
       actor.play('Death', { priority: 100, hold: true });
       obj.userData.retireTime = actor.clips.get('Death').duration;

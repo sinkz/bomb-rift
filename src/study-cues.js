@@ -1,6 +1,18 @@
 // Counterplay for the moves actually available in the six campaign duels.
 // Link the two translations here so the field book can stay data-driven.
 const notes = {
+  'ruins.echo':['Depois da cruz, o sino atinge as diagonais. Dê um passo para o lado ou cruze o eco com a esquiva.',
+    'After the cross, the bell strikes the diagonals. Sidestep or dash through the echo.'],
+  'forge.echo':['Depois da prensa, dois pistões caem nas laterais. Passe pelo vão entre eles.',
+    'After the press, two pistons fall on the flanks. Take the gap between them.'],
+  'abyss.echo':['A ressaca troca as diagonais por uma cruz. Entre na diagonal assim que a espuma baixar.',
+    'The backwash swaps diagonals for a cross. Step onto a diagonal as the foam fades.'],
+  'garden.echo':['O anel de espinhos se fecha. Saia por fora ou atravesse o segundo anel com a esquiva.',
+    'The ring of thorns closes in. Move outside or dash through the second ring.'],
+  'storm.echo':['O raio se divide em duas fileiras. Espere entre elas ou atravesse o eco com a esquiva.',
+    'Lightning splits into two rows. Wait between them or dash through the echo.'],
+  'frost.echo':['O granizo cai nos vãos da coroa. Saia pelo canto ou deixe uma bomba no pouso para cortar o eco.',
+    'Hail falls through the gaps in the crown. Leave at a corner or plant on the landing to stop the echo.'],
   'ruins.strike':['Os dois sinos atingem as pontas. A terceira casa em linha reta fica livre.',
     'The bells hit both tips. The third tile straight ahead stays clear.'],
   'forge.strike':['A guitarra varre cinco casas junto a Vulkar. Recue na diagonal quando o arco aparecer.',

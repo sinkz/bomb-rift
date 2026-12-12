@@ -49,11 +49,15 @@ export function encounterSignal(game) {
     hint = mode === 'rite' ? 'Rito sem dano' : leap==='short' ? 'Pavio curto!' :
       leap==='wait' ? 'Espere o sinal' : leap && leap!=='full' ? 'Bomba no alvo' : 'Saia da marca';
     if (cast.strike) hint=cast.breach?'Evite as rachaduras':'Desvie do golpe';
+    if (cast.response) hint='Cruze na esquiva';
     if (cast.solo) {
       const bar=cast.solo.bar;
       hint=(bar<2?'Onda ':'Mira ')+(bar+1)+'/4';
     }
-    if (cast.solo && cast.perfect) {
+    if (cast.response && cast.perfect) {
+      mode='counter';
+      hint='Eco devolvido';
+    } else if (cast.solo && cast.perfect) {
       mode='counter';
       hint=cast.solo.echoes?'Eco 2/2':'Eco 1/2';
     } else if (leap==='armed') {
@@ -71,7 +75,8 @@ export function encounterSignal(game) {
   return {
     action, hint, mode, cast, leap,
     title: champion ? (CHAMPIONS[game.biome.id]?.title || game.stage.name) : game.biome.title,
-    act: cast?.solo ? 'Solo · '+SOLOS[cast.solo.world].bpm+' BPM' : champion ? 'Caçada' : PHASE_LABELS[b.phase || 1],
+    act: cast?.solo ? 'Solo · '+SOLOS[cast.solo.world].bpm+' BPM' :
+      cast?.reply ? 'Golpe 1/2' : cast?.response ? 'Eco 2/2' : champion ? 'Caçada' : PHASE_LABELS[b.phase || 1],
   };
 }
 

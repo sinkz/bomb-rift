@@ -1,5 +1,5 @@
 import { Voices, hz } from './sound-kit.js';
-import { THEMES } from './music.js';
+import { THEMES, battleShift } from './music.js';
 import { perfectNearby } from './frenzy.js';
 import { SOLOS, CHANGES } from './solo-score.js';
 
@@ -225,7 +225,12 @@ export class Effects {
           sweep('wood',338*variant-33*i,64,.19,.29,.05*i);
         break;
       case 'slamLanded':
-        if (event.parry) {
+        if (event.response) {
+          const note=root+battleShift(key,event.musicTime || 0);
+          this.duck(.43,.22);
+          thump(.59,.29); noise(guardian.cutoff,173,.18,.29);
+          chord(guardian.voice,note+12,[12,0,7],.014,.47,.34);
+        } else if (event.parry) {
           this.duck(.26,.41);
           chord('bronze',root+19,[0,12,7,16],.056,.51,.36);
           chord('glass',root+31,[0,7,12],.074,.28,.42,.076);
@@ -268,6 +273,13 @@ export class Effects {
         break;
       }
       case 'warning':
+        if (event.response) {
+          // The initial hit already sounds on beat one. Answer it on
+          // beats two and three, resolving to the local root on impact.
+          const beat=60/SOLOS[key].bpm;
+          chord(guardian.voice,root+12+battleShift(key,event.musicTime || 0),[7,12],beat,.25,.32,beat);
+          break;
+        }
         if (!event.move || event.signature || event.solo || event.move === 'throw') break;
         if (event.strike) {
           const eighth=30/SOLOS[key].bpm;

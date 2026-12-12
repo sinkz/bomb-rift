@@ -16,6 +16,8 @@ import { SKILLS, skillById, synergyFor, draftSkills, hasAlternatives } from './s
 import { queueArenaRite, resolveArenaRite, resolveBossMove, interceptBossMove, chooseBossMove, carveSafeHouse, bossTelegraph, bossRhythm, bossPhaseFor, bossRepertoire, landingSite, placeChampion, PHASE_LABELS, ARENA_RITES } from './boss-mechanics.js';
 import { updateBossAI } from './boss-ai.js';
 import { challengerFor, CHAMPIONS } from './champions.js';
+import { echoPattern, resolveChampion } from './champion-echo.js';
+import { onBeat } from './solo-score.js';
 import { armImpact, breakBarriers, championPattern, landImpact } from './impact-moves.js';
 import { crackRim, settleRim } from './fracture.js';
 import { soloDue, startSolo, resolveSoloBar } from './solo.js';
@@ -612,6 +614,11 @@ export class Game {
     if (this.masteries.includes('frost') && enemy.frozen > 0) damage += 2;
     const actual = Math.min(enemy.hp, damage); this.stats.damageDealt += actual; if (enemy.type === 'boss') this.stats.bossDamage += actual;
     enemy.hp -= damage; enemy.hitFlash = .18;
+    if (enemy.champion && enemy.hp > 0 && enemy.hp <= enemy.maxHp/2 && enemy.hp+actual > enemy.maxHp/2) {
+      // Queue the new phrase without ever rewriting a mark already shown.
+      enemy.echoReady=true;
+      enemy.castCooldown=Math.min(enemy.castCooldown,.85);
+    }
     if (enemy.type === 'mimic') { enemy.awake = true; enemy.intent = 'hunt'; }
     const cold = this.skillLevels.frost || 0;
     if (cold || this.relics.includes('frost')) enemy.slow = Math.max(enemy.slow || 0, enemy.type === 'boss' ? 1.2 : Math.max(cold ? 1+ cold*.3 : 0,this.relics.includes('frost') ? 2.5 : 0));
@@ -941,6 +948,10 @@ export class Game {
     champion.hp = champion.maxHp; champion.champion = true; champion.name = CHAMPIONS[this.biome.id].name;
     champion.variant = this.biome.id;
     champion.attackIndex = 0; champion.castCooldown = 2.2;
+    champion.musicTime=0;
+    if (this.practice && this.echoPractice) Object.assign(champion,{
+      hp:Math.floor(champion.maxHp/2),attackIndex:2,echoReady:true,castCooldown:1.38,
+    });
     this.champion = champion; this.miniSpawned = true;
     this.spawnClock = this.spawnInterval;
     this.emit('champion', champion);
@@ -1092,14 +1103,17 @@ export class Game {
     if (!champion && (this.frenzy || this.finale) && this.warnings.some(w => w.caster && !w.champion)) {
       enemy.castCooldown = .6; return;
     }
-    const p = this.player, pulse = champion && enemy.attackIndex % 2 === 1;
+    const p = this.player, pulse = champion && !enemy.echoReady && enemy.attackIndex % 2 === 1;
     // The first stationary strike teaches the same shape as the later jump.
     const mark = champion && !pulse ? championPattern(this,p) : null;
     // A wounded champion also leaps on its biome pulse. Even a fast hunt
     // gives the player a chance to interrupt the second strike.
     const wounded = champion && enemy.hp <= enemy.maxHp / 2;
-    const leap = champion && enemy.attackIndex>0 && (!pulse || wounded);
-    const duration = champion ? Math.max(1.4, 1.9 - this.stage.worldIndex * .1) : type === 'spore' || type === 'weaver' ? 1.8 : 1.3;
+    const leap = champion && (enemy.echoReady || enemy.attackIndex>0 && (!pulse || wounded));
+    const paired = wounded && leap && !pulse;
+    const tell = Math.max(1.4, 1.9 - this.stage.worldIndex * .1);
+    const duration = champion ? (paired ? onBeat(this.biome.id,enemy.musicTime,tell) : tell)
+      : type === 'spore' || type === 'weaver' ? 1.8 : 1.3;
     const cells = mark ? mark.cells : pulse ? pulseCells(this, (enemy.attackIndex + 1) / 2) : [{ x:p.x, z:p.z }];
     if (!champion && (type === 'spore' || type === 'sentinel')) {
       for (const [dx,dz] of DIRS) if (!this.tile(p.x + dx, p.z + dz)) cells.push({ x:p.x+dx, z:p.z+dz });
@@ -1115,8 +1129,15 @@ export class Game {
       warning.name = pulse ? FRENZIES[this.biome.id].name : leap ? mark.name : 'MARCA DO CAMPEÃO';
       if (mark) warning.technique=mark.name;
       armImpact(this,enemy,warning,{ jump:!!leap, hammer:!pulse });
+      warning.gesture=warning.slam?.jump?'Leap':'Attack';
+      if (paired && warning.slam?.jump) {
+        const reply=echoPattern(this,p,marked);
+        if (reply.cells.length) warning.reply=reply;
+        enemy.echoReady=false;
+        if (enemy.attackIndex%2===1) enemy.attackIndex++;
+      }
       enemy.attackIndex++; enemy.castTimer = duration;
-      this.emit('warning', { id:enemy.id, champion:true, name:warning.name, cells:marked, duration });
+      this.emit('warning', { id:enemy.id, champion:true, name:warning.name, cells:marked, duration,gesture:warning.gesture });
     }
     warning.source = { x:enemy.x, z:enemy.z, tipo:champion?'champion':enemy.type };
     warning.target = {x:p.x,z:p.z};
@@ -1297,10 +1318,7 @@ export class Game {
     for (const w of [...this.warnings]) {
       w.timer -= dt;
       if (w.timer <= 0) {
-        if (w.champion && this.champion?.id === w.champion) {
-          Object.assign(this.champion, {castTimer:0, recovery:1.25, exposed:1, intent:'recover'});
-          if (w.slam && landImpact(this,this.champion,w)) this.emit('bossStagger',{id:w.champion,x:this.champion.x,z:this.champion.z,parry:true,champion:true});
-        }
+        if (w.champion && !resolveChampion(this,w)) continue;
         if (w.solo) {
           if (!this.active || this.boss?.id!==w.bossId) continue;
           resolveSoloBar(this,w);
@@ -1336,7 +1354,7 @@ export class Game {
       }
     }
     this.warnings = this.warnings.filter(w => w.timer > 0);
-    if (this.boss && this.active) this.boss.musicTime+=dt;
+    if (this.finale && this.active) this.finale.musicTime+=dt;
     if (!this.active) return;
     this.collect();
     if (this.pendingLevels > 0) this.openUpgrade();

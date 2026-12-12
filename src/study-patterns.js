@@ -1,5 +1,6 @@
 import { bossRepertoire } from './boss-mechanics.js';
 import { championPattern } from './impact-moves.js';
+import { echoPattern } from './champion-echo.js';
 import { FRENZIES, pulseCells } from './frenzy.js';
 import { studyTip } from './study-cues.js';
 import { SOLOS } from './solo-score.js';
@@ -18,9 +19,11 @@ export function studyMoves(entry) {
   };
   if (stage.miniboss) {
     const first=championPattern(field,center);
+    const echo=echoPattern(field,center,first.cells);
     return [
-      {...first,tip:entry.tip},
+      {...first,tip:entry.tip,pursuit:true},
       {name:FRENZIES[world].name,tip:studyTip(world,'pulse'),cells:pulseCells(field,1)},
+      {name:echo.name,tip:studyTip(world,'echo'),cells:first.cells,after:echo.cells,echo:true,pursuit:true},
     ];
   }
   const moves=bossRepertoire(field,{phase:3}).sort((a,b)=>Number(!!b.signature)-Number(!!a.signature)).map(m=>{

@@ -167,9 +167,9 @@ function useGame(next) {
   scene.game = next;
   lastHud = hud.last = hud.buildStamp = '';
 }
-function startPractice(stage = atlas.selected, solo = game.soloPractice, strike = game.strikePractice) {
+function startPractice(stage = atlas.selected, solo = game.soloPractice, strike = game.strikePractice, echo = game.echoPractice) {
   if (fatal || (!game.practice && game.phase !== 'menu')) return;
-  const next = createPractice(campaign, game.practice ? game.round : stage, solo, strike);
+  const next = createPractice(campaign, game.practice ? game.round : stage, solo, strike, echo);
   if (!next) return;
   useGame(next);
   sound.init(); launch.hide(); atlas.hide(); scene.preview?.clear();
@@ -178,11 +178,12 @@ function startPractice(stage = atlas.selected, solo = game.soloPractice, strike 
 }
 function leavePractice() {
   if (!game.practice) return;
-  const stage = game.round, solo=game.soloPractice, strike=game.strikePractice;
+  const stage = game.round, solo=game.soloPractice, strike=game.strikePractice, echo=game.echoPractice;
   useGame(campaign);
   $('#mobile-controls').classList.remove('running');
   atlas.show(stage); updateHud();
-  atlas.root.querySelector(strike?'[data-action="strike"]':solo?'[data-action="solo"]':'[data-action="practice"]')?.focus({ preventScroll:true });
+  const drill=echo?'echo':strike?'strike':solo?'solo':'practice';
+  atlas.root.querySelector('[data-action="'+drill+'"]')?.focus({ preventScroll:true });
 }
 function start() {
   if (fatal || game.practice) return;
@@ -386,6 +387,7 @@ function handleEvents() {
 
 const actions = {
   start, practice:startPractice, solo:()=>startPractice(atlas.selected,true),
+  echo:()=>startPractice(atlas.selected,false,false,true),
   strike:()=>startPractice(atlas.selected,false,true), 'leave-practice':leavePractice,
   'buy-life'() { if (game.buyLife()) { if (modalType === 'meta') showMeta(); else if (modalType === 'intermission') showIntermission(); else if (modalType === 'build') showBuild(); else showPause(); } },
   atlas() { launch.hide(); atlas.show(game.meta.unlockedStage); },
@@ -631,14 +633,15 @@ function frame(now) {
 // A link from the visual report selects an existing atlas button. The player
 // still starts the rehearsal, which unlocks audio without touching the run.
 function selectSharedPractice() {
-  const [_,mode,index]=/^#(solo|golpe|treino)-(\d{1,2})$/.exec(location.hash) || [];
+  const [_,mode,index]=/^#(solo|golpe|treino|eco)-(\d{1,2})$/.exec(location.hash) || [];
   const stage=Number(index);
   if (!stage || stage>CAMPAIGN_LENGTH) return;
   if (mode==='solo' && stageFor(stage).miniboss || mode==='golpe' && stageFor(stage).kind!=='chase') return;
+  if (mode==='eco' && !stageFor(stage).miniboss) return;
   if (fatal || game.phase!=='menu' || modalType || intro.active) return;
   launch.hide();
   atlas.show(stage);
-  const action={golpe:'strike',solo:'solo',treino:'practice'}[mode];
+  const action={golpe:'strike',solo:'solo',treino:'practice',eco:'echo'}[mode];
   atlas.root.querySelector('[data-action="'+action+'"]')?.focus({preventScroll:true});
   atlas.root.querySelector('[data-world][aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
 }

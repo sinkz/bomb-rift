@@ -207,7 +207,7 @@ test('restoring the rig before each mixer step removes every additive flight ges
 });
 const advance = (actor, seconds, options = {}) => { for (let t = 0; t < seconds - 1e-7; t += 1 / 120) actor.update(Math.min(1 / 120, seconds - t), options); };
 
-test('only the six bosses use Blender models; hero, enemies and miniboss stay procedural', () => {
+test('a legacy six-model library keeps the procedural fallbacks for every missing character', () => {
   const factory = { bossModels: library, enemyModels: new Map(), mergeModel: ArenaScene.prototype.mergeModel };
   const player = ArenaScene.prototype.makePlayer.call(factory);
   assert(!player.userData.actor); assert(player.children.every(o => !o.isSkinnedMesh));

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { CHAMPION_KEYS, CHAMPIONS } from './champions.js';
 
 const definitions = {
   morthos: { height: 2.40, width: 1.95, movement: 'Walk', attack: 'BellSlam' },
@@ -26,6 +27,11 @@ const impactColor = new THREE.Color(0xffedd0);
 const onStage = name => name === 'Solo' || name === 'Strike';
 const loading = new WeakMap();
 export const bossKeyFor = world => ({ ruins: 'morthos', forge: 'vulkar', abyss: 'nyxara', garden: 'briarok', storm: 'fulgra', frost: 'nivor' }[world] || world);
+export const rivalKeyFor = (world,mini) => mini ? CHAMPION_KEYS[world] : bossKeyFor(world);
+for (const [world,key] of Object.entries(CHAMPION_KEYS)) {
+  definitions[key]={height:2.28,width:2.35,movement:'Walk',attack:'Attack',champion:true};
+  gestures[key]={...gestures[bossKeyFor(world)],tint:CHAMPIONS[world].core};
+}
 export function loadBossLibrary(sources, keys = Object.keys(sources)) {
   if (!loading.has(sources)) {
     loading.set(sources, { library: new BossLibrary(new Map()), pending: new Map(), loader: new GLTFLoader() });
@@ -69,7 +75,8 @@ export class BossActor {
     }));
     this.clips.set('Hit', this.clips.get('Hurt'));
     this.clips.set('Enrage', this.clips.get('Stagger'));
-    this.native = this.clips.has('Strike') && this.clips.has('Solo');
+    this.champion = !!definition.champion;
+    this.native = this.champion || this.clips.has('Strike') && this.clips.has('Solo');
     if (this.native) {
       this.definition = { ...definition, attack: 'Attack' };
       this.clips.set('Spawn', this.clips.get('Entrance'));
@@ -126,13 +133,13 @@ export class BossActor {
     this.shot = { name, remaining: seconds, priority, hold, next };
     return true;
   }
-  prepare(seconds, signature = false, strike = false) {
+  prepare(seconds, signature = false, strike = false, gesture = null) {
     if (!this.definition.attack) return;
     if (this.native) {
-      const name = strike ? 'Strike' : 'Attack';
+      const name = strike ? 'Strike' : this.clips.has(gesture) ? gesture : 'Attack';
       if (this.play(name, { duration: seconds, priority: 75 })) {
         this.windup = Math.max(.01, seconds);
-        this.contact = strike ? 1 : this.clips.get('Attack').duration * .55;
+        this.contact = strike ? 1 : this.clips.get(name).duration * .55;
         this.signature = signature;
       }
       return;
@@ -175,8 +182,8 @@ export class BossActor {
   update(dt, { moving = false, slow = false, casting = false, castTimer, recovery = 0,
     hitFlash = 0, exposed = false, reducedMotion = false, solo = null, escape = null } = {}) {
     this.instrument?.restore();
-    const exiting = this.native && escape != null;
-    const concert = this.native && !!solo && !this.shot?.hold;
+    const exiting = this.native && !this.champion && escape != null;
+    const concert = this.native && !this.champion && !!solo && !this.shot?.hold;
     if (exiting || (solo && !this.shot?.hold)) {
       this.windup = this.impactTime = this.walkHold = 0;
       this.shot = null;

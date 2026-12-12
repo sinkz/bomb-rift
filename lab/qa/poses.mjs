@@ -3,7 +3,9 @@
 import { readFile,writeFile,mkdir } from 'node:fs/promises';
 import { strict as assert } from 'node:assert';
 import { Vector3,Matrix4 } from 'three';
-import { loadSculpture } from '../actors.js';
+import { loadSculpture, nativeFigure } from '../actors.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { CHAMPION_KEYS } from '../../src/champions.js';
 import { cast,takes,duration,arenaOnly } from '../catalog.js';
 
 const argv=process.argv.slice(2);
@@ -89,13 +91,16 @@ function supportPoints(){
 }
 const vector=new Vector3();
 await mkdir(out,{recursive:true});
-for(const {key,index} of cast){
+const roster=side==='minis'?Object.values(CHAMPION_KEYS).map(key=>({key})):cast;
+for(const {key,index} of roster){
   if(option('--key',key)!==key)continue;
-  const figure=side==='js'?(await import('../three/index.js')).makeFigure(index):await loadSculpture(index,side,bytes);
+  const asset=side==='minis'?await new GLTFLoader().parseAsync(await bytes('src/assets/cast/'+key+'.glb'),''):null;
+  const figure=asset?nativeFigure(asset):side==='js'?(await import('../three/index.js')).makeFigure(index):await loadSculpture(index,side,bytes);
   const root=figure.root;
   const group=spec[key]={};
   envelopes[key]={};
-  for(const {id,time} of takes){
+  const clips=asset?asset.animations.map(a=>({id:a.name,time:a.duration})):takes;
+  for(const {id,time} of clips){
     if(side==='old'&&arenaOnly(id))continue;
     if(option('--clip',id)!==id)continue;
     // Capture the geometry of the transient strike flourishes at impact.

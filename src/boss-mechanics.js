@@ -188,8 +188,9 @@ export function safeHouses(game, cells, duration) {
   // Chao aceso nao e refugio: uma casa em brasa e tao fatal quanto uma marcada.
   return playerReach(game, escapeSteps(game, duration)).filter(c => !danger.has(`${c.x},${c.z}`) && !game.harmful?.(c.x, c.z));
 }
-export function carveSafeHouse(game, cells, duration) {
+export function carveSafeHouse(game, cells, duration, lingering = null) {
   const live = game.warnings.filter(w => w.damage !== 0 && w.timer > 0);
+  if (lingering) live.push(lingering);
   const deadline = live.reduce((time, w) => w.cells.some(c => c.x === game.player.x && c.z === game.player.z) ? Math.min(time, w.timer) : time, duration);
   const reach = playerReach(game, escapeSteps(game, deadline)), danger = new Set(cells.map(c => `${c.x},${c.z}`));
   // Marks already on the floor count as danger too: two overlapping patterns

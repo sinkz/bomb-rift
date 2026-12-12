@@ -21,6 +21,12 @@ def matrix(values):
 
 
 def wanted(a, b, solo):
+    # The bell and wrist rotor stay attached to their own gauntlet.
+    # Include contacts between opposite arms and with the shoulders, face,
+    # boots, chest, fins and all articulated parts of the headpiece.
+    for part, other in ((a,b),(b,a)):
+        if part.startswith(('Fist','Elbow','Rotor')):
+            return not (other.startswith(('Fist','Elbow','Shoulder','Clapper','Rotor')) and part[-1]==other[-1])
     # The colored facets on the drums are fixed to their own shells.
     if a.startswith('Rind'+b[-1]) and b.startswith('BloomTom') or b.startswith('Rind'+a[-1]) and a.startswith('BloomTom'):
         return False
@@ -28,7 +34,7 @@ def wanted(a, b, solo):
         if 'Wand' in (a,b):
             return 'HandL' not in (a,b)
         for part,other in ((a,b),(b,a)):
-            if part.startswith(('Hand','Forearm')):
+            if part.startswith(('HandL','HandR','Forearm')):
                 return not (other.startswith(('Hand','Arm','Forearm')) and part[-1]==other[-1])
         return False
     if props.match(a) and props.match(b) and {props.match(a)[1], props.match(b)[1]} in mounts:
@@ -57,6 +63,11 @@ def check(path):
     max_gap = 0
     cache, meshes, clouds, bounds = {}, {}, {}, {}
     contacts, connections = [], []
+    if 'FistL' in parts:
+        for side in ('L','R'):
+            connections.extend([('Shoulder'+side,'Elbow'+side),('Elbow'+side,'Fist'+side)])
+        if 'BellLoop' in parts:
+            connections.append(('Head','BellLoop'))
     if solo:
         for side in ('L','R'):
             palm='Grip'+side
@@ -117,9 +128,9 @@ def check(path):
                 max_gap=max(max_gap,closest)
                 if closest>.009:
                     error(('gap',hand,target),frame)
-            for a,b in connections:
-                if not meshes[a].overlap(meshes[b]):
-                    error(('detached',a,b),frame)
+        for a,b in connections:
+            if not meshes[a].overlap(meshes[b]):
+                error(('detached',a,b),frame)
     if failures or solo:
         print(path.stem,len(data['frames']),'max gap',round(max_gap,5),'issues',len(failures),flush=True)
         for rule, info in failures.items():
