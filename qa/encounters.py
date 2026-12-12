@@ -124,14 +124,14 @@ def study(page, all_models=False):
             count++;
           }
         }
-        if(count!==44) throw Error('missing pages');
+        if(count!==56) throw Error('missing pages');
       } finally {book.render.render=draw}
     }""")
     page.locator('button[data-family="2"]').click()
     page.locator('[data-page-id="19"]').click()
     page.wait_for_function("d.bestiary().actor?.key==='nivor'")
     page.locator('[data-study-solo]').click()
-    page.wait_for_function("d.bestiary().actor.instrument?.active && d.sound.solos.voice?.world==='frost'")
+    page.wait_for_function("d.bestiary().actor.native && d.bestiary().actor.current?.getClip().name==='Solo' && d.sound.solos.voice?.world==='frost'")
     assert page.evaluate("d.sound.inspect().bpm===128 && d.bestiary().moves[d.bestiary().pattern].solo")
     page.locator('[data-demo]').click()
     page.wait_for_function("!d.bestiary().soloMusic && !d.sound.solos.voice")

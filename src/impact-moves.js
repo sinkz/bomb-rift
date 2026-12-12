@@ -81,14 +81,15 @@ export function breakBarriers(g,cells) {
 
 // Only block faces adjacent to the warned strike can break. They are signalled
 // separately. A newly open tile never becomes an extra damage tile on impact.
-export function armImpact(g, caster, w, { jump = false, hammer = false } = {}) {
+export function armImpact(g, caster, w, { jump = false, hammer = false, landing = null } = {}) {
   const style = vaults[g.biome.id];
   const vault = jump || w.move === style.move;
   if (!vault && !hammer && !w.signature) return;
   let center = point(caster);
   if (vault) {
     const candidates = w.cells.filter(c => !g.tile(c.x,c.z) && !g.occupied(c.x,c.z,caster) && !g.harmful(c.x,c.z));
-    const target = candidates.sort((a,b) => distance(a,g.player)-distance(b,g.player))[0];
+    const target = landing ? candidates.find(c=>same(c,landing))
+      : candidates.sort((a,b) => distance(a,g.player)-distance(b,g.player))[0];
     if (!target) return;
     center = point(target);
     w.landing = center;

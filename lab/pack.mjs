@@ -17,7 +17,10 @@ const files={};
 for(const {key,index} of cast){
   const portrait='lab/portraits/'+key+'.webp';
   files[portrait]=await uri(portrait);
-  files[musicPath(index)]=await uri(musicPath(index));
+  for(const id of ['Solo','Strike','Escape']){
+    const track=musicPath(index,id);
+    files[track]=await uri(track);
+  }
   for(const old of [false,true]){
     const file=modelPath(index,old);
     const buffer=await read((old?'public/':'')+file);

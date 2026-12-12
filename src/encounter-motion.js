@@ -100,11 +100,11 @@ export function animateEncounter(scene,obj,entity,warning,dt) {
     if (u===1) delete local.rebound;
   }
   const warningPose=flightPose(warning);
-  if (soft) { local.airborne=false; return; }
+  if (soft) { local.airborne=false; delete local.returning; return; }
   const group=actor?.pose || obj;
   const recoil=Math.sin(pi*landing**3);
   let squash=.18*recoil;
-  if (actor) accentFlight(actor,warning?.slam?.kind,warningPose,recoil);
+  if (actor && !actor.native) accentFlight(actor,warning?.slam?.kind,warningPose,recoil);
   if (drop>0) {
     const t=clamp(local.drop/.52);
     obj.position.y+=t*t*4.65;
@@ -138,6 +138,18 @@ export function animateEncounter(scene,obj,entity,warning,dt) {
       }
     }
     squash+=.17*push-.085*peak;
+  } else if (local.returning) {
+    // The threshold can be crossed during a long jump. Ease the visible
+    // figure into the mouth of its portal without moving any damage cells.
+    const {start,tilt,turn}=local.returning;
+    const gate=scene.game.transition;
+    const u=gate?.kind==='flee' ? clamp((gate.duration-gate.timer)/.46) : 1;
+    const [px,pz]=scene.at(entity.x,entity.z);
+    const k=smooth(u);
+    obj.position.set(THREE.MathUtils.lerp(start.x,px,k),start.y*(1-u*u),THREE.MathUtils.lerp(start.z,pz,k));
+    group.rotation.x+=tilt*(1-k);
+    group.rotation.y+=turn*(1-k);
+    if (u>=1) delete local.returning;
   } else if (local.airborne) {
     // Breaking an anchor cancels the jump as well as its hit.
     const [px,pz]=scene.at(entity.x,entity.z);
@@ -157,6 +169,16 @@ export function animateEncounter(scene,obj,entity,warning,dt) {
 export function poseEvent(scene,event) {
   const obj=scene.objects.get(event.id || scene.game.finale?.id);
   if (!obj) return;
+  if (event.type==='bossFlee') {
+    const local=obj.userData;
+    if (!scene.reducedMotion && (local.airborne || local.rebound)) {
+      const {x,y}=(local.actor?.pose || obj).rotation;
+      local.returning={start:obj.position.clone(),tilt:x,turn:Math.atan2(Math.sin(y),Math.cos(y))};
+    }
+    local.airborne=false;
+    local.touchdown=0;
+    delete local.rebound;
+  }
   if (event.type==='slamLanded' || event.type==='bossTeleport') {
     const [px,pz]=scene.at(event.x,event.z);
     obj.position.set(px,0,pz);
@@ -169,7 +191,7 @@ export function poseEvent(scene,event) {
       if (back>0 && back<=2) obj.userData.rebound={x,z,px,pz};
     }
   }
-  if (event.type==='boss' || event.type==='champion') obj.userData.drop=.52;
+  if ((event.type==='boss' || event.type==='champion') && !obj.userData.actor?.native) obj.userData.drop=.52;
 }
 
 // Keep the animated pieces after gameplay removes the champion. Its arms and

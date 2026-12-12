@@ -87,3 +87,19 @@ BOTTOM MIDDLE: storm dynamo sentinel, yellow brass and dark cobalt mechanical pl
 BOTTOM RIGHT: broad ice sentinel with sharp tousled pale icy turquoise crystal crown and big chipped glacial pauldrons, dark blue stone arms, white glowing eyes and snow-colored gemstone.
 Every character fills roughly 88 percent of its own equal-sized cell. Six characters only, each silhouette wholly contained inside its square.
 ```
+
+### Seis emblemas de habilidades
+
+O atlas [skill-crests.webp](../src/assets/overdrive/skill-crests.webp) reúne as quatro raras e as duas épicas em uma grade de três colunas por duas linhas. A arte foi gerada com o ImageGen em fundo transparente e convertida para WebP. As partículas, os reflexos e as faíscas de revelação são animados no jogo.
+
+```text
+Use case: stylized-concept. Create ONE production game texture atlas, landscape 1536 by 1024 pixels. One regular 3-column and 2-row tightly aligned sprite sheet of six very legible elemental emblems, each tile transparent, for an original energetic fantasy arcade roguelike. This is a single atlas that must work as-is in a game. Three icons across and two icons down. Imagine six invisible equally sized square slots. Position each emblem EXACTLY in the middle of its own slot, with an ample transparent gutter of at least 13% around each emblem (including its highlights and sparks). They all have similar scale, mass, polish and detail.
+Crafted premium retro pixel art as if hand drawn on a 48x48 pixel grid per emblem, clean fat stair-stepped deep ink navy outlines, chromatic inner outlines, rich chunky clusters of saturated jewel-tone pixels, faceted crystal highlights, dark colored shadows, three-four tones per material and small pure white glints at key edges, arcade fantasy loot style, glints as white diamond stars in a few pixels. Each icon should be a single large powerful bold graphic silhouette easy to see at a very small size on a dark background; no textures or gradients outside the silhouettes. No text, no letters, no numbers, no names, no logos, absolutely no grid lines or squares, no medallion frames, no UI buttons, no ground or shadows below. Transparent background.
+Order in the atlas:
+TOP LEFT at x16.67% y25%, an electric arc ability, one huge jagged golden yellow lightning bolt crackling with vivid azure sparks and small electric branching arcs.
+TOP CENTER at x50% y25%, a winter ability, a single ice-blue faceted snowflake crystal with six thick spiky branches, turquoise and cool blue core.
+TOP RIGHT at x83.33% y25%, a faceted mint green crystal heater shield with an emerald diamond at center, elegant bright silver raised rim.
+BOTTOM LEFT at x16.67% y75%, the comet dash ability, a single brilliant turquoise four-pointed star in motion with long streaming cyan flame trails extending to its upper right, very dynamic.
+BOTTOM CENTER at x50% y75%, the vampiric pact ability, a large glossy ruby-red drop gem with a pair of small dark plum bat wings, two tiny white fangs.
+BOTTOM RIGHT at x83.33% y75%, an explosive rose made of brilliant coral red and orange shards, gold sparks at its molten yellow core, four sharp petals bursting out diagonally in an X. Clearly a blossoming fiery crystal rose seen from the front. Only one emblem per cell. Consistent 2D pixel art style across the entire atlas.
+```

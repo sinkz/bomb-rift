@@ -14,9 +14,21 @@ import { setText, setHTML } from './i18n.js';
 import { SOLOS, soloPose, barTime } from './solo-score.js';
 import { SoundWaves } from './solo-fx.js';
 import { recitalBounds } from './stage-rig.js';
+import { InstrumentTrails } from './instrument-trails.js';
 
 const offStage = new THREE.Vector3(100,0,100);
 const origin = {x:0,z:0};
+
+// Depth of the horizontal centre and enclosing radius in GLB units.
+// Measured from the skinned Solo and Strike vertices at 60 samples/second.
+const nativeFit = {
+  morthos: {solo:[1.32,2.51],strike:[1.11,3.05]},
+  vulkar:  {solo:[ .08,3.09],strike:[ .14,3.85]},
+  nyxara:  {solo:[ .12,2.05],strike:[1.14,2.78]},
+  briarok: {solo:[ .61,2.97],strike:[ .81,3.46]},
+  fulgra:  {solo:[ .49,3.31],strike:[ .24,4.04]},
+  nivor:   {solo:[ .72,3.19],strike:[ .40,4.02]},
+};
 
 // Study poses use the actual joints, clips and spell batches. This little
 // stage holds no references to live combatants or to the simulation clock.
@@ -35,8 +47,9 @@ export class Bestiary extends Turntable {
     this.scene.add(this.pivot);
     this.field=new SpellField(this.pivot);
     this.waves=new SoundWaves(this.pivot);
+    this.trails=new InstrumentTrails(this.scene);
     this.objects=new Map();
-    this.game={width:1,height:1,enemies:[]};
+    this.game={width:1,height:1,enemies:[],bombs:[],player:{...origin,fuse:2.1,capacity:1}};
     this.at=(x,z)=>[x,z];
   }
   mount(root,soft,highQuality,showIntro,practice) {
@@ -61,12 +74,17 @@ export class Bestiary extends Turntable {
         if (this.soloMusic) this.technique(this.pattern);
         showIntro(this.entry.stage);
       }
-      if ('studyTrial' in d && practice) practice(this.entry.stage.number,!!this.moves[this.pattern].solo);
+      if ('studyTrial' in d && practice) {
+        const skill=this.moves[this.pattern];
+        const strike=!!(skill.strike || skill.pursuit);
+        practice(this.entry.stage.number-Number(strike),!!skill.solo,strike);
+      }
     };
     this.show(this.page);
   }
   clear() {
     this.ticket++;
+    this.trails?.clear();
     this.actor?.dispose();
     this.skin?.dispose();
     this.puppet?.removeFromParent();
@@ -81,6 +99,7 @@ export class Bestiary extends Turntable {
     this.clear();
     this.page=this.selected[e.family]=n;
     this.entry=e;
+    if (this.game) this.game.biome=e.stage?.world;
     this.angle=this.goal=this.front;
     const root=this.root;
     root.style.setProperty('--swatch',e.color);
@@ -110,6 +129,7 @@ export class Bestiary extends Turntable {
     if (e.type==='boss') {
       setText(soloButton.querySelector('span'),'Solo · '+SOLOS[e.world].bpm+' BPM');
       if (this.sound.musicEnabled) this.sound.solos?.load(e.world);
+      if (this.sound.enabled) this.sound.instruments?.load(e.world);
     }
     root.querySelector('[data-demo]').removeAttribute('aria-disabled');
     root.classList.remove('ready');
@@ -142,6 +162,7 @@ export class Bestiary extends Turntable {
   }
   technique(n) {
     const {moves,root}=this;
+    this.trails?.clear();
     const i=this.pattern=(n+moves.length)%moves.length;
     const move=moves[i];
     this.soloMusic=null;
@@ -215,12 +236,15 @@ export class Bestiary extends Turntable {
       move.after=skill.after?.map(local);
       const radius=Math.max(1,...move.cells.map(c=>Math.hypot(c.x,c.z)));
       move.spread=Math.min(1,(mini?1.62:2.32)/radius);
-      move.slam={kind:elements[world].kind,from:origin,to:origin,jump:false,flight:.58,height:mini?1.31:.34};
-      this.actor?.prepare(duration,!!skill.signature);
+      if (skill.strike) move.strike=true;
+      else move.slam={kind:elements[world].kind,from:origin,to:origin,jump:!!skill.pursuit,
+        flight:skill.pursuit ? .77 : .58,height:mini ? 1.31 : skill.pursuit ? .81 : .34};
+      this.actor?.prepare(duration,!!skill.signature,!!skill.strike);
       this.root.dataset.wave='windup';
     }
     this.demo=move;
-    this.sound.play(type==='oracle'?'enemyMend':'enemyCast',{world,entityType:type,champion:!!world});
+    if (move.strike) this.sound.play('warning',{move:'touch',world,strike:true});
+    else this.sound.play(type==='oracle'?'enemyMend':'enemyCast',{world,entityType:type,champion:!!world});
     this.root.querySelector('[data-demo]').setAttribute('aria-disabled','true');
   }
   playSolo(dt) {
@@ -239,7 +263,8 @@ export class Bestiary extends Turntable {
     const {actor,pivot}=this;
     let scale=Math.min(this.fit,1.34/(actor?.root.userData.labelHeight || 4));
     if (actor) {
-      const {depth,radius}=recitalBounds[actor.key];
+      const legacy=recitalBounds[actor.key];
+      const [depth,radius]=actor.native?nativeFit[actor.key].solo:[legacy.depth,legacy.radius];
       const unit=actor.root.scale.x*actor.model.scale.x;
       scale=Math.min(scale,(this.camera.right-.035)/(unit*radius));
       // The front lip of Fulgra's decks sits below her feet in projection.
@@ -275,7 +300,7 @@ export class Bestiary extends Turntable {
         if (world) {
           puppet.userData.touchdown=.42;
           this.root.dataset.wave='first';
-          this.sound.play('slamLanded',{world,kind:elements[world].kind});
+          this.sound.play(demo.strike?'instrumentHit':'slamLanded',{world,kind:elements[world].kind});
         } else {
           puppet.userData.strike=.44;
           this.sound.play(type==='weaver'?'webBurst':type==='oracle'?'enemyHeal':type==='ember'?'enemyCharge':'enemyExplosion',{entityType:type});
@@ -287,8 +312,15 @@ export class Bestiary extends Turntable {
     // projectile's arc. The feet stay pinned and the arena is unaffected.
     const pose=demo && !this.soft ? THREE.MathUtils.smoothstep(
       Math.min(demo.duration-demo.timer,demo.timer+.86),0,.38) : 0;
-    const margin=type==='sentinel'?.21:type==='boss'?.092:type==='ember'?.23:.16;
-    const scale=this.fit*(1-margin*pose);
+    const margin=type==='sentinel' ? .21 : demo?.slam?.jump ? .23 :
+      type==='boss' ? .092 : type==='ember' ? .23 : .16;
+    let scale=this.fit*(1-margin*pose);
+    if (demo?.strike && actor?.native && (cast || demo.timer>-.6)) {
+      const [depth,radius]=nativeFit[actor.key].strike;
+      const unit=actor.root.scale.x*actor.model.scale.x;
+      scale=Math.min(scale,(this.camera.right-.05)/(unit*radius));
+      this.pivot.position.set(-Math.sin(this.angle)*depth*unit*scale,.048,0);
+    }
     this.pivot.scale.setScalar(scale);
     field.group.scale.y=type==='spore'?.54:type==='weaver'||type==='wisp'?.75:1;
     field.group.scale.x=field.group.scale.z=type==='weaver'?.76:1;
@@ -327,6 +359,7 @@ export class Bestiary extends Turntable {
         contactBurst(field,type,0,0,-demo.timer);
       }
     }
+    this.trails.frame(this,demo?.strike ? actor : null,null,dt);
     if (demo && demo.timer <= (demo.after ? -1.19 : -.87)) {
       this.demo=null;
       this.root.removeAttribute('data-wave');

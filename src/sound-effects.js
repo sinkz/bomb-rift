@@ -1,7 +1,7 @@
 import { Voices, hz } from './sound-kit.js';
 import { THEMES } from './music.js';
 import { perfectNearby } from './frenzy.js';
-import { SOLOS } from './solo-score.js';
+import { SOLOS, CHANGES } from './solo-score.js';
 
 // The same interval and resonator recur in the atlas, the arrival, each attack
 // and the falling guardian. Noise cutoff gives each impact a different material.
@@ -95,7 +95,17 @@ export class Effects {
       case 'start': case 'nextRound':
         noise(230, 3200, .48, .27, 0, .15);
         chord('glass', root + 12, [0,7,12,15], .078, .48, .38); break;
-      case 'upgrade': chord('glass', root + 12, [0,7,12], .095, .42, .34); break;
+      case 'upgrade': {
+        const rank = event.rank || 0, hit = .19 + (event.order || 0) * .085;
+        chord('glass', root + 12, [0,7,12], .083, .38, .3);
+        if (rank) {
+          noise(900, 7500, hit, .16, 0, hit * .74);
+          chord('glass', root + 24, [7,12,15,19].slice(0, rank + 1), .061, .44 + rank * .05, .29, hit);
+        }
+        if (rank >= 2) chord('bronze', root + 12, [0,12], .012, .55, .3, hit);
+        if (rank === 3) chord('strings', root + 12, [0,7,15], .043, 1.12, .31, hit);
+        break;
+      }
       case 'skill': chord('wood', root + 24, [0,7,12], .058, .255, .35); break;
       case 'synergy': case 'oath':
         chord('glass', root + 24, [3,7,10,15], .079, .51, .34, .17); break;
@@ -245,7 +255,7 @@ export class Effects {
         noise(470,4900,.29,.23,0,.045);
         break;
       case 'soloImpact': {
-        const note=SOLOS[key]?.key || root;
+        const note=(SOLOS[key]?.key || root)+(CHANGES[key]?.[event.bar+1] || 0);
         if (event.reflected) {
           chord('glass',note+24,[0,7,12,19],.056,.47,.42);
           sweep('pulse',337,84,.31,.36);
@@ -259,6 +269,12 @@ export class Effects {
       }
       case 'warning':
         if (!event.move || event.signature || event.solo || event.move === 'throw') break;
+        if (event.strike) {
+          const eighth=30/SOLOS[key].bpm;
+          chord(guardian.voice,root+12,[0,7,12],eighth,.27,.32);
+          noise(185,guardian.cutoff*.82,.42,.13,0,.28);
+          break;
+        }
         if (charges.has(event.move)) sweep(guardian.voice, 650, 146, .42, .43);
         else chord(guardian.voice, root + 24, event.combo ? [7,7,12] : rings.has(event.move) ? [7,0] : [0,7], .09, .29, .42);
         break;
@@ -267,7 +283,13 @@ export class Effects {
         call(.43, .09, .47, 24);
         sweep('bass', 78, 298, .67, .54, 0, .19); break;
       case 'bossThrow': sweep('reed', 240, 692, .51, .36, 0, .046); break;
+      case 'instrumentHit': call(.54,.043,.56); break;
       case 'bossImpact':
+        if (event.strike) {
+          this.duck(.62,.142);
+          thump(.48,.25); noise(guardian.cutoff,168,.14,.31);
+          break;
+        }
         if (at - this.last.get('slamLanded') < .055) break;
         thump(.79, .36); noise(guardian.cutoff * variant, 140, .45, .8);
         sweep(guardian.voice, hz(root + 19), hz(root), .39, .49); break;
@@ -278,7 +300,10 @@ export class Effects {
       case 'anchorBroken':
         this.duck(.47, .33); noise(7200, 1550, .4, .46);
         chord('glass', root + 24, [0,7,12,19], .052, .54, .44); break;
-      case 'bossFlee': call(.43, .19, .82); sweep('reed', 395, 66, 1.64, .39); break;
+      case 'bossFlee':
+        call(.18,.117,.51); sweep('reed',395,66,1.03,.19);
+        sweep('sine',hz(root+7),hz(root+19),.56,.17,2.34,.27);
+        chord(guardian.voice,root+24,[7,0],.095,.25,.22,2.61); break;
       case 'miniDefeated': if (!event.champion) chord('glass', root + 12, [7,12,19], .085, .54, .38); break;
       case 'bossDefeated': case 'bossRouted': case 'championDefeated': {
         const slain = name === 'bossDefeated';

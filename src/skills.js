@@ -24,6 +24,27 @@ export const SKILLS = [
 
 export const skillById = id => SKILLS.find(s => s.id === id);
 
+// Rarity weights only the first discovery. A build that has already started
+// keeps its upgrade odds and the oath, rescue and partner slots stay guaranteed.
+const discovery = { chain: 1, frost: 1, ward: 1, afterglow: 1, vampire: 2, shrapnel: 2 };
+const weights = [8, 6, 3];
+export function offerRank(game, skill) {
+  const level = game.skillLevels[skill.id] || 0;
+  const target = oathEffect(game, skill.id) === 'swear' ? NIVEL_JURADO : despertaEm(game, skill.id);
+  if (skill.mastery && level === target - 1) return 3;
+  return discovery[skill.id] || 0;
+}
+
+function discover(game, choices) {
+  const weight = s => weights[game.skillLevels[s.id] ? 0 : discovery[s.id] || 0];
+  let roll = game.random() * choices.reduce((total, skill) => total + weight(skill), 0);
+  for (const skill of choices) {
+    roll -= weight(skill);
+    if (roll < 0) return skill;
+  }
+  return choices.at(-1);
+}
+
 // Each card has exactly one partner. One pick can complete one pair, so the
 // preview on the card always describes the entire bonus it will unlock.
 export const SYNERGIES = [
@@ -72,7 +93,7 @@ export function draftSkills(game, reroll = false) {
     if (owned.length) take(pick(owned.flatMap(s => Array(game.skillLevels[s.id]).fill(s))));
     else {
       const starters = pool().filter(s => attack.has(s.id));
-      if (starters.length) take(pick(starters));
+      if (starters.length) take(discover(game, starters));
     }
   }
   if (game.player.hp <= game.player.maxHp * .35 && !hand.some(s => rescue.has(s.id))) {
@@ -87,7 +108,7 @@ export function draftSkills(game, reroll = false) {
     const diverse = candidates.filter(s => !hand.some(card => card.branch === s.branch));
     // A wildcard may share a branch. Otherwise a guaranteed shield or heal
     // at low health would make the drain card impossible to discover.
-    take(pick(hand.length === 2 ? [...diverse, ...candidates] : diverse.length ? diverse : candidates));
+    take(discover(game, hand.length === 2 ? [...diverse, ...candidates] : diverse.length ? diverse : candidates));
   }
   return hand;
 }

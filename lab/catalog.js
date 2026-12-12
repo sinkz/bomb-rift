@@ -29,11 +29,25 @@ export function phrasing(index,u){
 export const takes = [
   ['Idle','Repouso',2.8],['Walk','Movimento',1.2],['Entrance','Entrada',1.68],
   ['Attack','Ataque',1.9],['Hurt','Dano',.82],['Stagger','Atordoado',2.4],
-  ['Death','Derrota',1.8],['Solo','Solo',0]
+  ['Death','Derrota',1.8],['Solo','Solo',0],
+  ['Strike','Golpe',1.6],['Escape','Fuga',3.2]
 ].map(([id,label,time])=>({id,label,time}));
+export const hasInstrument=id=>id==='Solo'||id==='Strike';
+export const arenaOnly=id=>id==='Strike'||id==='Escape';
+export const contactTime=1;
 export const duration=(id,i)=>id==='Solo'?960/cast[i].bpm:takes.find(a=>a.id===id).time;
+export function frameCount(id,i){
+  const seconds=duration(id,i);
+  if(id==='Solo')return 64*Math.ceil(seconds*60/64);
+  return Math.ceil(seconds*(arenaOnly(id)?60:36));
+}
 export const modelPath=(i,old=false)=>{
   const {key}=cast[i];
   return old?'guardian-review/'+key+'-manual-'+(i?'v1':'v2')+'.glb':'lab/models/'+key+'.glb';
 };
-export const musicPath=i=>'src/assets/solos/'+cast[i].world+'.mp3';
+export function musicPath(i,id='Solo'){
+  const world=cast[i].world;
+  if(id==='Strike')return 'src/assets/strikes/'+world+'.mp3';
+  if(id==='Escape')return 'src/assets/voices/pt-exit-'+String(2+3*i).padStart(2,'0')+'.mp3';
+  return id==='Solo'?'src/assets/solos/'+world+'.mp3':null;
+}

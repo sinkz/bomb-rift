@@ -23,6 +23,7 @@ const gestures = {
 };
 const openColor = new THREE.Color(0x67ffcc);
 const impactColor = new THREE.Color(0xffedd0);
+const onStage = name => name === 'Solo' || name === 'Strike';
 const loading = new WeakMap();
 export const bossKeyFor = world => ({ ruins: 'morthos', forge: 'vulkar', abyss: 'nyxara', garden: 'briarok', storm: 'fulgra', frost: 'nivor' }[world] || world);
 export function loadBossLibrary(sources, keys = Object.keys(sources)) {
@@ -68,6 +69,13 @@ export class BossActor {
     }));
     this.clips.set('Hit', this.clips.get('Hurt'));
     this.clips.set('Enrage', this.clips.get('Stagger'));
+    this.native = this.clips.has('Strike') && this.clips.has('Solo');
+    if (this.native) {
+      this.definition = { ...definition, attack: 'Attack' };
+      this.clips.set('Spawn', this.clips.get('Entrance'));
+      this.clips.set('Enrage', this.clips.get('Attack'));
+      this.clips.set('Taunt', this.clips.get('Attack'));
+    }
     this.current = null; this.shot = null; this.motion = 'Idle'; this.slow = false;
     // The atlas and arena share geometry, never their reactive tint.
     this.surfaces = new Map();
@@ -89,6 +97,12 @@ export class BossActor {
     const clip = this.clips.get(name); if (!clip) return false;
     const action = this.mixer.clipAction(clip);
     if (this.current !== action) {
+      // Crossing the concert costume is a cut. Crossfading the scale of
+      // the two sets of arms would briefly expose both sets of fingers.
+      if (this.native && (onStage(name) || onStage(this.current?.getClip().name))) {
+        this.mixer.stopAllAction();
+        this.current = null;
+      }
       const previous = this.current;
       // Reusing one-shot actions must restore their weight after a previous fade.
       action.stopFading().stopWarping().reset().setEffectiveWeight(1).setEffectiveTimeScale(timeScale);
@@ -112,8 +126,17 @@ export class BossActor {
     this.shot = { name, remaining: seconds, priority, hold, next };
     return true;
   }
-  prepare(seconds, signature = false) {
+  prepare(seconds, signature = false, strike = false) {
     if (!this.definition.attack) return;
+    if (this.native) {
+      const name = strike ? 'Strike' : 'Attack';
+      if (this.play(name, { duration: seconds, priority: 75 })) {
+        this.windup = Math.max(.01, seconds);
+        this.contact = strike ? 1 : this.clips.get('Attack').duration * .55;
+        this.signature = signature;
+      }
+      return;
+    }
     // Imported attacks contact the ground 125ms into the release.
     if (this.play('Windup', { duration: Math.max(.05, seconds - .125), priority: 75, next: this.definition.attack })) {
       this.windup = seconds;
@@ -121,6 +144,15 @@ export class BossActor {
     }
   }
   impact() {
+    if (this.native && this.windup && this.shot?.priority === 75) {
+      const action=this.current, clip=action.getClip();
+      const seconds=clip.name==='Strike' ? .6 : .48;
+      action.paused=false;
+      action.time=this.contact;
+      action.setEffectiveTimeScale((clip.duration-this.contact)/seconds);
+      this.shot.remaining=seconds;
+      this.mixer.update(0);
+    }
     // Catch up to contact if a render stall skipped the handoff.
     if (this.shot?.name === 'Windup' && this.play(this.definition.attack, { priority: 75 })) {
       this.current.time = .125 * this.current.getEffectiveTimeScale();
@@ -141,9 +173,11 @@ export class BossActor {
     this.play('Enrage', { priority: 70, duration: .84 });
   }
   update(dt, { moving = false, slow = false, casting = false, castTimer, recovery = 0,
-    hitFlash = 0, exposed = false, reducedMotion = false, solo = null } = {}) {
+    hitFlash = 0, exposed = false, reducedMotion = false, solo = null, escape = null } = {}) {
     this.instrument?.restore();
-    if (solo && !this.shot?.hold) {
+    const exiting = this.native && escape != null;
+    const concert = this.native && !!solo && !this.shot?.hold;
+    if (exiting || (solo && !this.shot?.hold)) {
       this.windup = this.impactTime = this.walkHold = 0;
       this.shot = null;
       moving = false;
@@ -154,9 +188,21 @@ export class BossActor {
     this.motion = !reducedMotion && (moving || this.walkHold > 0) ? this.definition.movement : 'Idle';
     this.slow = slow;
     const walkSpeed = slow && this.motion !== 'Idle' ? 1 / 1.8 : 1;
-    if (!this.shot) this.transition(this.motion, true, walkSpeed);
-    // Pass the unused part of a long frame to the release, too.
-    if (this.shot && !this.shot.hold && dt >= this.shot.remaining - 1e-7) {
+    // For the native rig, read the very same time as the warning mask and
+    // the four-bar audio. Neither hit-stop nor a slow frame can add drift.
+    if (concert || exiting) {
+      this.transition(exiting ? 'Escape' : 'Solo', false, 0, exiting ? .064 : 0);
+      const duration=this.current.getClip().duration;
+      this.current.time=exiting ? (reducedMotion ? (escape < .75 ? 0 : duration) : escape*duration)
+        : THREE.MathUtils.clamp(solo.time,0,duration);
+      this.mixer.update(dt);
+    } else if (this.native && this.windup && this.shot?.priority === 75 && casting) {
+      const left = Math.max(0,castTimer ?? this.shot.remaining-dt);
+      this.shot.remaining=left;
+      this.current.setEffectiveTimeScale(0);
+      this.current.time=this.contact * THREE.MathUtils.clamp(1-left/this.windup,0,1);
+      this.mixer.update(dt);
+    } else if (this.shot && !this.shot.hold && dt >= this.shot.remaining - 1e-7) {
       const { next, remaining } = this.shot;
       this.mixer.update(remaining);
       this.shot = null;
@@ -166,6 +212,7 @@ export class BossActor {
       this.mixer.update(rest);
       if (this.shot) this.shot.remaining -= rest;
     } else {
+      if (!this.shot) this.transition(this.motion, true, walkSpeed);
       this.mixer.update(dt);
       if (this.shot && !this.shot.hold) this.shot.remaining -= dt;
     }
@@ -174,9 +221,9 @@ export class BossActor {
     const remaining = this.shot?.name === 'Windup' ? this.shot.remaining + .125 : 0;
     this.charge = casting && this.windup > 0 ? THREE.MathUtils.clamp(1 - (castTimer ?? remaining) / this.windup, 0, 1) : 0;
     const { lean, twist, rise, coil, swing } = this.gesture;
-    const strain = THREE.MathUtils.smoothstep(this.charge, 0, .81) * (this.signature ? 1.22 : 1) * scale;
+    const strain = THREE.MathUtils.smoothstep(this.charge, 0, .81) * (this.signature ? 1.22 : 1) * scale * (this.native ? .16 : 1);
     const hit = this.impactTime / .48 * scale;
-    const recoil = hit * hit - .21 * Math.sin(Math.PI * hit);
+    const recoil = (hit * hit - .21 * Math.sin(Math.PI * hit)) * (this.native ? .28 : 1);
     const rest = Math.min(1, recovery * 3) * (1 - hit) * scale;
     const breath = Math.sin(this.poseTime * 3.1) * .011 * scale;
     const squash = coil * strain + .116 * recoil + rest * .043;

@@ -48,6 +48,7 @@ export function encounterSignal(game) {
     leap = leapCounter(game,cast);
     hint = mode === 'rite' ? 'Rito sem dano' : leap==='short' ? 'Pavio curto!' :
       leap==='wait' ? 'Espere o sinal' : leap && leap!=='full' ? 'Bomba no alvo' : 'Saia da marca';
+    if (cast.strike) hint=cast.breach?'Evite as rachaduras':'Desvie do golpe';
     if (cast.solo) {
       const bar=cast.solo.bar;
       hint=(bar<2?'Onda ':'Mira ')+(bar+1)+'/4';

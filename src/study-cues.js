@@ -1,6 +1,20 @@
 // Counterplay for the moves actually available in the six campaign duels.
 // Link the two translations here so the field book can stay data-driven.
 const notes = {
+  'ruins.strike':['Os dois sinos atingem as pontas. A terceira casa em linha reta fica livre.',
+    'The bells hit both tips. The third tile straight ahead stays clear.'],
+  'forge.strike':['A guitarra varre cinco casas junto a Vulkar. Recue na diagonal quando o arco aparecer.',
+    'The guitar sweeps five tiles near Vulkar. Back away diagonally when the arc appears.'],
+  'abyss.strike':['O leque da harpa se abre em três pontas. Saia da linha central e passe entre as pontas.',
+    'The harp fans out into three prongs. Step off the center line and slip between the prongs.'],
+  'garden.strike':['Os tambores batem em paralelo. Entre no espaço entre eles, bem perto de Briarok.',
+    'The two drums strike in parallel. Slip between them, right next to Briarok.'],
+  'storm.strike':['Os discos giram para todos os lados. Afaste-se três casas antes da descarga.',
+    'The decks spin in every direction. Get three tiles away before the discharge.'],
+  'frost.strike':['Os tubos cobrem toda a segunda fileira. Procure os dois vãos na terceira.',
+    'The pipes cover the entire second row. Look for the two gaps in the third.'],
+  pursuit:['Recuar depressa atrai um salto. Plante uma bomba na marca dourada e vire a esquina. O salto devolve a esquiva se a bomba ainda estiver lá.',
+    'Retreat quickly to bait a leap. Plant on the gold mark and turn a corner. If the bomb is still there at impact, your dash recharges.'],
   toque: ['O sino cai num quadrado de 3 × 3. Deixe uma bomba no centro e saia pela diagonal.',
     'The bell strikes a 3 × 3 square. Leave a bomb in the center and escape diagonally.'],
   cruz: ['A cruz para nas paredes. Dobre uma esquina e prepare a volta.',

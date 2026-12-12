@@ -46,7 +46,7 @@ def wanted(a, b, solo):
 def check(path):
     data = json.loads(path.read_text(encoding='utf8'))
     key, mode = data['key'], data['id']
-    solo = mode == 'Solo'
+    solo = mode in ('Solo', 'Strike')
     parts = {p['name']: p for p in data['parts']}
     assert len(parts) == len(data['parts'])
     joints = [(a, b) for a, b in combinations(parts, 2) if wanted(a, b, solo)]
@@ -130,7 +130,7 @@ def check(path):
 args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 files=sorted(root.glob((args[0] if args else 'cpp-*-Solo')+'.json'))
 if '--costume' in args:
-    files=[p for p in files if not p.stem.endswith('-Solo')]
+    files=[p for p in files if not p.stem.endswith(('-Solo','-Strike'))]
 assert files
 issues=sum(check(p) for p in files if not p.stem.endswith('-bounds'))
 print("Total issues",issues,flush=True)

@@ -47,6 +47,7 @@ function target(f,w,state,t) {
 }
 
 function fractures(f,w,t) {
+  const pressure=clamp(1-w.timer/w.duration);
   for (const p of w.cracks || []) {
     const height=p.tile===2?.856:.949;
     const size=.61+.044*sin(t*7);
@@ -54,6 +55,15 @@ function fractures(f,w,t) {
     f.line(p.x-.03,height,p.z+.081,p.x+.25,height,p.z-.16,.054,0xffe1a1);
     for (const side of [-1,1])
       f.piece('bar',p.x+side*size*.55,height+.054,p.z+.212,.065,.046,.245,0xff8a48,0,side*.52);
+    if (p.tile===1) {
+      const whiteHot=pressure>.78?0xfff3ab:0xff9442;
+      const width=.045+.054*pressure;
+      // Readable from behind the slab and from the fixed high camera.
+      f.polygon(p.x,height+.05,p.z,.612,4,Math.PI/4,width,whiteHot);
+      f.line(p.x-.28,height+.047,p.z-.33,p.x+.13,height+.047,p.z+.405,width,whiteHot);
+      f.line(p.x+.13,height,p.z+.444,p.x-.13,.27,p.z+.444,width,0xff6839);
+      f.piece('gem',p.x+.012,height+.24,p.z,.124,.29,.121,whiteHot,0,t);
+    }
   }
 }
 

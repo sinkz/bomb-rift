@@ -4,7 +4,20 @@ import { getLocale, setHTML, t } from './i18n.js';
 
 const rounds = { hunt:'Minichefe', chase:'Perseguição', duel:'Duelo final' };
 const pad = n => String(n).padStart(2,'0');
-const voiceFile = stage => (getLocale()==='en' ? 'en-' : 'pt-') + pad(stage.index+1);
+const voiceFile = (stage,exit=false) => (getLocale()==='en' ? 'en-' : 'pt-') + (exit?'exit-':'') + pad(stage.index+1);
+const speechBars = 84;
+
+// Read the actual syllables, including their silences. No analyser, timer or
+// animation loop needs to live after the portrait is dismissed.
+export function envelope(buffer) {
+  const data=buffer.getChannelData(0);
+  const step=data.length/speechBars;
+  return Array.from({length:speechBars},(_,i)=>{
+    let sum=0;
+    for (let j=Math.floor(step*i); j<Math.floor(step*(i+1)); j+=4) sum+=data[j]*data[j];
+    return Math.min(1,Math.sqrt(4*sum/step)*3.75);
+  });
+}
 
 export function isIntroduction(event, stage) {
   return event.type === 'champion' || event.type === 'bossEntrance' ||
@@ -26,6 +39,7 @@ export function introMarkup(stage) {
         <h2 id="rival-name">${name}</h2>
         <div class="vs-title">${title}</div>
         <p id="rival-line">“${t(line)}”</p>
+        <canvas class="vs-voice" aria-hidden="true" height="44" width="672"></canvas>
       </div>
     </div>
     <button type="button" class="vs-skip"><span>Pular</span><b aria-hidden="true">▸▸</b></button>`;
@@ -49,22 +63,58 @@ export class EncounterIntro {
     });
   }
   get active() { return !this.root.hidden; }
+  async loadVoice(file) {
+    const response=await fetch(new URL(`./assets/voices/${file}.mp3`,import.meta.url));
+    if (!response.ok) throw new Error(response.statusText);
+    return this.sound.ctx.decodeAudioData(await response.arrayBuffer());
+  }
   prepare(stage) {
     const {sound}=this, file=voiceFile(stage);
-    if (!sound.ctx || !sound.enabled || !sound.effectsVolume || sound.muted) return;
-    if (this.loading===file) return;
+    if (!sound.ctx) return;
+    if (this.loading===file) return this.ready;
     this.loading=file;
     this.buffer=null;
-    const url=new URL(`./assets/voices/${file}.mp3`,import.meta.url);
-    this.ready=fetch(url).then(response=>{
-      if (!response.ok) throw new Error(response.statusText);
-      return response.arrayBuffer();
-    }).then(bytes=>sound.ctx.decodeAudioData(bytes)).then(buffer=>{
-      if (this.loading===file) this.buffer=buffer;
+    this.farewell=null;
+    if (stage.kind==='chase') this.loadVoice(voiceFile(stage,true)).then(buffer=>{
+      if (this.loading===file) this.farewell=buffer;
+    }).catch(()=>{ /* The signed caption still plays if the asset is unavailable. */ });
+    this.ready=this.loadVoice(file).then(buffer=>{
+      if (this.loading===file) {
+        this.buffer=buffer;
+        this.bars=envelope(buffer);
+      }
     }).catch(()=>{
       // A lost connection must never block the fight. Captions always play.
       if (this.loading===file) this.loading=null;
     });
+    return this.ready;
+  }
+  flee(stage) {
+    const {sound,farewell}=this;
+    if (!farewell || this.loading!==voiceFile(stage) || !sound.ready || !sound.enabled ||
+        !sound.effectsVolume || sound.muted || document.hidden) return;
+    this.stopFarewell();
+    const ctx=sound.ctx, source=ctx.createBufferSource(), volume=ctx.createGain();
+    this.leaving={source,volume};
+    source.buffer=farewell;
+    volume.gain.value=1.91;
+    source.connect(volume).connect(sound.master);
+    sound.dialogue(true);
+    source.onended=()=>{
+      source.disconnect();volume.disconnect();
+      if (this.leaving?.source!==source) return;
+      sound.dialogue(false);
+      this.leaving=null;
+    };
+    source.start(ctx.currentTime+.11);
+  }
+  stopFarewell() {
+    if (!this.leaving) return;
+    const t=this.sound.ctx.currentTime;
+    this.leaving.volume.gain.setTargetAtTime(0,t,.008);
+    this.leaving.source.stop(t+.05);
+    this.leaving=null;
+    this.sound.dialogue(false);
   }
   show(stage, preview=false, under=null) {
     this.close();
@@ -74,35 +124,55 @@ export class EncounterIntro {
     this.under=under || document.querySelector(preview?'#atlas':'#app > main');
     if (this.under) { this.inert=this.under.inert; this.under.inert=true; }
     this.time=0;
-    this.end=3.54;
-    this.nextDip=0;
+    this.end=3.6;
+    this.color=stage.world.color;
     this.prepare(stage);
     root.style.setProperty('--world-color',stage.world.color);
     root.dataset.world=stage.world.id;
     root.dataset.kind=stage.kind;
     setHTML(root,introMarkup(stage));
     root.hidden=false;
+    this.wave=root.querySelector('canvas').getContext('2d');
     root.querySelector('button').focus({preventScroll:true});
     sound.play('rival',{world:stage.world.id});
   }
+  drawVoice(at) {
+    if (!this.wave || !this.bars) return;
+    const ctx=this.wave;
+    const playhead=at*speechBars;
+    ctx.clearRect(0,0,672,44);
+    for (let i=0; i<this.bars.length; ++i) {
+      const peak=Math.max(0,1-Math.abs(i-playhead)/4);
+      const h=Math.max(1.5,this.bars[i]*(14+peak*7));
+      ctx.fillStyle=peak>.6 ? '#fff9dd' : this.color;
+      ctx.globalAlpha=i<playhead || peak>.1 ? .96 : .34;
+      ctx.fillRect(8*i,22-h,5,h*2);
+    }
+  }
   frame(dt) {
     if (!this.active) return;
-    this.time+=dt;
+    // A cold GPU upload can occupy the whole first second. Start the
+    // introduction on its own first painted frame, never before it.
+    this.time+=Math.min(dt,.15);
     const {sound,buffer}=this;
     if (sound.ready && sound.enabled && sound.effectsVolume && !sound.muted && !document.hidden) {
-      if (!this.source && buffer && this.time>=.36 && this.time<1.12) {
+      if (!this.source && buffer && this.time>=.39) {
         const ctx=sound.ctx;
         this.source=ctx.createBufferSource();
         this.source.buffer=buffer;
         this.volume=ctx.createGain();
-        this.volume.gain.value=1.58;
+        this.volume.gain.value=1.91;
         this.source.connect(this.volume).connect(sound.master);
-        this.source.start();
-        this.end=Math.max(3.22,this.time+buffer.duration+.055);
+        sound.dialogue(true);
+        this.voiceStart=ctx.currentTime+.036;
+        this.source.start(this.voiceStart);
+        this.end=Math.max(3.42,this.time+buffer.duration+.24);
       }
-      if (this.source && this.time>=this.nextDip) {
-        sound.dipMusic(.32,.31);
-        this.nextDip=this.time+.2;
+      if (this.source) {
+        const played=Math.max(0,sound.ctx.currentTime-this.voiceStart);
+        this.drawVoice(played/this.source.buffer.duration);
+        // Do not cut off a line if the Web Audio clock started a little late.
+        if (played<this.source.buffer.duration && this.time<8) this.end=Math.max(this.end,this.time+.22);
       }
     }
     if (this.time>=this.end) this.close();
@@ -115,13 +185,18 @@ export class EncounterIntro {
     return true;
   }
   close() {
+    this.stopFarewell();
     if (!this.active) return;
     if (this.source) {
       const now=this.sound.ctx.currentTime;
+      this.sound.dialogue(false);
+      const {source,volume}=this;
+      source.onended=()=>{source.disconnect();volume.disconnect();};
       this.volume.gain.setTargetAtTime(0,now,.007);
       this.source.stop(now+.04);
       this.source=this.volume=null;
     }
+    this.wave=null;
     this.root.hidden=true;
     this.root.replaceChildren();
     if (this.under) this.under.inert=this.inert;

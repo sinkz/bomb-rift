@@ -11,9 +11,9 @@ from scipy import signal, ndimage
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'src/assets/solos'
-SCORES = json.loads(subprocess.check_output([
+SCORES, CHANGES = json.loads(subprocess.check_output([
     'node', '--input-type=module', '-e',
-    "import { SOLOS } from './src/solo-score.js'; console.log(JSON.stringify(SOLOS))",
+    "import { SOLOS, CHANGES } from './src/solo-score.js'; console.log(JSON.stringify([SOLOS, CHANGES]))",
 ], cwd=ROOT))
 SR = 44100
 TAU = 2 * np.pi
@@ -21,12 +21,12 @@ sin, exp = np.sin, np.exp
 # Semitone shifts and sixteenth-note kick placements, two bars repeated
 # with a variation. Every new bar begins with a kick, including the coda.
 PARTS = {
-    'ruins': ([0, -2, 3, 1], ['x.....x.x..x..x.', 'x..x..x.x.x...x.']),
-    'forge': ([0, 3, -2, 0], ['x.xx..x.x.xx..x.', 'x..x..x.x.x.x.xx']),
-    'abyss': ([0, -4, 3, -2], ['x...x...x...x...', 'x...x..xx...x.x.']),
-    'garden': ([0, -2, 0, 3], ['x.....x...x..x..', 'x..x...x..x..x.x']),
-    'storm': ([0, 1, 0, -2], ['x...x...x...x...', 'x...x...x.x.x..x']),
-    'frost': ([0, 5, 3, -2], ['x.xx..x.x.x...x.', 'x..xx..xx.xx..x.']),
+    'ruins': ['x.....x.x..x..x.', 'x..x..x.x.x...x.'],
+    'forge': ['x.xx..x.x.xx..x.', 'x..x..x.x.x.x.xx'],
+    'abyss': ['x...x...x...x...', 'x...x..xx...x.x.'],
+    'garden': ['x.....x...x..x..', 'x..x...x..x..x.x'],
+    'storm': ['x...x...x...x...', 'x...x...x.x.x..x'],
+    'frost': ['x.xx..x.x.x...x.', 'x..xx..xx.xx..x.'],
 }
 
 
@@ -60,7 +60,7 @@ class Band:
         self.s = self.beat / 4
         self.root = score['key']
         self.hits = score['hits']
-        self.changes, self.kicks = PARTS[world]
+        self.changes, self.kicks = CHANGES[world], PARTS[world]
         self.drums = np.zeros((round(SR * (16 * self.beat + .8)), 2))
         self.bass = np.zeros_like(self.drums)
         self.amps = np.zeros_like(self.drums)
@@ -298,9 +298,38 @@ class Band:
         if w == 'storm':
             self.scratch(64, 3, self.root)
 
-    def mix(self):
-        self.kit()
-        self.arrangement()
+    def impact(self):
+        # Isolated takes in the exact tunings used for the four-bar solos.
+        r = self.root
+        if self.world == 'ruins':
+            self.bell(0, r+12, -.51)
+            self.bell(.38, r+19, .51)
+            self.bell(1, r+24, 0)
+        elif self.world == 'forge':
+            self.guitar(0, r, self.beat * 1.47, False, .66)
+            self.guitar(2, r+7, self.beat * .64, True, .25)
+            self.lead(0, r+24, self.beat, .17, -2)
+        elif self.world == 'abyss':
+            for i, n in enumerate((12, 19, 24, 27, 31, 36)):
+                self.harp(i * .46, r+n, -.62+i*.25)
+        elif self.world == 'garden':
+            for i, n, pan in ((0, 12, -.56), (.74, 7, .51), (2, 0, -.18), (3, 19, .41)):
+                self.tom(i, r+n, pan, .56)
+        elif self.world == 'storm':
+            self.scratch(0, 2, r)
+            self.lead(0, r+12, self.beat*.84, .36, -7)
+            self.scratch(2, 3, r+7)
+        elif self.world == 'frost':
+            for j, n in enumerate((0, 7, 12, 15, 24)):
+                self.organ(j*.11, r+n, self.beat * 1.54, -.6+j*.3)
+            self.bell(0, r+24, .12)
+
+    def mix(self,impact=False):
+        if impact:
+            self.impact()
+        else:
+            self.kit()
+            self.arrangement()
         # Short stereo chamber and a quieter dotted-eighth reflection.
         wet = np.zeros_like(self.space)
         for ch in (0, 1):
@@ -313,6 +342,8 @@ class Band:
         mix = self.drums + self.bass*self.pump[:, None]
         mix += (self.amps + self.leads + wet*.37) * (.66+.34*self.pump[:, None])
         mix = filt(mix, 31, 'highpass')
+        if impact:
+            mix = mix[:round(SR*(self.beat*2+.53))]
         mix = np.tanh(mix * (.258/rms(mix)))
         ceiling = ndimage.maximum_filter1d(abs(mix).max(axis=1), 961)
         gain = ndimage.gaussian_filter1d(np.maximum(1, ceiling/.746), 121)
@@ -320,17 +351,18 @@ class Band:
         mix *= edge(np.ones(len(mix)), .38, .0003)[:, None]
         return mix
 
-    def export(self):
-        mix = self.mix()
-        OUT.mkdir(parents=True, exist_ok=True)
-        path = OUT / (self.world+'.mp3')
+    def export(self,impact=False):
+        mix = self.mix(impact)
+        folder = OUT.parent / 'strikes' if impact else OUT
+        folder.mkdir(parents=True, exist_ok=True)
+        path = folder / (self.world+'.mp3')
         subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-f', 'f32le', '-ar', str(SR),
                         '-ac', '2', '-i', '-', '-c:a', 'libmp3lame', '-b:a', '192k',
                         '-metadata', 'title='+SCORES[self.world]['name'], '-metadata', 'album=Bomb Rift',
                         str(path)], input=mix.astype('<f4').tobytes(), check=True)
-        print(f'{self.world} {16*self.beat:.3f}s + tail | rms {20*np.log10(rms(mix)):.1f} dB')
+        print(f'{path.name} {len(mix)/SR:.3f}s | rms {20*np.log10(rms(mix)):.1f} dB')
 
 
 if __name__ == '__main__':
-    for biome in sys.argv[1:] or PARTS:
-        Band(biome).export()
+    for biome in [s for s in sys.argv[1:] if s!='--impacts'] or PARTS:
+        Band(biome).export('--impacts' in sys.argv)

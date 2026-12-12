@@ -4,14 +4,32 @@ import { channel, contactBurst, hordeSpell, net } from './horde-spells.js';
 import { encounterCast } from './battle-signals.js';
 import { SoundWaves, releaseWave } from './solo-fx.js';
 import { SOLOS } from './solo-score.js';
+import { RiftExit } from './exit-fx.js';
 
 const tau=Math.PI*2;
 const {sin,cos}=Math;
 const white=0xfffae6,mint=0x50ffdd;
 
-function debris(f,p,u,quality) {
+function debris(f,p,u,quality,element) {
   const isWood=p.tile===2,seed=p.x*5+p.z*43;
   const fall=Math.min(1,(1-u)*3.5);
+  // Stone caps split into four heavy wedges before shedding finer chips.
+  // Each fragment turns about its own centre and has a ballistic arc.
+  if (!isWood) {
+    for (let j=0;j<(quality?4:2);j++) {
+      const a=j*Math.PI*.5+.7854, spin=seed+j*17;
+      const r=.193+u*(1.26+.71*cos(spin));
+      const h=.62+(3.75+sin(spin)*1.43)*u-7.25*u*u;
+      if (h<.02) continue;
+      const x=p.x+cos(a)*r,z=p.z+sin(a)*r;
+      const s=fall*Math.min(1,h*3.1);
+      f.piece('bar',x,h,z,.43*s,.344*s,.433*s,j%2?0x675e83:0x444365,
+        u*5.1,u*(4+cos(seed)),u*(j%2?9:-8));
+      f.piece('gem',x,h+.047,z,.52*s,.31*s,.336*s,element.bright,
+        u*5.1,u*(4+cos(seed)),u*(j%2?9:-8));
+      if (u<.3) f.line(x,h,z,p.x,.47,p.z,.107*(1-u/.3),element.deep,true);
+    }
+  }
   for (let j=0;j<(quality?6:3);j++) {
     const a=seed+j*2.4,speed=1.1+.96*sin(seed*j+9);
     const h=.44+u*(3.1+2.7*sin(a)**2)-u*u*8.7;
@@ -40,6 +58,7 @@ export class SpellFX {
   constructor(scene) {
     this.field=new SpellField(scene);
     this.waves=new SoundWaves(scene);
+    this.exit=new RiftExit(scene);
     this.active=[];
   }
   effect(event,life) {
@@ -52,6 +71,7 @@ export class SpellFX {
     if (type==='arena' || type==='map') {
       this.active.length=0;
       this.waves.mesh.visible=false;
+      this.exit.mesh.visible=false;
       this.entering=null;
       this.field.begin(g); this.field.end();
       return;
@@ -60,6 +80,15 @@ export class SpellFX {
       if (g.finale) this.entering={id:g.finale.id,delay:.52};
     }
     if (type==='rimFall' && !soft) this.effect(event,1.37);
+    if (type==='instrumentHit') {
+      const {target,world}=event, score=SOLOS[world];
+      scene.pulse(target.x,target.z,score.light,1.63,.28);
+      scene.impactLight(target.x,target.z,score.color,21,6,1);
+      if (!soft) {
+        scene.hit(.061);
+        scene.burst(target.x,target.z,score.light,12,4.1,{geo:'crystal',y:.77,spread:.44});
+      }
+    }
     if (type==='soloStart') {
       scene.pulse(x,z,SOLOS[event.world].light,3.7,.49);
       scene.impactLight(x,z,SOLOS[event.world].color,13,5,2.8);
@@ -88,8 +117,13 @@ export class SpellFX {
     }
     if (type==='barriersBroken') {
       if (!soft) this.effect(event,.88);
+      let flares=0;
       for (const p of cells) {
         scene.burst(p.x,p.z,p.tile===2?0xffb463:0xaba9cd,6,2.12,{y:.5,spread:.61,gravity:8});
+        if (p.tile===1 && !soft && flares++<4) {
+          scene.pulse(p.x,p.z,SOLOS[g.biome.id].light,.94,.33);
+          scene.burst(p.x,p.z,0x978eb6,4,1.2,{geo:'sphere',y:.31,spread:.8,size:1.14,lift:.66,gravity:1.86});
+        }
       }
     }
     if (type==='enemyExplosion') {
@@ -117,6 +151,7 @@ export class SpellFX {
     const {game:g,time:t,reducedMotion:soft,quality}=scene, f=this.field;
     const element=elements[g.biome.id];
     f.begin(g);
+    this.exit.frame(scene,f);
     if (this.entering && (this.entering.delay-=combatDt)<=0) {
       const b=g.finale;
       if (b?.id===this.entering.id) {
@@ -137,7 +172,7 @@ export class SpellFX {
       this.entering=null;
     }
     const cast=encounterCast(g);
-    if ((cast?.slam || cast?.solo) && !g.finale.stagger) prepareStrike(f,scene,cast,element);
+    if ((cast?.slam || cast?.solo || cast?.strike) && !g.finale.stagger) prepareStrike(f,scene,cast,element);
     this.waves.frame(f,scene,cast);
     if (g.player.slow>0) net(f,g.player.x,g.player.z,g.player.slow);
     for (const w of g.warnings) if (w.caster && !w.champion) hordeSpell(f,w,soft);
@@ -155,7 +190,7 @@ export class SpellFX {
       } else if (e.type==='soloImpact') {
         releaseWave(f,e,u,quality);
       } else if (e.type==='barriersBroken') {
-        for (const p of e.cells) debris(f,p,u,quality);
+        for (const p of e.cells) debris(f,p,u,quality,element);
       } else if (e.type==='enemyExplosion' || e.type==='arrival') {
         const theme=e.source?.tipo==='spore'?elements.garden:e.source?.tipo==='wisp'?elements.abyss:element;
         elementalImpact(f,e.cells,theme,slot.age,quality,t-slot.age);

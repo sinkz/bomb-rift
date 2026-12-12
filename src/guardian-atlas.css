@@ -96,7 +96,13 @@
 .mission-shortcuts button img {width:clamp(23px,2vw,32px)}
 .mission-shortcuts [data-action="practice"] {color:var(--honey)}
 .mission-shortcuts [data-action="solo"] {color:#ff9cac}
-.mission-shortcuts [data-action="solo"]:focus {color:var(--aqua); outline:2px solid currentColor; outline-offset:2px}
+.mission-shortcuts [data-action="strike"] {color:#a4ecff}
+.mission-shortcuts :is([data-action="practice"],[data-action="solo"],[data-action="strike"]):focus {color:var(--aqua); outline:2px solid currentColor; outline-offset:2px}
+.mission-shortcuts:has([data-action="strike"]) button span {display:none}
+.mission-shortcuts:has([data-action="strike"]) {gap:clamp(6px,1vw,16px)}
+@media (max-width:1120px) {
+  .mission-shortcuts:has([data-action="strike"]) [data-action="practice"] img {display:none}
+}
 .level-meter {display:inline-block; width:4px; height:20px; background:currentColor; margin:0 10px; transform:skew(-7deg)}
 .level-meter::before,.level-meter::after {display:block;content:'';background:currentColor;height:12px;transform:translate(-7px,4px)}
 .level-meter::after {height:9px;transform:translate(7px,-5px)}
@@ -166,6 +172,19 @@
 @media(max-width:370px) {
   .journey-stats span:last-child {display:none}
   .journey .mission-actions button.primary-button {font-size:16px}
+}
+@media(max-width:415px) {
+ .journey {grid-template-columns:minmax(0,1fr)}
+ .journey .briefing {grid-template-columns:minmax(0,1fr)}
+ .journey .mission-actions {grid-template-columns:minmax(0,1fr) auto}
+ .journey .mission-actions button.primary-button {
+   min-width:0; padding-inline:8px; line-height:1.07; white-space:normal; font-size:16px;
+ }
+ .mission-actions:has([data-action="strike"]) .primary-button span,
+ .mission-shortcuts:has([data-action="strike"]) .level-meter {display:none}
+ .mission-shortcuts:has([data-action="strike"]) {gap:9px}
+ .mission-shortcuts:has([data-action="strike"]) button[data-action="workshop"] {width:26px}
+ .mission-shortcuts :is([data-action="practice"],[data-action="solo"],[data-action="strike"]):focus {outline-offset:1px}
 }
 @media (max-width:560px) and (max-height:640px) {
  .journey {min-height:548px; gap:3px; padding:5px 0; grid-template-rows:auto auto minmax(185px,1fr) auto}

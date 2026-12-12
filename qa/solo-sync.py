@@ -29,7 +29,7 @@ REHEARSE = """async n => {
   const sources=new Set(),bars=new Set();
   const g=d.game, ctx=d.sound.ctx;
   const start=performance.now();
-  let first=0, frames=0, expected=0, rig, drift=0;
+  let first=0, frames=0, expected=0, rig, drift=0, poseDrift=0;
   return new Promise((resolve,reject)=>{
     function frame(){
       const now=performance.now(), w=g.warnings.find(w=>w.solo);
@@ -38,22 +38,22 @@ REHEARSE = """async n => {
         if (!first) first=now;
         expected=4*w.duration;
         frames++;
-        const voice=d.sound.solos.voice;
+        const voice=d.sound.solos.voice, timeline=(1+w.solo.bar)*w.duration-w.timer;
         if (voice) {
           sources.add(voice.source);
-          const timeline=(1+w.solo.bar)*w.duration-w.timer;
           drift=Math.max(drift,Math.abs(ctx.currentTime-voice.start-timeline));
         }
         const model=d.scene().objects.get(g.boss.id)?.userData.actor;
-        if (model?.instrument?.active) {
+        if (model?.native && model.current?.getClip().name==='Solo') {
           bars.add(w.solo.bar);
           rig=model.key;
+          poseDrift=Math.max(poseDrift,Math.abs(timeline-model.current.time));
         }
       } else if (first) {
         const duration=(now-first)/1000;
         resolve({stage:n,rig,bars:bars.size,starts:sources.size,expected,
                  seconds:+duration.toFixed(3),fps:+(frames/duration).toFixed(1),
-                 peakDriftMs:Math.round(drift*1000)});
+                 peakDriftMs:Math.round(drift*1000),poseDriftMs:Math.round(poseDrift*1000)});
         return;
       }
       if (now-start>60000) return reject(Error('Stopped at '+g.phase+' on stage '+n));
@@ -86,7 +86,10 @@ def main():
         for stage in args.stage:
             data = page.evaluate(REHEARSE, stage)
             print(data, flush=True)
-            if data["bars"] != 4 or data["starts"] != 1 or abs(data["seconds"] - data["expected"]) > .22:
+            frame_ms = 1000 / max(1, data["fps"])
+            if (data["bars"] != 4 or data["starts"] != 1 or data["poseDriftMs"] > 1
+                    or data["peakDriftMs"] > frame_ms + 55
+                    or abs(data["seconds"] - data["expected"]) > .22):
                 errors.append(data)
         browser.close()
     assert not errors, errors

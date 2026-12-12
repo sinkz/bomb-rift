@@ -1,7 +1,7 @@
 import { Volume2, VolumeOff, Info, Maximize, Minimize, Maximize2, Minimize2, X, ChevronDown,
   Download, RotateCw, Orbit, Focus, Hand, ZoomIn, ZoomOut, Pause, Play, StepBack, StepForward, Repeat,
-  Footprints, MoveDown, Activity, Flame, ShieldAlert, Wind, Skull, Music2, AudioLines } from 'lucide';
-import { cast, takes, duration, modelPath } from './catalog.js';
+  Footprints, MoveDown, Activity, Flame, ShieldAlert, Wind, Skull, Music2, AudioLines, Zap, LogOut } from 'lucide';
+import { cast, takes, duration, modelPath, arenaOnly, hasInstrument, contactTime } from './catalog.js';
 import { asset, binary, download } from './assets.js';
 import { loadSculpture } from './actors.js';
 import { createStudio } from './studio.js';
@@ -87,7 +87,8 @@ const chips=cast.map(({key,name},i)=>{
 });
 const modes=takes.map(({label,id},i)=>{
   const b=namedButton(label,$('modes'),()=>mode(id));
-  b.append(icon([Activity,Footprints,MoveDown,Flame,ShieldAlert,Wind,Skull,Music2][i]),label);
+  b.append(icon([Activity,Footprints,MoveDown,Flame,ShieldAlert,Wind,Skull,Music2,Zap,LogOut][i]),label);
+  b.dataset.clip=id;
   return b;
 });
 const sideControls=panes.map((el,i)=>{
@@ -139,15 +140,20 @@ async function loadPair(restart){
   const ticket=++revision,i=index,boss=cast[i];
   ready=false;
   stage.setAttribute('aria-busy','true');
+  const legacy=kinds.includes('old');
+  for(const b of modes)if(arenaOnly(b.dataset.clip)){
+    b.disabled=legacy;
+    b.title=legacy?'Disponível ao comparar C++26 e Three.js':'';
+  }
+  if(legacy && arenaOnly(clip)){
+    mode(clip==='Strike'?'Solo':'Idle',false);
+    notify('A versão anterior tem oito animações. Selecione os dois modelos novos para ver Golpe e Fuga.');
+  }
   if(restart){
     $('name').textContent=boss.name;$('epithet').textContent=boss.title;
     document.title=boss.name+' · Bomb Rift 3D';
     document.documentElement.style.setProperty('--accent','#'+boss.color.toString(16).padStart(6,'0'));
     chips.forEach((b,j)=>pressed(b,j===i));
-    const song=document.createElement('div'),title=document.createElement('b'),tempo=document.createElement('small');
-    title.textContent=boss.track;tempo.textContent=boss.bpm+' BPM';
-    song.append(title,tempo);
-    $('song').replaceChildren(icon(AudioLines),song);
     if(playback.index!==-1)$('reset').click();
     mode(clip,false);
   }
@@ -173,7 +179,10 @@ async function loadPair(restart){
   if(ticket!==revision)return;
   actors=pair;ready=true;
   stage.setAttribute('aria-busy','false');
-  if(restart)playback.seek(0);
+  if(restart){
+    const time=ticket===1?Number(params.get('tempo')):0;
+    playback.seek(Number.isFinite(time)?time:0);
+  }
   resize();updateTransport();
 }
 function mode(id,replay=true){
@@ -181,15 +190,26 @@ function mode(id,replay=true){
   clip=id;
   $('message').hidden=true;
   modes.forEach((button,i)=>pressed(button,takes[i].id===id));
-  $('beats').hidden=$('song').hidden=id!=='Solo';
-  $('beats').replaceChildren(...cast[index].notes.map(tick=>{
+  const solo=id==='Solo',swing=id==='Strike',boss=cast[index];
+  const length=duration(id,index);
+  $('beats').hidden=!hasInstrument(id);
+  $('beats').classList.toggle('contact',swing);
+  $('beats').replaceChildren(...markers().map(tick=>{
     const mark=document.createElement('i');
     mark.style.left=tick/64*100+'%';
     return mark;
   }));
-  camera.mode(id==='Solo');
+  camera.mode(hasInstrument(id));
   if(replay&&same)playback.playing=true;
-  playback.load(index,id==='Solo',duration(id,index));
+  playback.load(index,id,length);
+  $('song').hidden=!playback.track;
+  if(playback.track){
+    const song=document.createElement('div'),title=document.createElement('b'),detail=document.createElement('small');
+    title.textContent=solo?boss.track:swing?'Impacto':'Despedida';
+    detail.textContent=solo?boss.bpm+' BPM':swing?'1,00 s · Shift + →':'Voz em português';
+    song.append(title,detail);
+    $('song').replaceChildren(icon(AudioLines),song);
+  }
   $('end').textContent=clock(playback.length);
   updateTransport();
 }
@@ -204,10 +224,11 @@ function updateTransport(){
     $('play').replaceChildren(icon(previousPlay?Pause:Play));
     const action=previousPlay?'Pausar':'Reproduzir';label($('play'),action,action+' · Espaço');
   }
-  const sound=playback.sound&&clip==='Solo';
-  if(previousSound!==sound){
-    previousSound=sound;
-    const text=document.createElement('span');text.textContent=sound?'Silenciar':'Ouvir solo';
+  const sound=playback.sound&&!!playback.track;
+  const labelKey=sound?'Silenciar':clip==='Strike'?'Ouvir golpe':clip==='Escape'?'Ouvir voz':'Ouvir solo';
+  if(previousSound!==labelKey){
+    previousSound=labelKey;
+    const text=document.createElement('span');text.textContent=labelKey;
     $('sound').replaceChildren(icon(sound?Volume2:VolumeOff),text);
     pressed($('sound'),sound);label($('sound'),text.textContent,text.textContent+' · M');
   }
@@ -215,8 +236,12 @@ function updateTransport(){
   invalidate();
 }
 function step(n){playback.seek(playback.position+n/60,false);updateTransport();}
+function markers(){
+  if(clip==='Strike')return [64*contactTime/duration(clip,index)];
+  return clip==='Solo'?cast[index].notes:[];
+}
 function stepNote(direction){
-  const notes=cast[index].notes;
+  const notes=markers();
   const tick=playback.u*64;
   const dest=direction>0?
     notes.find(n=>n>tick+.001)??(playback.loop?0:64):
@@ -230,14 +255,14 @@ $('play').onclick=()=>{playback.edit({playing:!playback.playing});updateTranspor
 $('speed').onchange=e=>{playback.edit({speed:+e.target.value});updateTransport();};
 $('loop').onclick=()=>{playback.edit({loop:!playback.loop});updateTransport();};
 $('sound').onclick=()=>{
-  if(clip!=='Solo'){mode('Solo');playback.setSound(true);}
+  if(!playback.track){mode('Solo');playback.setSound(true);}
   else playback.setSound(!playback.sound);
   if(playback.sound&&!playback.playing)playback.edit({playing:true});
   updateTransport();
 };
 let scrubbing=false,resume=false,snap=false;
 seek.onpointerdown=e=>{
-  snap=e.shiftKey&&clip==='Solo';
+  snap=e.shiftKey&&hasInstrument(clip);
   scrubbing=true;resume=playback.playing;
   playback.edit({playing:false});updateTransport();
 };
@@ -253,7 +278,7 @@ window.addEventListener('pointercancel',finish);
 seek.oninput=()=>{
   const v=Number(seek.value);
   const closest=(a,b)=>Math.abs(b/64-v)<Math.abs(a/64-v)?b:a;
-  const u=snap?cast[index].notes.reduce(closest)/64:v;
+  const u=snap&&hasInstrument(clip)?markers().reduce(closest)/64:v;
   playback.seek(u*playback.length,false);updateTransport();
 };
 const dialog=$('manual');
@@ -300,7 +325,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&enlarged!==-1){layout(enlarged);return;}
   if(e.target.matches('select')&&[' ','Enter','ArrowDown','ArrowUp','ArrowRight','ArrowLeft'].includes(e.key))return;
   const key=e.key.toLowerCase();
-  if(clip==='Solo'&&e.shiftKey&&(key==='arrowleft'||key==='arrowright')){
+  if(hasInstrument(clip)&&e.shiftKey&&(key==='arrowleft'||key==='arrowright')){
     e.preventDefault();stepNote(key==='arrowleft'?-1:1);return;
   }
   const id={' ':'play',arrowleft:'previous',arrowright:'next',g:'turn',m:'sound',h:'hands',r:'quarter',

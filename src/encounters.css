@@ -103,6 +103,12 @@ body.reduced-motion .hero-hud.hud-hurt {animation:none}
   clip-path:polygon(1.1cqw 0,100% 0,calc(100% - 1.1cqw) 100%,0 100%);
   animation:vs-line .28s .41s ease-out both;
 }
+.vs-voice {display:block; width:33cqw; height:1.96cqw; margin:.52cqw 0 0 1cqw;
+  filter:drop-shadow(0 0 .38cqw var(--mid))}
+body.reduced-motion .vs-voice {visibility:hidden}
+@media (max-aspect-ratio:1/1) {
+  .vs-voice {width:65cqw; height:3cqw; margin:1.4cqw auto 0}
+}
 #encounter-intro .vs-skip {position:absolute; bottom:max(16px,env(safe-area-inset-bottom),3%); right:max(4%,env(safe-area-inset-right));
  display:flex; align-items:center; gap:.62em; height:44px; padding:0 18px; background:#080c22db;
  font:italic 800 clamp(19px,1.6vw,31px)/1 var(--impact); text-transform:uppercase; color:#f4f5ff}

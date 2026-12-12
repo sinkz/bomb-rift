@@ -2,7 +2,7 @@ import { guideMarkup } from './field-guide.js';
 import { navigateMenu } from './menu-navigation.js';
 import { lifeShop } from './expedition-ui.js';
 import { SCORE_VERSION } from '../shared/scoring.js';
-import { masteryProgress } from './skills.js';
+import { masteryProgress, offerRank } from './skills.js';
 import './mastery.css';
 import { pixelIcon, applyPixelIcons } from './pixel-art.js';
 import './pixel-art.css';
@@ -167,9 +167,9 @@ function useGame(next) {
   scene.game = next;
   lastHud = hud.last = hud.buildStamp = '';
 }
-function startPractice(stage = atlas.selected, solo = game.soloPractice) {
+function startPractice(stage = atlas.selected, solo = game.soloPractice, strike = game.strikePractice) {
   if (fatal || (!game.practice && game.phase !== 'menu')) return;
-  const next = createPractice(campaign, game.practice ? game.round : stage, solo);
+  const next = createPractice(campaign, game.practice ? game.round : stage, solo, strike);
   if (!next) return;
   useGame(next);
   sound.init(); launch.hide(); atlas.hide(); scene.preview?.clear();
@@ -178,11 +178,11 @@ function startPractice(stage = atlas.selected, solo = game.soloPractice) {
 }
 function leavePractice() {
   if (!game.practice) return;
-  const stage = game.round, solo=game.soloPractice;
+  const stage = game.round, solo=game.soloPractice, strike=game.strikePractice;
   useGame(campaign);
   $('#mobile-controls').classList.remove('running');
   atlas.show(stage); updateHud();
-  atlas.root.querySelector(solo?'[data-action="solo"]':'[data-action="practice"]')?.focus({ preventScroll:true });
+  atlas.root.querySelector(strike?'[data-action="strike"]':solo?'[data-action="solo"]':'[data-action="practice"]')?.focus({ preventScroll:true });
 }
 function start() {
   if (fatal || game.practice) return;
@@ -220,6 +220,10 @@ function showGuide() {
 }
 function showUpgrade() {
   modal('upgrade', draftMarkup(game), { wide:true, closable:false });
+  // One musical reveal for the hand, even if several rare cards arrive.
+  const ranks = game.offers.map(s => offerRank(game, s));
+  const rank = Math.max(...ranks);
+  sound.play('upgrade', {rank, order: ranks.indexOf(rank)});
 }
 function showBuild() {
   pauseForModal();
@@ -325,7 +329,8 @@ function handleEvents() {
     if (game.practice) recordPractice(game,event);
     if (['arena','map','stageCleared','dead','bossFlee','upgrade'].includes(event.type)) intro.close();
     if (event.type === 'arena') intro.prepare(game.stage);
-    scene?.handle(event); hud.handle(event); sound.play(event.type, event);
+    scene?.handle(event); hud.handle(event);
+    if (event.type !== 'upgrade') sound.play(event.type, event);
     if (isIntroduction(event,game.stage)) {
       keys.clear(); touchMove=null; landing=null;
       if (stickPointer!==null) joystick.releasePointerCapture(stickPointer);
@@ -339,7 +344,12 @@ function handleEvents() {
     if (event.type === 'miniboss') announce('SENTINELA DA FENDA · RELÍQUIA GARANTIDA', 'danger');
     if (event.type === 'arenaCleared') { sound.play('arenaRite'); hud.notice('A FENDA RESPONDE', 'Você limpou o mapa. Ela mandou o que sobrou.', event.color); }
     // Os tres momentos narrativos do novo ritmo de campanha.
-    if (event.type === 'bossFlee') hud.cinematic(`${event.name} FUGIU`, event.line, { color: event.color, kind: 'flee', hold: 2900 });
+    if (event.type === 'bossFlee') {
+      intro.flee(game.stage);
+      hud.cinematic(event.name, event.line, { color: event.color, kind: 'flee', hold: 2960 });
+      const pos=scene.projectWorld(event.x,event.z,1.6);
+      hud.el.cinematic.classList.toggle('near-top',pos.y<scene.container.clientHeight*.34);
+    }
     if (event.type === 'bossRouted') announce('ELE ESPERA NA PRÓXIMA FENDA');
     if (event.type === 'arenaReshape') hud.cinematic('A ARENA SE PARTE', game.biome.tag, { color: event.color, kind: 'duel', hold: 1100 });
     if (event.type === 'bossDefeated') {
@@ -375,7 +385,8 @@ function handleEvents() {
 }
 
 const actions = {
-  start, practice:startPractice, solo:()=>startPractice(atlas.selected,true), 'leave-practice':leavePractice,
+  start, practice:startPractice, solo:()=>startPractice(atlas.selected,true),
+  strike:()=>startPractice(atlas.selected,false,true), 'leave-practice':leavePractice,
   'buy-life'() { if (game.buyLife()) { if (modalType === 'meta') showMeta(); else if (modalType === 'intermission') showIntermission(); else if (modalType === 'build') showBuild(); else showPause(); } },
   atlas() { launch.hide(); atlas.show(game.meta.unlockedStage); },
   title() { launch.show(true); },
@@ -592,18 +603,17 @@ function frame(now) {
   const dt = Math.min(musical ? .125 : .05,elapsed);
   if (!fatal) {
     intro.frame(elapsed);
-    // Only the non-interactive entrance beats may run under the portrait.
-    const arriving = intro.active && !intro.preview && intro.end-intro.time < 1.25 &&
-      game.phase==='transition' && game.transition?.kind==='entrance' && game.transition.timer>1.52;
-    if (intro.active && !arriving) accumulator=0;
+    // Portrait, subtitle and voice own this interval. Even the entrance
+    // effects start after the spoken line, so no impact plays behind it.
+    if (intro.active) accumulator=0;
     else accumulator += dt;
     while (accumulator >= 1 / 60) {
       if (game.active) walkHeldDirection();
       game.tick(1 / 60); handleEvents(); accumulator -= 1 / 60;
       if (pauseAfterEntrance && game.phase !== 'transition') blurPause();
-      if (intro.active && !arriving) { accumulator=0; break; }
+      if (intro.active) { accumulator=0; break; }
     }
-    if (game.phase !== 'menu' && (!intro.active || arriving)) { scene.update(dt); hud.frame(dt, scene); }
+    if (game.phase !== 'menu' && !intro.active) { scene.update(dt); hud.frame(dt, scene); }
     updateHud(); updateSound();
     if (!modalType && !document.hidden) launch.frame(now, reducedMotion);
     if (modalType==='meta' && refuge.tab==='outfits') wardrobe?.frame(dt);
@@ -620,17 +630,20 @@ function frame(now) {
 }
 // A link from the visual report selects an existing atlas button. The player
 // still starts the rehearsal, which unlocks audio without touching the run.
-function selectSharedSolo() {
-  const stage=Number(/^#solo-(\d{1,2})$/.exec(location.hash)?.[1]);
-  if (!stage || stage>CAMPAIGN_LENGTH || stageFor(stage).miniboss) return;
+function selectSharedPractice() {
+  const [_,mode,index]=/^#(solo|golpe|treino)-(\d{1,2})$/.exec(location.hash) || [];
+  const stage=Number(index);
+  if (!stage || stage>CAMPAIGN_LENGTH) return;
+  if (mode==='solo' && stageFor(stage).miniboss || mode==='golpe' && stageFor(stage).kind!=='chase') return;
   if (fatal || game.phase!=='menu' || modalType || intro.active) return;
   launch.hide();
   atlas.show(stage);
-  atlas.root.querySelector('[data-action="solo"]')?.focus({preventScroll:true});
+  const action={golpe:'strike',solo:'solo',treino:'practice'}[mode];
+  atlas.root.querySelector('[data-action="'+action+'"]')?.focus({preventScroll:true});
   atlas.root.querySelector('[data-world][aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
 }
-window.addEventListener('hashchange', selectSharedSolo);
-selectSharedSolo();
+window.addEventListener('hashchange', selectSharedPractice);
+selectSharedPractice();
 requestAnimationFrame(frame);
 
 // Read-only diagnostics for browser verification; no gameplay shortcuts are shipped.

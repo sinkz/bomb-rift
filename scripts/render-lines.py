@@ -37,7 +37,8 @@ import {EN} from './src/i18n-catalog.js';
 import {challengerFor} from './src/champions.js';
 console.log(JSON.stringify(Array.from({length:CAMPAIGN_LENGTH},(_,i)=> {
   const {line,name} = challengerFor(stageFor(i+1));
-  return {id:i+1,name,pt:line,en:EN[line]};
+  const flee=stageFor(i+1).world.fleeLine;
+  return {id:i+1,name,pt:line,en:EN[line],exit:{id:i+1,pt:flee,en:EN[flee]}};
 })));
 """], cwd=ROOT)
 lines = json.loads(manifest)
@@ -82,7 +83,7 @@ def shape(raw, sr, role):
     return (.85*np.tanh(mixed*gain/.85)).astype('<f4')
 
 
-def render(entry, lang):
+def render(entry, lang, exit_line=False):
     num = entry['id']
     role = 2*((num-1)//3) + int((num-1)%3 != 0)
     v1, v2, mix, english, pitch, *_, tempo = profiles[role]
@@ -93,17 +94,27 @@ def render(entry, lang):
 
     raw, sr = say(tempo)
     duration = len(raw) / sr / pitch
-    if duration > 3.21:
+    if exit_line:
+        if duration > 2.43:
+            raw, sr = say(min(1.33, tempo*duration/2.37))
+    elif duration > 3.21:
         raw, sr = say(min(1.31, tempo*duration/3.1))
     out = shape(raw, sr, role)
-    path = OUTPUT / f"{lang}-{num:02}.mp3"
+    suffix = "exit-" if exit_line else ""
+    path = OUTPUT / f"{lang}-{suffix}{num:02}.mp3"
+    filters = []
+    if exit_line and len(out) / sr > 2.96:
+        filters = ['-filter:a', f'atempo={len(out) / sr / 2.95:.4f}']
     subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 'f32le',
                     '-ar', str(sr), '-ac', '1', '-i', 'pipe:0', '-map_metadata', '-1',
-                    '-codec:a', 'libmp3lame', '-b:a', '80k', str(path)], input=out.tobytes(), check=True)
+                    *filters, '-codec:a', 'libmp3lame', '-b:a', '80k', str(path)], input=out.tobytes(), check=True)
     print(f"{path.name} {len(out)/sr:.2f}s  {entry[lang]}", flush=True)
 
 
 for lang in ('pt','en'):
     for entry in lines:
-        if not sys.argv[1:] or str(entry['id']) in sys.argv[1:]:
+        if '--exit' in sys.argv:
+            if entry['id'] % 3 == 2:
+                render(entry['exit'], lang, True)
+        elif not sys.argv[1:] or str(entry['id']) in sys.argv[1:]:
             render(entry, lang)

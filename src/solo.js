@@ -76,6 +76,9 @@ export function startSolo(game,entrance=false) {
   b.nextSolo=b.attackIndex+4;
   game.player.dashCooldown=0;
   const id=game.nextId++;
+  // This downbeat is also the origin for the stage's answering melody.
+  b.musicTime=0;
+  b.passage=id;
   game.emit('soloStart',{id:b.id,world,...copy(b),name:SOLOS[world].name,color:game.biome.color});
   // The opening downbeat replaces the harmless entrance rite. Preserve its
   // escape corridor and anchors, but never turn them into extra damage.

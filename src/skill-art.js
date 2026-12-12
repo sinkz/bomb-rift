@@ -3,7 +3,16 @@ import { localeTag } from './i18n.js';
 import { skillById } from './skills.js';
 import { despertaEm } from './oath.js';
 
+// One shared 3 × 2 atlas. Only skill IDs use it, so the original relics and
+// equipment retain their own art everywhere they appear together.
+const crests = ['chain','frost','ward','afterglow','vampire','shrapnel'];
+const atlas = new URL('./assets/overdrive/skill-crests.webp', import.meta.url).href;
 export function skillArt(id) {
+  const tile = crests.indexOf(id);
+  if (tile >= 0) {
+    const x = (tile % 3) * 256, y = Math.floor(tile / 3) * 256;
+    return `<svg class="pixel-art skill-art" data-pixel-art="skill-${id}" viewBox="${x} ${y} 256 256" width="24" height="24" style="overflow:hidden" aria-hidden="true" focusable="false"><image href="${atlas}" width="768" height="512"/></svg>`;
+  }
   return pixelArt(skillById(id)?.art || (id.includes('-') ? id : `skill-${id}`), 'skill-art') || pixelArt('skill-capacity', 'skill-art');
 }
 

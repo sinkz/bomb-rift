@@ -2,6 +2,7 @@ import { Music, THEMES } from './music.js';
 import { RecordedMusic } from './recorded-music.js';
 import { Effects } from './sound-effects.js';
 import { SoloAudio, liveSolo } from './solo-audio.js';
+import { InstrumentAudio } from './instrument-audio.js';
 import { SOLOS } from './solo-score.js';
 
 const volume = value => Math.min(1, Math.max(0, value));
@@ -44,10 +45,12 @@ export class Sound {
     trim.gain.value = .75; limiter.connect(trim); trim.connect(ctx.destination);
     this.master = ctx.createGain(); this.master.gain.value = 0; this.master.connect(limiter);
     this.musicGate = ctx.createGain(); this.musicGate.gain.value = 0; this.musicGate.connect(limiter);
-    this.duck = ctx.createGain(); this.duck.connect(this.musicGate);
+    this.dialogueDuck = ctx.createGain(); this.dialogueDuck.connect(this.musicGate);
+    this.duck = ctx.createGain(); this.duck.connect(this.dialogueDuck);
     const bed=ctx.createGain(); bed.connect(this.duck);
     this.music = new Music(ctx, bed);
     this.solos = new SoloAudio(ctx, this.duck, bed);
+    this.instruments = new InstrumentAudio(ctx, this.master);
     this.effects = new Effects(ctx, this.master, (level, hold) => this.dipMusic(level, hold));
     if (this.refugeTracks.length) {
       this.recorded = new RecordedMusic(ctx, bed, this.refugeTracks);
@@ -67,6 +70,12 @@ export class Sound {
     else this.running = this.ctx.state === 'running';
   }
   get ready() { return this.ctx?.state === 'running'; }
+  dialogue(active) {
+    if (!this.dialogueDuck) return;
+    const gain = this.dialogueDuck.gain, now = this.ctx.currentTime;
+    gain.cancelScheduledValues(now);
+    gain.setTargetAtTime(active ? .25 : 1, now, active ? .019 : .17);
+  }
   // This short dip leaves both the saved slider and the pause mix untouched.
   dipMusic(level, hold) {
     const now = this.ctx.currentTime, gain = this.duck.gain;
@@ -77,6 +86,8 @@ export class Sound {
   }
   play(name, event) {
     if (!this.enabled || !this.effectsVolume || this.muted || !this.ready || document.hidden) return;
+    if (name==='arena' || name==='map' || name==='bossFlee' || name==='bossDefeated') this.instruments.stop();
+    if (name==='instrumentHit' && this.instruments.play(event)) return;
     this.effects.play(name, event);
   }
   button(data, changed) {
@@ -100,15 +111,18 @@ export class Sound {
     if (this.fxTarget !== fx) {
       this.fxTarget = fx;
       this.master.gain.setTargetAtTime(fx, this.ctx.currentTime, .008);
-      if (!fx) this.effects.stop();
+      if (!fx) { this.effects.stop(); this.instruments.stop(); }
     }
     if (this.musicOn !== musicOn) {
       this.musicOn = musicOn;
       this.musicGate.gain.setTargetAtTime(musicOn ? 1.32 : 0, this.ctx.currentTime, .009);
     }
     const stage = game.stage, world = stage.world.id;
+    const playingBoss=game.phase==='boss' && game.boss;
     if (musicOn && game.boss) this.solos.load(world);
-    this.solos.sync(musicOn ? preview || liveSolo(game) : null, musicOn ? this.volume : 0);
+    if (fx && game.boss) this.instruments.load(world);
+    const concert=musicOn && !preview ? liveSolo(game) : null;
+    this.solos.sync(musicOn ? preview || concert : null, musicOn ? this.volume : 0,!!concert);
     if (fx && this.ready) this.effects.watch(game, world);
     const recorded = sceneKey === 'refuge' && !!this.refugeTrack && !!this.recorded;
     this.recorded?.update(recorded && musicOn, this.volume);
@@ -122,6 +136,7 @@ export class Sound {
     const playing = key !== 'refuge' && key !== 'menu';
     this.music.volume = this.volume * mix;
     this.music.setScene(key, boss, act >= 2, hidden, playing ? stage.local : 1, playing ? energy : 0);
+    this.music.syncBattle(playingBoss,concert && this.solos.voice ? concert : null);
     this.music.update();
   }
   inspect() {

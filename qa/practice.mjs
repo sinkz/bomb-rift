@@ -104,9 +104,11 @@ function decide(g) {
 }
 
 const solos=process.argv.includes('--solo');
+const strikes=process.argv.includes('--strike');
+assert(!(solos&&strikes),'Pick either the musical or the strike drill');
 function trial(stage) {
-  const g=createPractice(new Game({campaignMode:true}),stage,solos);
-  let ticks=0,songs=0,waves=0,returns=0;
+  const g=createPractice(new Game({campaignMode:true}),stage,solos,strikes);
+  let ticks=0,songs=0,waves=0,returns=0,swings=0,leaps=0;
   while (ticks<60*144 && g.phase!=='dead' && g.phase!=='intermission') {
     if (ticks%6===0) decide(g);
     g.tick(1/60);
@@ -114,19 +116,22 @@ function trial(stage) {
     for (const e of g.drainEvents()) {
       recordPractice(g,e);
       if (e.type==='soloStart') songs++;
+      if (e.type==='instrumentHit') swings++;
+      if (e.type==='warning'&&e.pursuit) leaps++;
       if (e.type==='soloImpact') { waves++; if(e.reflected) returns++; }
     }
     assert.equal(g.tile(g.player.x,g.player.z),0,'Player trapped in stage '+stage);
   }
   const {counters,perfect}=g.practiceLog;
   return {stage,win:g.phase==='intermission',seconds:+(ticks/60).toFixed(1),hp:g.player.hp,
-    bombs:g.stats.bombsPlaced,dashes:g.stats.dashes,counters,perfect,damage:g.stats.damageTaken,songs,waves,returns};
+    bombs:g.stats.bombsPlaced,dashes:g.stats.dashes,counters,perfect,damage:g.stats.damageTaken,songs,waves,returns,swings,leaps};
 }
 
 const results=Array.from({length:CAMPAIGN_LENGTH},(_,i)=>i+1)
-  .filter(stage=>!solos || stage%3!==1).map(trial);
+  .filter(stage=>strikes ? stage%3===2 : !solos || stage%3!==1).map(trial);
 console.table(results);
 assert(results.every(r=>r.win), 'Inspect the failed practice encounters above');
 assert(results.some(r=>r.perfect>0));
 if (solos) assert(results.every(r=>r.songs>0) && results.some(r=>r.waves>0));
+else if(strikes) assert(results.every(r=>r.swings>0));
 else assert(results.some(r=>r.counters>0));

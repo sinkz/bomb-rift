@@ -6,6 +6,7 @@
 #include "fulgra.hpp"
 #include "nivor.hpp"
 #include "accents.hpp"
+#include "arena.hpp"
 using namespace forge;
 int main(int argc,char** argv)try{
     if(argc<2)throw std::runtime_error("forge <output directory> [guardian...]");
@@ -25,7 +26,7 @@ int main(int argc,char** argv)try{
         b.save(folder);
         ++count;
     }
-    if(count!=std::max(1,argc-2)&&argc>2)throw std::runtime_error("Unknown or duplicate guardian");
+    if(argc>2 && count!=argc-2)throw std::runtime_error("Unknown or duplicate guardian");
 }catch(const std::exception& ex){
     std::cerr<<ex.what()<<'\n';
     return 1;

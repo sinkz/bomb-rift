@@ -5,7 +5,7 @@ import { strict as assert } from 'node:assert';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { nativeFigure } from '../actors.js';
 import { makeFigure } from '../three/index.js';
-import { cast,takes,duration,modelPath } from '../catalog.js';
+import { cast,takes,duration,modelPath,hasInstrument,frameCount } from '../catalog.js';
 
 function isActive(o){
   for(let n=o;n;n=n.parent)if(!n.visible||!n.scale.lengthSq())return false;
@@ -27,20 +27,20 @@ for(const side of ['cpp','js'])for(const {key,index} of cast){
     return {joint,copy};
   });
   let error=0;
-  for(const id of ['Solo','Idle','Attack','Stagger','Entrance','Death','Walk','Hurt','Solo']){
-    const length=duration(id,index),n=id==='Solo'?64*Math.ceil(length*60/64):Math.ceil(length*36);
+  for(const id of ['Solo','Idle','Strike','Attack','Stagger','Entrance','Death','Walk','Hurt','Escape','Solo']){
+    const length=duration(id,index),n=frameCount(id,index);
     const track=asset.animations.find(c=>c.name===id);
     assert(Math.abs(track.duration-length)<1e-5);
-    for(const u of [0,.284,.572,1,.314,.04,.715,0].map(v=>Math.round(v*n)/n)){
+    for(const u of [0,.284,.572,1,.314,.04,.625,.715,0].map(v=>Math.round(v*n)/n)){
       count++;
       model.sample(id,u);
       model.root.updateMatrixWorld(true);
       for(const hand of model.hands){
         assert(hand);
-        assert.equal(isActive(hand),id==='Solo',key+' · '+id);
+        assert.equal(isActive(hand),hasInstrument(id),key+' · '+id);
       }
       const wand=model.root.getObjectByName('HandL');
-      if(wand)assert.equal(isActive(wand),id!=='Solo',key+' · '+id);
+      if(wand)assert.equal(isActive(wand),!hasInstrument(id),key+' · '+id);
       if(!original)continue;
       original.sample(id,u);original.root.updateMatrixWorld(true);
       for(const {joint,copy} of compare){

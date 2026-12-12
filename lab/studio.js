@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { cast } from './catalog.js';
+import { cast, contactTime, duration } from './catalog.js';
 import cpp from './frames/cpp.json';
 import js from './frames/js.json';
 import old from './frames/old.json';
@@ -154,7 +154,7 @@ function frame(actor,info,id,controls){
   let half=max(spanY*.5*h/(h-marginTop-marginBottom),spanX/(aspect*(h<372?1.47:1.6)));
   target.copy(right).multiplyScalar((xmin+xmax)/2)
     .addScaledVector(vertical,(ymin+ymax)/2+(marginTop-marginBottom)*half/h);
-  if(hand>=0&&id==='Solo'&&actor.hands[hand]){
+  if(hand>=0&&actor.hands[hand]){
     actor.hands[hand].getWorldPosition(target);
     half=max(.201*high,.176*wide)/max(.68,fit);
   }
@@ -214,7 +214,9 @@ export function createStudio(canvas){
       actor.root.updateMatrixWorld(true);
       const {beat,hit}=plate.material.uniforms;
       beat.value=id==='Solo'?16*u:0;
-      hit.value=id==='Solo'?Math.pow(1-beat.value%1,3):0;
+      const after=id==='Strike'?u*duration(id,actor.index)-contactTime:0;
+      hit.value=id==='Solo'?Math.pow(1-beat.value%1,3):
+        id==='Strike' && after>=0 ? Math.exp(-10*after) : 0;
       dust.material.uniforms.phase.value=id==='Solo'?u:0;
       dust.material.uniforms.px.value=ratio;
       frame(actor,pane,id,controls);

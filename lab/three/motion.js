@@ -3,6 +3,7 @@ import { Piece,V,up,PI,TAU,signs,tag,metal,neon,horizontal,ink } from './shapes.
 import { soloPose } from '../../src/solo-score.js';
 import { cast, phrasing } from '../catalog.js';
 import { accents } from './accents.js';
+import { arenaPose, strike as swing, escape } from './arena.js';
 
 const {sin,cos,pow,max}=Math;
 const ease=(x,a,b)=>T.MathUtils.smootherstep(x,a,b);
@@ -138,7 +139,7 @@ export class Dancer{
       for(const {joint,p,q,s} of bind){
         joint.position.copy(p);joint.quaternion.copy(q);joint.scale.copy(s);
       }
-      const m=motion(this.index,id,u);
+      const m=motion(this.index,...arenaPose(id,u));
       const {wave:t,solo,walk:uWalk,entrance,rise,strike,fall,stagger,hurt,land,pulse,attack}=m;
       const step=uWalk*sin(t),wobble=stagger*sin(t*5);
       const float=this.index===2;
@@ -211,6 +212,8 @@ export class Dancer{
       }
       for(const fn of this.motion)fn(m);
       if(solo)for(const contact of this.contacts)contact(m);
+      if(id==='Strike')swing(this.index,root,u);
+      if(id==='Escape')escape(this.index,root,u);
     };
     sample('Idle',0);
     return {root,sample,hands:this.hands,bind};

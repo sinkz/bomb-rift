@@ -19,7 +19,9 @@
   border:2px solid color-mix(in srgb,var(--tone) 65%,var(--ink)); border-radius:5px;
   background:linear-gradient(165deg,color-mix(in srgb,var(--tone) 25%,#172043),#101d3b 50%,#0a1430);
   color:white; box-shadow:0 5px 0 #050a21,inset 0 3px var(--tone); isolation:isolate; text-align:center;
-  animation:deal .28s cubic-bezier(.2,.8,.22,1.07) both; animation-delay:calc(var(--order) * 50ms);
+  --delay:calc(var(--order) * 85ms);
+  --hit:calc(var(--delay) + 190ms);
+  animation:deal .32s cubic-bezier(.22,.77,.24,1.13) var(--delay) both;
   transition:translate .2s, box-shadow .2s;
 }
 #app .draft-card:is(:hover,:focus-visible) {
@@ -72,9 +74,88 @@
 .duo small {color:var(--aqua);font-size:12px}
 .duo p {color:#d3e2f9; font-size:13px; margin:4px 0}
 @keyframes deal {from {opacity:.15; transform:perspective(700px) rotateY(-26deg) translateY(32px) scale(.94)}}
+
+/* The frame belongs to the rarity. Stats and pairings keep their own colours. */
+.draft-rank {font:800 clamp(10px,.9vw,13px)/1.15 Barlow; color:#c6d4e9; letter-spacing:.07em}
+[data-rarity="rare"] {--foil:#63dcff; --inked:#134570}
+[data-rarity="epic"] {--foil:#e8a5ff; --inked:#56247a}
+[data-rarity="legendary"] {--foil:#ffdd80; --inked:#873a16}
+.draft-card:not([data-rarity="common"]) {
+  --tint:color-mix(in srgb,var(--foil) 33%,transparent);
+  border-color:var(--foil);
+  background:
+    radial-gradient(ellipse 94% 62% at 50% 0,var(--tint),transparent 90%),
+    linear-gradient(155deg,var(--inked),#111936 51%,#0a112a 91%,var(--inked));
+  box-shadow:0 5px 0 #050a21,inset 0 3px var(--foil),inset 0 0 18px var(--tint),0 0 15px var(--tint);
+}
+.draft-card:not([data-rarity="common"]) .draft-top {color:#fff}
+.draft-card:not([data-rarity="common"]) .draft-top kbd {background:var(--foil)}
+.draft-card:not([data-rarity="common"]) .draft-rank {
+  background:var(--foil); color:#0e1130; padding:3px 10px;
+  clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);
+}
+.draft-card:not([data-rarity="common"]) .draft-art {--tone:var(--foil)}
+.draft-card:not([data-rarity="common"])::after {
+  content:""; position:absolute; pointer-events:none; inset:0; opacity:0;
+  background:linear-gradient(115deg,transparent 40%,var(--tint) 44%,#fff9 47%,transparent 48%,#fff4 53%,transparent 57%) 100% 0/300% 100%;
+  animation:foil-run .7s ease-out var(--hit);
+}
+.draft-card:not([data-rarity="common"]) .draft-art .skill-art {animation:relic-pop .52s cubic-bezier(.2,.72,.3,1) var(--delay) both}
+.draft-burst,.draft-burst i,.draft-burst::before,.draft-burst::after {
+  position:absolute; inset:0; pointer-events:none; z-index:-1;
+}
+.draft-burst::before,.draft-burst::after {
+  content:""; opacity:0; border:3px solid var(--tone); box-shadow:0 0 12px var(--tone), inset 0 0 20px var(--tone);
+  animation:crest .59s cubic-bezier(.25,.9,.34,1) var(--hit);
+}
+.draft-burst::after {border-radius:50%; border-width:2px; animation-delay:calc(var(--hit) + 65ms)}
+.draft-burst i {transform:rotate(var(--a)); animation:shine-out 1.17s cubic-bezier(.13,.62,.3,1) calc(var(--hit) + var(--lag)) both}
+.draft-burst i::after {
+  content:""; position:absolute; top:47%; left:49%; width:4%; height:11%;
+  background:white; box-shadow:0 0 8px 2px var(--tone);
+}
+.draft-burst i:nth-child(even)::after {height:6%; width:6%; background:var(--foil); transform:rotate(45deg)}
+.draft-burst i:nth-child(3n)::after {
+  background:#fff8cd; width:14%; height:14%;
+  clip-path:polygon(50% 0,61% 36%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 36%);
+}
+.draft-card:is([data-rarity="epic"],[data-rarity="legendary"]) .draft-art::before {
+  opacity:.77; animation:prism-rays 32s linear infinite;
+}
+.draft-card[data-rarity="legendary"] .draft-art::after {
+  outline:2px solid #fff6c1; outline-offset:4px; opacity:.9;
+}
+.draft-card[data-rarity="legendary"] .draft-name {color:#ffecad}
+.draft-card[data-rarity="legendary"] .draft-rank {background:linear-gradient(120deg,#ffb531,#fff7c1,#ffc545)}
+@keyframes relic-pop {
+  0% {scale:.47; rotate:-16deg} 37% {scale:1.22; rotate:6deg; filter:brightness(2.2) drop-shadow(0 0 11px var(--tone))}
+  69% {scale:.92; rotate:-2deg}
+}
+@keyframes foil-run {0% {opacity:0; background-position:100% 0} 22%,60% {opacity:.72} 100% {opacity:0; background-position:0 0}}
+@keyframes shine-out {
+  0% {opacity:0; transform:rotate(var(--a)) translateY(-14%) scale(.2)}
+  14% {opacity:1;transform:rotate(var(--a)) translateY(calc(-.72 * var(--r))) scale(1)}
+  48% {opacity:1;transform:rotate(var(--a)) translateY(calc(-.96 * var(--r))) scale(.8)}
+  100% {opacity:0; transform:rotate(var(--a)) translateY(calc(-1 * var(--r))) scale(.15)}
+}
+@keyframes crest {
+  0% {opacity:0; transform:rotate(32deg) scale(.57)} 20% {opacity:1}
+  100% {opacity:0; transform:rotate(45deg) scale(1.47)}
+}
+@keyframes prism-rays {to {transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce) {
+  .draft-card,.draft-card *,.draft-card::after,.draft-card *::before,.draft-card *::after {animation:none!important;transition:none!important}
+  .draft-burst {display:none}
+}
+body.reduced-motion .draft-burst {display:none}
+@media(max-width:1050px) {
+  .draft-top {gap:4px; letter-spacing:.015em}
+  .draft-rank {font-size:10px; letter-spacing:.025em}
+  .draft-card:not([data-rarity="common"]) .draft-rank {padding:2px 7px}
+}
 @media(max-height:740px) and (min-width:761px) {
  .draft-card {gap:5px; padding:12px}
- .draft-art {width:11.5dvh}
+ .draft-art {width:clamp(68px,calc(30dvh - 100px),114px)}
  .draft-card .mastery-progress {padding:6px 8px}
  .draft-description {font-size:13px}
  .draft-hand {margin:16px 6px}
@@ -128,7 +209,7 @@
    display:grid; grid-template-columns:48px minmax(0,1fr); grid-template-rows:auto auto auto minmax(42px,1fr) auto auto auto;
    text-align:left; align-items:center; gap:3px 5px; padding:7px; min-width:0;
  }
- .draft-top {font-size:10px; grid-row:1; grid-column:2; gap:5px}
+ .draft-top {font-size:10px; grid-row:1; grid-column:2; gap:4px; white-space:nowrap}
  .draft-top kbd {display:none}
  .draft-name {font-size:clamp(15px,2.1vw,19px); grid-row:2; grid-column:2; line-height:1}
  .draft-art {width:48px; grid-column:1; grid-row:1/3}
@@ -172,4 +253,10 @@
  .draft-pair {gap:2px}
  .draft-pair .skill-art {height:20px; width:20px}
  .draft-card.paired .draft-pair {padding:2px 3px}
+}
+@media (max-width:710px) and (orientation:landscape) and (min-width:561px) {
+ .draft-top {font-size:9px; gap:2px}
+ .draft-rank {font-size:9px;letter-spacing:0}
+ .draft-card:not([data-rarity="common"]) .draft-rank {padding:2px 5px}
+ .draft-top span {overflow:hidden; text-overflow:ellipsis}
 }

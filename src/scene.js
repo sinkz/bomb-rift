@@ -23,6 +23,7 @@ import { fitGuardian, arenaFinish } from './encounter-art.js';
 import { SpellFX } from './spell-fx.js';
 import { animateEncounter, poseEvent, resetGesture, retireChampion, fallChampion } from './encounter-motion.js';
 import { soloPose, soloTime } from './solo-score.js';
+import { InstrumentTrails } from './instrument-trails.js';
 import { BiomeAtmosphere, fxFor, deathFx, PICKUP_FX, rarityFx } from './biome-fx.js';
 import { ParticleField, SPRITE, SPRITE_FOR_GEO, rampFor, rampColor } from './particles.js';
 
@@ -79,6 +80,17 @@ export class ArenaScene {
     setAttr(this.renderer.domElement, 'aria-label', 'Arena tridimensional de BOMB RIFT');
     this.renderer.domElement.setAttribute('role', 'img');
     this.composer = new EffectComposer(this.renderer);
+    // The scene is drawn into the composer's HDR buffer, so canvas MSAA
+    // alone only smooths the final full-screen quad. Match supported colour
+    // and depth sample counts once, outside the frame loop.
+    const gl=this.renderer.getContext();
+    this.samples=[];
+    if (this.renderer.extensions.has('EXT_color_buffer_float') ||
+        this.renderer.extensions.has('EXT_color_buffer_half_float')) {
+      const supported=format=>gl.getInternalformatParameter(gl.RENDERBUFFER,format,gl.SAMPLES) || [];
+      const depth=supported(gl.DEPTH_COMPONENT24);
+      this.samples=[...supported(gl.RGBA16F)].filter(n=>n>1 && n<=4 && depth.includes(n)).sort((a,b)=>b-a);
+    }
     this.composer.addPass(new RenderPass(this.scene, this.camera));
     this.bloom = new UnrealBloomPass(new THREE.Vector2(1024, 768), .36, .32, 1.24);
     this.composer.addPass(this.bloom); this.composer.addPass(new OutputPass());
@@ -139,7 +151,7 @@ export class ArenaScene {
     try {
       renderer.setRenderTarget(this.composer.readBuffer);
       if (instrument) renderer.compile(instrument, camera, scene);
-      for (const piece of [model, anchor, this.spells.waves.mesh, this.seal.mesh,
+      for (const piece of [model, anchor, this.spells.waves.mesh, this.spells.exit.mesh, this.trails.mesh, this.seal.mesh,
         this.telegraphs.mesh, this.impacts.mesh, this.impacts.trail]) {
         renderer.compile(piece, camera, scene);
       }
@@ -151,6 +163,15 @@ export class ArenaScene {
   resize() {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     if (!w || !h) return;
+    // At most 4× at full HD. Avoid additional multisample storage on 4K
+    // displays, unsupported GPUs or the low-quality preset.
+    const pixels=w*h*this.renderer.getPixelRatio()**2;
+    const samples=this.quality ? this.samples.find(n=>pixels*n<=8_400_000) || 0 : 0;
+    for (const target of [this.composer.renderTarget1,this.composer.renderTarget2]) {
+      if (target.samples===samples) continue;
+      target.dispose();
+      target.samples=samples;
+    }
     this.renderer.setSize(w, h); this.composer.setSize(w, h);
     this.aspect = w / h;
     this.readSafeArea();
@@ -206,6 +227,7 @@ export class ArenaScene {
     this.platform = new PlatformFX(this.scene);
     this.use(this.platform);
     this.spells = new SpellFX(this.scene);
+    this.trails = new InstrumentTrails(this.scene);
     this.use(this.spells);
     // Marcas de queimado: um único InstancedMesh reciclado, sem alocação por explosão.
     this.scorchMarks = new THREE.InstancedMesh(G.box, new THREE.MeshBasicMaterial({ color: 0x0c0910, transparent: true, opacity: .3, depthWrite: false }), 26);
@@ -518,7 +540,7 @@ export class ArenaScene {
     this.animateBoss(event);
     if (event.type==='champion') this.ensureObject(event.id, () => this.makeEnemy('sentinel',this.game.biome.id),event);
     if (event.type==='championDefeated') retireChampion(this,event);
-    if (['boss','champion','slamLanded','bossTeleport'].includes(event.type)) poseEvent(this,event);
+    if (['boss','champion','slamLanded','bossTeleport','bossFlee'].includes(event.type)) poseEvent(this,event);
     if (['bomb','dash','hurt','blocked','skill'].includes(event.type)) {
       this.heroAction={kind:event.type,age:0,duration:event.type==='skill'?.65:event.type==='hurt'?.41:.3,
         dx:event.de ? event.x-event.de.x : 0, dz:event.de ? event.z-event.de.z : 0};
@@ -783,11 +805,17 @@ export class ArenaScene {
     if (event.type === 'raise') { this.burst(event.x, event.z, 0xb9a6c8, this.reducedMotion ? 2 : 7, 1.6); this.pulse(event.x, event.z, 0xcbb6da, .7, .5); }
     if (event.type === 'champion') { this.pulse(event.x, event.z, 0xffb05a, 3.4, 1.1); this.burst(event.x, event.z, 0xffc98a, 26, 3); this.shake = this.reducedMotion ? 0 : .26; }
     if (event.type === 'bossFlee') {
-      // Some no escuro: a mesma coreografia da entrada, ao contrario.
+      // Delay the closing flare until the last sliver of the rig is gone.
       this.bossEntry = { age: 0, duration: 3, depth: 1 };
       for (const size of [4.4, 2.6, 1.2]) this.pulse(event.x, event.z, event.color, size, .9);
       this.burst(event.x, event.z, event.color, this.reducedMotion ? 6 : 44, 5);
       this.shake = this.reducedMotion ? 0 : .3; this.hit(.1);
+      this.later(2.54,()=>{
+        if (this.game.transition?.kind!=='flee' || this.game.boss?.id!==event.id) return;
+        this.burst(event.x,event.z,event.color,28,3.7,{geo:'crystal',spread:.55,y:1.54,gravity:6});
+        this.pulse(event.x,event.z,event.color,3.2,.46);
+        this.impactLight(event.x,event.z,event.color,24,6,2.42);
+      });
     }
     if (event.type === 'bossTeleport') for(const c of [event.from,event]) {this.pulse(c.x,c.z,event.color,1.6,1);this.burst(c.x,c.z,event.color,20,2,{geo:'crystal',size:1.1});}
     if (event.type === 'bossPhase') {
@@ -835,6 +863,7 @@ export class ArenaScene {
     const q = { t, game, p, px, pz, live, combatDt };
     this.stepHeroi(dt, q);
     this.stepEntidades(dt, q);
+    this.trails.frame(this,this.objects.get(game.boss?.id)?.userData.actor,encounterCast(game),combatDt);
     this.stepAvisos(dt, q);
     this.stepEfeitos(dt, q);
     this.stepCamera(dt, q);
@@ -874,12 +903,13 @@ export class ArenaScene {
         // The warning clock stays aligned to simulation time through hit-stop.
         const warning = cast?.bossId === entity.id ? cast : null;
         if (warning && !warning.solo && !actor.windup && !entity.stagger && actor.shot?.name !== 'Stagger')
-          actor.prepare(warning.timer, warning.signature);
+          actor.prepare(warning.duration, warning.signature, warning.strike);
         resetGesture(actor);
         actor.update(q.combatDt, {
           moving: game.active && moving, slow: entity.slow > 0, reducedMotion: this.reducedMotion,
           casting: !!warning, castTimer: warning?.timer, recovery: entity.recovery || 0,
           solo: warning?.solo ? soloPose(warning.solo.world,soloTime(warning)) : null,
+          escape: game.transition?.kind === 'flee' ? 1-game.transition.timer/game.transition.duration : null,
           hitFlash: entity.hitFlash, exposed: entity.stagger > 0 || entity.exposed > 0,
         });
         obj.scale.setScalar(actor.arenaScale * (1 + (this.reducedMotion ? 0 : entity.hitFlash * .29)));
@@ -984,7 +1014,14 @@ export class ArenaScene {
       const dim = (k < .16 ? k / .16 : (1 - (k - .16) / .84) ** 1.5) * depth;
       this.hemi.intensity = base.hemi * (1 - dim * .58); this.sun.intensity = base.sun * (1 - dim * .5); this.rim.intensity = base.rim * (1 + dim * .55);
       const boss = game.boss;
-      if (boss) { const [bx, bz] = this.at(boss.x, boss.z); this.flashLight.position.set(bx, 3.4, bz); this.flashLight.color.set(game.biome.color); this.flashLight.distance = 12; this.flashLight.intensity = Math.max(this.flashLight.intensity, 48 * dim); }
+      if (boss) {
+        const [bx, bz] = this.at(boss.x, boss.z);
+        // Keep the keyed light above the tallest crown even during a solo.
+        this.flashLight.position.set(bx - 2.2, 6.7, bz + 2.6);
+        this.flashLight.color.set(game.biome.color);
+        this.flashLight.distance = 13;
+        this.flashLight.intensity = Math.max(this.flashLight.intensity, 35 * dim);
+      }
       if (k >= 1) { this.bossEntry = null; this.hemi.intensity = base.hemi; this.sun.intensity = base.sun; this.rim.intensity = base.rim; }
     } else {
       // Eventos ambientais (raio, gêiser, sopro de gelo) acendem só a luz de contorno, nunca a tela.
@@ -1077,7 +1114,7 @@ export class ArenaScene {
     const obj = this.objects.get(event.id ?? boss?.id), actor = obj?.userData.actor;
     if (!actor) return;
     if (event.type === 'enemyHit') actor.play('Hit', { priority: 60 });
-    if (event.type === 'warning' && !event.solo && !boss?.stagger) actor.prepare(event.duration, event.signature);
+    if (event.type === 'warning' && !event.solo && !boss?.stagger) actor.prepare(event.duration, event.signature, event.strike);
     if (event.type === 'bossPhase' && !boss?.castTimer && !boss?.stagger) actor.changePhase();
     if (event.type === 'bossStagger') actor.stagger(boss?.stagger || (event.parry ? 2 : 4));
     if (event.type === 'bossImpact') actor.impact();

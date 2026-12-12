@@ -4,7 +4,9 @@ import { Game, seededRandom } from '../src/game.js';
 import { WORLDS } from '../src/campaign.js';
 import { PERFECT_WINDOW } from '../src/frenzy.js';
 import { Sound } from '../src/audio.js';
-import { Music, THEMES } from '../src/music.js';
+import { Music, THEMES, battleShift } from '../src/music.js';
+import { onBeat, barTime, SOLOS, CHANGES } from '../src/solo-score.js';
+import { InstrumentAudio } from '../src/instrument-audio.js';
 import { Effects } from '../src/sound-effects.js';
 import { Voices } from '../src/sound-kit.js';
 
@@ -42,6 +44,97 @@ function clock() {
     createOscillator() { return Object.assign(this.createBufferSource(), { frequency: param() }); },
   };
 }
+
+test('each stereo solo keeps the island in key, replaces its drums and resumes on a counter', () => {
+  for (const {id} of WORLDS) {
+    const ctx = clock(), music = new Music(ctx, {}), theme = THEMES[id];
+    const boss = {musicTime:0, passage:1};
+    music.setScene(id, true, false, false, 2, 1);
+    music.syncBattle(boss,{time:0});
+    assert.equal(music.bpm, SOLOS[id].bpm);
+    assert.equal(theme.tonic, SOLOS[id].key);
+    const beat = 30/music.bpm;
+    let drums = 0;
+    const notes=[];
+    music.drums = () => drums++;
+    music.note = (...args) => notes.push(args);
+    for (let bar=0;bar<4;bar++) {
+      const from=notes.length;
+      for(let i=0;i<8;i++) music.schedule(bar*8+i,(bar*8+i)*beat,beat);
+      assert.equal(notes[from][0], theme.tonic + CHANGES[id][bar] + 12);
+      assert.equal(notes[from+1][0], notes[from][0] + 7);
+      for (const [,at,,,voice] of notes.slice(from+2)) {
+        const slot=Math.round((at/beat-bar*8)*2);
+        assert.equal(voice,theme.lead);
+        assert.equal(SOLOS[id].hits[bar%2][slot],'.');
+      }
+    }
+    assert.equal(drums,0);
+    assert(notes.length>8);
+    ctx.currentTime=boss.musicTime=2*barTime(id)+.04;
+    music.syncBattle(boss,null);
+    assert.equal(music.accompany,false);
+    assert.equal(music.step,17);
+    assert(Math.abs(music.next - 17*beat)<1e-6);
+    music.schedule(music.step,music.next,beat);
+    assert.equal(drums,1);
+    music.setScene(id,true,false,true);
+    music.syncBattle(boss,null);
+    assert.equal(music.lock,null);
+    ctx.currentTime+=6;
+    music.setScene(id,true,false,false);
+    music.syncBattle(boss,null);
+    assert(Math.abs(music.next-6-17*beat)<1e-6);
+  }
+});
+
+test('quantizing a tell never shortens the dodge and stays within the next eighth', () => {
+  for (const {id} of WORLDS) {
+    const beat=barTime(id)/8;
+    for(let i=0;i<500;i++) {
+      const time=i/60, limit=1.2+(i%30)/25;
+      const wait=onBeat(id,time,limit), count=(time+wait)/beat;
+      assert(wait>=limit && wait<limit+beat+1e-7);
+      assert(Math.abs(count-Math.round(count))<1e-6);
+    }
+    assert.equal(onBeat(id,undefined,1.4),1.4);
+  }
+});
+
+test('instrument hits tune to the current chord, never backfill and stop on mute', async () => {
+  const ctx=clock();
+  let requests=0;
+  ctx.decodeAudioData=async data=>({duration:1,data});
+  const audio=new InstrumentAudio(ctx,{},async url=>{
+    assert.match(url.pathname,/assets\/strikes\/[a-z]+\.mp3$/);
+    requests++;
+    return {ok:true,arrayBuffer:async()=>new ArrayBuffer(4)};
+  });
+  for (const {id:world} of WORLDS) {
+    assert(!audio.play({world}));
+    await Promise.all([audio.load(world),audio.load(world)]);
+    assert(!audio.voice);
+    let shifted=false;
+    for(let i=0;i<12;i++) {
+      const musicTime=i*barTime(world);
+      assert(audio.play({world,musicTime}));
+      const {source,mix}=audio.voice;
+      const rate=source.playbackRate.value;
+      if (rate!==1) shifted=true;
+      assert(Math.abs(Math.log2(rate)*12-battleShift(world,musicTime))<1e-6);
+      assert(rate>.68 && rate<1.42);
+      audio.stop();
+      assert.equal(mix.gain.value,0);
+      assert(source.until>=ctx.currentTime && source.until<ctx.currentTime+.06);
+      source.onended();
+      assert(source.detached && mix.detached && !audio.voice);
+    }
+    assert(shifted);
+  }
+  assert.equal(requests,6);
+  ctx.state='suspended';
+  assert(!audio.play({world:'forge'}));
+});
 
 test('six world themes and guardian replies have complete phrases and playable notes', () => {
   const unique = new Set();

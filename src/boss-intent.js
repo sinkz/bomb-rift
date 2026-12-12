@@ -1,4 +1,5 @@
 import { MIN_TELEGRAPH, carveSafeHouse } from './boss-mechanics.js';
+import { strikeInstrument } from './instrument-combat.js';
 
 // A intencao do guardiao. Ate aqui ele resolvia o caminho minimo ate o jogador
 // e andava: perseguicao sem plano. Este modulo acrescenta as tres coisas que
@@ -126,14 +127,5 @@ export function toqueDoGuardiao(game, boss) {
   const regra = intencaoDe(game);
   const alcanca = dist === 0 || (dist === 1 && (boss.phase || 1) >= regra.toque);
   if (!alcanca) return false;
-  const target = { x:game.player.x, z:game.player.z };
-  const duration = MIN_TELEGRAPH + (game.round <= 3 ? .35 : .1);
-  const cells = carveSafeHouse(game, [target], duration);
-  if (!cells.length) return false;
-  boss.touchCooldown = 4;
-  boss.castTimer = duration; boss.castTarget = target; boss.intent = 'cast';
-  const name = 'GOLPE CURTO';
-  game.warnings.push({ id:game.nextId++, bossId:boss.id, cells, duration, timer:duration, damage:dist === 0 ? 24 : 14, name, move:'touch' });
-  game.emit('warning', { id:boss.id, cells, duration, name, move:'touch', phase:boss.phase || 1 });
-  return true;
+  return strikeInstrument(game,boss,{contact:true});
 }

@@ -1,4 +1,5 @@
 import { Voices, hz } from './sound-kit.js';
+import { SOLOS, CHANGES, barTime } from './solo-score.js';
 
 const minor = [0, 2, 3, 5, 7, 8, 10];
 const dorian = [0, 2, 3, 5, 7, 9, 10];
@@ -66,6 +67,14 @@ export function pitch(theme, degree) {
   return theme.tonic + theme.scale[degree % 7] + 12 * Math.floor(degree / 7);
 }
 
+export function battleShift(key,time) {
+  const bar=Math.max(0,Math.floor((time+.001)/barTime(key)));
+  const theme=THEMES[key];
+  const line=(bar>>2)%4===2 ? theme.answer : theme.fight;
+  const delta=pitch(theme,line[0][bar%4])-theme.tonic;
+  return delta>6?delta-12:delta;
+}
+
 export class Music {
   constructor(ctx, destination) {
     this.ctx = ctx; this.key = ''; this.step = 0; this.next = 0;
@@ -77,6 +86,7 @@ export class Music {
     if (!Object.hasOwn(THEMES, key)) key = 'menu';
     if (this.key !== key) {
       this.voices.stop();
+      this.lock=null;
       this.key = key; this.step = 0; this.next = this.ctx.currentTime + .045;
       this.battle = false;
     }
@@ -91,6 +101,49 @@ export class Music {
       this.bus.gain.setTargetAtTime(target, this.ctx.currentTime, this.quiet ? .012 : .12);
       if (this.quiet) this.voices.stop();
     }
+  }
+  // Lock only the battle passage. A stereo performance replaces the drums
+  // and lead. The stage keeps its own motif in a quieter, compatible voice.
+  syncBattle(boss,solo) {
+    if (!boss || !(boss.musicTime>=0) || !this.boss || this.quiet) {
+      this.lock=null;
+      this.accompany=false;
+      return;
+    }
+    const time=solo?.time ?? boss.musicTime;
+    const start=this.ctx.currentTime-time;
+    const passage=boss.passage ?? 0;
+    const changed=!this.lock || this.lock.boss!==boss || this.lock.passage!==passage;
+    const interrupt=this.accompany && !solo && time<barTime(this.key)*4-.055;
+    const lateJoin=!this.accompany && !!solo;
+    this.accompany=!!solo;
+    if (!changed && !interrupt && !lateJoin && Math.abs(start-this.lock.start)<.083) return;
+    this.voices.stop();
+    this.lock={boss,passage,start};
+    this.battle=true;
+    this.bpm=SOLOS[this.key].bpm;
+    this.intensity=this.energy;
+    const beat=30/this.bpm;
+    this.step=Math.max(0,Math.ceil((time-.035)/beat));
+    this.next=Math.max(this.ctx.currentTime+.002,start+this.step*beat);
+  }
+  answerSolo(bar,slot,at,beat) {
+    const theme=THEMES[this.key];
+    const root=theme.tonic+CHANGES[this.key][bar];
+    if (slot===0) {
+      this.note(root+12,at,beat*7.92,.162,'strings',-.44);
+      this.note(root+19,at,beat*7.67,.126,'strings',.48);
+    }
+    // Answer the soloist in holes left in the strumming pattern, using
+    // the first four bars of the island theme on the current chord.
+    const degree=Number(theme.verse[1][bar][slot]);
+    if (!Number.isInteger(degree)) return;
+    const gaps=SOLOS[this.key].hits[bar%2];
+    const eighth=slot*2;
+    if (gaps[eighth]==='x' && gaps[eighth+1]==='x') return;
+    const interval=[0,7,3,12,7,15,10][degree%7];
+    this.note(root+24+interval,at+(gaps[eighth]==='x'?beat*.5:0),
+      beat*.94,.157,theme.lead,(slot%4<2?1:-1)*.39);
   }
   note(midi, at, duration, volume, wave, pan = 0) {
     const pad = wave === 'strings', bass = wave === 'bass', horn = wave === 'brass';
@@ -126,6 +179,7 @@ export class Music {
   }
   schedule(step, at, beat) {
     const theme = THEMES[this.key], bar = Math.floor(step / 8), slot = step % 8;
+    if (this.accompany && step<32) return this.answerSolo(bar,slot,at,beat);
     if (this.key === 'refuge') {
       const root = theme.roots[bar % 8], third = [2,5].includes(bar % 8) ? 3 : 4;
       const answer = Math.floor(step / 64) % 2;
@@ -204,7 +258,9 @@ export class Music {
       if (this.step % 8 === 0) {
         if (this.battle !== this.boss) { this.battle = this.boss; this.step = 0; }
         this.intensity = this.energy;
-        this.bpm = THEMES[this.key].bpm + (this.stage - 1) * 5 + (this.battle ? 16 : 0);
+        const stageTempo=THEMES[this.key].bpm+(this.stage-1)*5;
+        const fightTempo=SOLOS[this.key]?.bpm;
+        this.bpm=fightTempo ? (this.battle ? fightTempo : Math.min(stageTempo,fightTempo-2)) : stageTempo;
       }
       const beat = 30 / this.bpm;
       this.schedule(this.step++, this.next, beat);

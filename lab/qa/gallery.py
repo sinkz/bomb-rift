@@ -110,19 +110,40 @@ with sync_playwright() as pw:
         if screens:
             capture(f'right-{key}')
         page.locator('#hands').click()
-        for mode in range(8):
+        for mode in range(10):
             page.locator('#modes button').nth(mode).click()
             seek(.55 if mode != 0 else .06)
-            if screens and mode in (0, 3):
+            if mode in (8,9):
+                if mode==8:
+                    page.keyboard.press('Shift+ArrowRight')
+                    wait()
+                    assert abs(float(page.locator('#seek').input_value())-.625)<.0001
+                    for hand in ('1','2',None):
+                        page.locator('#hands').click()
+                        wait()
+                        assert page.locator('#hands').get_attribute('data-hand')==hand
+                previous=page.evaluate('audioChecks.length')
+                seek(0)
+                page.locator('#sound').click()
+                page.wait_for_function('i=>audioChecks.length>i',arg=previous)
+                audio=page.evaluate('audioChecks.at(-1)')
+                assert audio['signal'] and abs(audio['duration']-(1.6 if mode==8 else 3.2))<.001
+                page.locator('#sound').click()
+                seek(.625 if mode==8 else .51)
+            if screens and mode in (0, 3, 8, 9):
                 capture(f'motion-{key}-{mode}')
+        page.locator('#modes [data-clip=Solo]').click()
+        seek(.55)
         page.locator('#pane-b select').select_option('old')
+        assert page.locator('#modes [data-clip=Strike]').is_disabled()
+        assert page.locator('#modes [data-clip=Escape]').is_disabled()
         page.wait_for_function("()=>!document.querySelector('#stage[aria-busy=true]')")
         wait()
         if screens:
             capture(f'old-{key}')
         page.locator('#pane-b select').select_option('js')
         wait()
-        print(names[key], 'all eight clips, both hands, reference', flush=True)
+        print(names[key], 'ten clips, both hands, reference, contact and farewell', flush=True)
     snapshot(2)
     page.locator('#pane-b .expand').click()
     wait()
@@ -194,7 +215,7 @@ with sync_playwright() as pw:
     for w,h in [(1280,720),(2560,1080),(960,540),(865,768),(768,1024),(844,390),(667,375),(390,844),
                 (360,740),(320,568),(1080,2340),(1536,864)]:
         inspect_size(w,h)
-    print('Checked six decoded songs, seeking by note, orbit, zoom, isolation and 12 viewports.')
+    print('Checked 18 audio cues, seeking by note, orbit, zoom, isolation and 12 viewports.')
     if not dev:
         assert not requests, requests
         print('No HTTP requests in the offline gallery.')

@@ -1,5 +1,5 @@
 import { asset } from './assets.js';
-import { musicPath } from './catalog.js';
+import { musicPath, contactTime } from './catalog.js';
 
 // The recordings include a reverb tail beyond bar four. Let the ringing
 // note decay over the next downbeat without offsetting the animation.
@@ -16,7 +16,23 @@ function loopBuffer(ctx,source,length){
   return clip;
 }
 
-// The audio clock is authoritative while a solo is audible. Both rigs and
+// Keep a single clock for seeking through the windup, hit and decay, even
+// when the user loops an isolated impact at one quarter speed.
+function trackFor(ctx,source,id,length){
+  if(id==='Solo')return {clip:source,repeat:loopBuffer(ctx,source,length)};
+  const rate=source.sampleRate,frames=Math.round(rate*length);
+  const start=Math.round(rate*(id==='Strike'?contactTime:.11));
+  const clip=ctx.createBuffer(source.numberOfChannels,frames,rate);
+  const fade=Math.round(rate*.09);
+  for(let c=0;c<source.numberOfChannels;c++){
+    const data=clip.getChannelData(c);
+    data.set(source.getChannelData(c).subarray(0,frames-start),start);
+    for(let k=1;k<fade;k++)data[frames-k]*=k/fade;
+  }
+  return {clip,repeat:clip};
+}
+
+// The audio clock is authoritative while a track is audible. Both rigs and
 // the playhead use the same fractional time, even at 0.25× or after a seek.
 export class Transport {
   position=0;
@@ -26,7 +42,7 @@ export class Transport {
   playing=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   sound=false;
   index=-1;
-  solo=false;
+  track=null;
   pausedByTab=false;
   audio=null;
   source=null;
@@ -42,7 +58,7 @@ export class Transport {
     });
   }
   get active(){return this.playing&&!this.pausedByTab;}
-  get audible(){return this.active&&this.sound&&this.solo;}
+  get audible(){return this.active&&this.sound&&!!this.track;}
   get u(){return this.position/this.length;}
   now(){return this.source?this.audio.currentTime:performance.now()/1000;}
   update(){
@@ -68,20 +84,20 @@ export class Transport {
     this.silence();
     this.stamp=this.now();
     if(!this.audible)return;
-    const i=this.index,ctx=this.audio,length=this.length;
-    if(!this.buffers.has(i)){
-      this.buffers.set(i,null);
-      fetch(asset(musicPath(i))).then(r=>r.arrayBuffer())
+    const {track:path,id,audio:ctx,length}=this;
+    if(!this.buffers.has(path)){
+      this.buffers.set(path,null);
+      fetch(asset(path)).then(r=>r.arrayBuffer())
         .then(bytes=>ctx.decodeAudioData(bytes))
         .then(buffer=>{
-          this.buffers.set(i,{clip:buffer,repeat:loopBuffer(ctx,buffer,length)});
-          if(this.index===i&&this.audible){this.update();this.sync();}
+          this.buffers.set(path,trackFor(ctx,buffer,id,length));
+          if(this.track===path&&this.audible){this.update();this.sync();}
         }).catch(()=>{
-          this.buffers.delete(i);
-          if(this.index===i){this.sound=false;this.onError();}
+          this.buffers.delete(path);
+          if(this.track===path){this.sound=false;this.onError();}
         });
     }
-    const track=this.buffers.get(i);
+    const track=this.buffers.get(path);
     if(!track)return;
     const player=this.source=ctx.createBufferSource();
     const gain=this.level=ctx.createGain();
@@ -105,8 +121,8 @@ export class Transport {
     this.sound=value;
     this.sync();
   }
-  load(index,solo,length){
-    this.index=index;this.solo=solo;this.length=length;
+  load(index,id,length){
+    this.index=index;this.id=id;this.track=musicPath(index,id);this.length=length;
     this.position=0;this.sync();
   }
   seek(seconds,play=this.playing){

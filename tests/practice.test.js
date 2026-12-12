@@ -74,6 +74,43 @@ test('training victories, loss, retry and purchases cannot change the active exp
   assert.equal(main.random(),control.random());
 });
 
+test('all six rehearsal lanes allow a real retreat, bomb and corner with no impact on a locked campaign',()=>{
+  const main=campaign(), saved=JSON.stringify(main);
+  for (let n=2;n<=17;n+=3) {
+    const g=createPractice(main,n,false,true);
+    assert.equal(g.cratesLeft,g.grid.flat().filter(x=>x===2).length);
+    assert(g.strikePractice && !g.soloPractice);
+    advance(g);
+    const p=g.player;
+    const wait=(expect,seconds=3.5)=>{
+      for (let k=0;k<seconds*60;k++) {
+        g.tick(1/60);
+        const result=expect();
+        if (result) return result;
+      }
+      assert.fail(n+' timed out waiting for '+String(expect));
+    };
+    const w=wait(()=>g.warnings.find(a=>a.strike));
+    const pillar=w.cracks.find(c=>c.tile===1);
+    assert(pillar && !g.blastCells({...p,range:4}).some(c=>c.x===pillar.x && c.z===pillar.z));
+    wait(()=>!g.warnings.includes(w));
+    assert.equal(g.tile(pillar.x,pillar.z),0);
+    assert.equal(p.ward,0);
+    assert(g.dash());
+    const jump=wait(()=>g.warnings.find(a=>a.pursuit));
+    assert.deepEqual(jump.slam.to,{x:p.x,z:p.z});
+    wait(()=>jump.timer<1.15);
+    assert(g.plantBomb());
+    assert(g.move(0,1));
+    wait(()=>g.move(1,0));
+    wait(()=>g.boss.stagger>0);
+    assert.equal(p.dashCooldown,0);
+    wait(()=>g.boss.hp<g.boss.maxHp);
+    assert.equal(p.hp,p.maxHp);
+    assert.equal(JSON.stringify(main),saved);
+  }
+});
+
 test('each rival has a unique localized subtitle and two different recorded takes',()=>{
   const pt=new Set(),en=new Set(),takes=new Set();
   for(let i=1;i<=18;i++) {
@@ -92,6 +129,13 @@ test('each rival has a unique localized subtitle and two different recorded take
     }
   }
   assert.equal(pt.size,18);assert.equal(en.size,18);assert.equal(takes.size,36);
+  for(let n=2;n<=17;n+=3) for(const locale of ['pt','en']) {
+    const file=locale+'-exit-'+String(n).padStart(2,'0')+'.mp3';
+    const bytes=readFileSync(new URL('../src/assets/voices/'+file,import.meta.url));
+    assert(bytes.length>8000,file);
+    takes.add(bytes.toString('base64'));
+  }
+  assert.equal(takes.size,48);
 });
 
 test('the field book describes every rig, with a working stage and translated tactics',()=>{
@@ -106,7 +150,7 @@ test('the field book describes every rig, with a working stage and translated ta
   }
 });
 
-test('the 44 tactical previews match the moves and fit the diagram, including follow-ups and solos',()=>{
+test('the 56 tactical previews match the moves and fit the diagram, including swings and leaps',()=>{
   const moves=fieldBook.slice(8).flatMap(e=>{
     const pages=studyMoves(e);
     assert.equal(pages[0].name,e.move);
@@ -125,7 +169,9 @@ test('the 44 tactical previews match the moves and fit the diagram, including fo
     }
     return pages;
   });
-  assert.equal(moves.length,44);
+  assert.equal(moves.length,56);
+  assert.equal(moves.filter(m=>m.strike).length,6);
+  assert.equal(moves.filter(m=>m.pursuit && m.cells.length===5).length,6);
   assert.equal(moves.filter(m=>m.solo).length,6);
   for(const {sequence} of moves.filter(m=>m.solo)) {
     assert.equal(sequence.length,4);

@@ -237,6 +237,7 @@ struct Character:Brush{
         }
         for(const auto& f:accents)f(p,m);
     }
+    void arenaClips(GLB& glb)const;
     void save(const std::filesystem::path& folder)const{
         GLB glb{*this};
         glb.shape(spec.pulse,spec.edge);
@@ -253,6 +254,7 @@ struct Character:Brush{
         const int bpm=charts[id].bpm;
         // Four keyframes per sixteenth at minimum, with exact note times.
         animate("Solo",Mode::Solo,960./bpm,60);
+        arenaClips(glb);
         glb.write(folder/(string(spec.name)+".glb"),spec.name);
     }
 };

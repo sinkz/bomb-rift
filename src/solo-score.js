@@ -10,6 +10,17 @@ export const SOLOS = {
 };
 
 export const barTime = world => 240 / SOLOS[world].bpm;
+// Semitone shifts shared with the rendered instruments, one per measure.
+export const CHANGES = {
+  ruins:[0,-2,3,1], forge:[0,3,-2,0], abyss:[0,-4,3,-2],
+  garden:[0,-2,0,3], storm:[0,1,0,-2], frost:[0,5,3,-2],
+};
+export function onBeat(world,clock,minDuration) {
+  if (!Number.isFinite(clock)) return minDuration;
+  const pulse=60/SOLOS[world].bpm;
+  // Eighth-note grid. Always round up to preserve the full dodge window.
+  return Math.max(minDuration,Math.ceil((clock+minDuration)*2/pulse-1e-7)*pulse/2-clock);
+}
 export const soloTime = mark => mark.solo.bar * mark.duration + mark.duration - mark.timer;
 
 export function soloPose(world, time) {

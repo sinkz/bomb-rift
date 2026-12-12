@@ -7,7 +7,7 @@ import { sheet } from './pixel-atlas.js';
 
 // Practice never borrows the campaign's inventory, RNG, expedition or events.
 // A stable layout lets a retry teach the same approach and the same opener.
-export function createPractice(campaign,number,solo=false) {
+export function createPractice(campaign,number,solo=false,strike=false) {
   if (!Number.isInteger(number) || number<1 || number>CAMPAIGN_LENGTH) return null;
   const meta=structuredClone(campaign.meta);
   const trial=new Game({meta,random:seededRandom(74149+number*71)});
@@ -18,6 +18,7 @@ export function createPractice(campaign,number,solo=false) {
   trial.drainEvents();
   trial.start(number);
   trial.soloPractice=!!solo && !trial.stage.miniboss;
+  trial.strikePractice=!!strike && !trial.soloPractice && trial.stage.kind==='chase';
   trial.elapsed=ROUND_SECONDS;
   trial.frenzyPlayed=true;
   trial.miniSpawned=true;
@@ -40,8 +41,28 @@ export function createPractice(campaign,number,solo=false) {
     if (trial.tile(a,b)===2 || a===p.x || b===p.z || a===x || b===z) trial.grid[b][a]=0;
   }
   if (!trial.walkable(p.x,p.z)) p.x=x-1;
-  trial.spawnEnemy();
+  if (trial.strikePractice) setUpStrike(trial);
+  else trial.spawnEnemy();
   return trial;
+}
+
+// A clear dash lane on the right, a corner where Spark can leave the
+// blast line and a masonry pillar beside the instrument's first swing.
+function setUpStrike(g) {
+  const {x,z}=g.bossSeat;
+  const tile=(dx,dz,v)=>{
+    const a=x+dx, b=z+dz;
+    if (a<1 || a>=g.width-1 || b<1 || b>=g.height-1 || g.isVoid(a,b) ||
+        a===g.cacheCell?.x && b===g.cacheCell.z) return;
+    if (g.tile(a,b)===2) g.cratesTotal--;
+    if (v===2) g.cratesTotal++;
+    g.grid[b][a]=v;
+  };
+  for(let i=0;i<=4;i++) for(let j=1;j<=4;j++) tile(i,j,0);
+  const disk=g.biome.id==='storm';
+  tile(disk?2:1,disk?0:2,1);
+  tile(disk?-2:-1,disk?0:2,2);
+  Object.assign(g.player,{x,z:z+2,facing:[1,0]});
 }
 
 // Training feedback is derived from the same events used for the animation.

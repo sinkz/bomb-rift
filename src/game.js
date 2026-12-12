@@ -850,12 +850,20 @@ export class Game {
     const hp = Math.ceil((14 + this.round * 4) * this.challenge.hp * (1 + bonus / 100));
     this.boss = { id: this.nextId++, x, z, type: 'boss', variant: this.biome.guardian || this.biome.id, name: this.biome.boss, hp, maxHp: hp, cooldown: 3.2, attackCooldown: 4, hitFlash: 0, attackIndex: 0, enraged: false };
     Object.assign(this.boss, { phase: 1, lastMove: null, cycle: [], comboQueue: [], signatureBeat: 0, riteCounter: grudge ? 2 : 3, retreat: 0, dodgeCooldown: 0, grudge });
-    this.boss.entranceTimer = .5; this.boss.intent = 'spawn';
+    this.boss.entranceTimer = this.strikePractice ? 1.15 : .5; this.boss.intent = 'spawn';
+    this.boss.musicTime=-this.boss.entranceTimer;
     if (this.stage.kind === 'duel') this.hazardDirector = directorFor(this.biome, this.hazardField);
     this.spawnClock = this.spawnInterval;
     this.emit('boss', { line: challengerFor(this.stage).line, bonus });
   }
   openBossArena() {
+    if (this.practice && this.strikePractice) {
+      // Enter the same close-combat decision used after a regular attack.
+      // Moving early can bait a leap instead of the opening swing.
+      this.boss.attackIndex=1;
+      this.boss.cooldown=0;
+      return;
+    }
     // The atlas offers both openers so players can practise the original
     // landing counter as well as the musical duel, even on a locked stage.
     const musical = this.practice ? this.soloPractice : this.stage.kind === 'duel';
@@ -947,7 +955,8 @@ export class Game {
   // -- o golpe que cruzaria o limiar e clampeado no mesmo lugar que dispara a fuga.
   routeBoss(boss) {
     if (!this.boss || this.phase === 'transition') return;
-    this.transition = { kind: 'flee', timer: 3.2 };
+    Object.assign(boss,{intent:'flee',hitFlash:0,castTimer:0,stagger:0,exposed:0,slow:0,frozen:0,recovery:0});
+    this.transition = { kind: 'flee', duration: 3.2, timer: 3.2 };
     this.phase = 'transition';
     this.warnings = []; this.flames = []; this.bombs = []; this.echoes = []; this.anchors = [];
     this.emit('bossFlee', { id: boss.id, x: boss.x, z: boss.z, name: boss.name, line: this.biome.fleeLine || '', color: this.biome.color });
@@ -1303,10 +1312,14 @@ export class Game {
           this.boss.recovery = w.signature ? 2.25 : this.boss.phase >= 3 ? .95 : .65;
           this.boss.exposed = w.damage === 0 ? 0 : w.signature ? 2 : 1;
           this.boss.cooldown=this.boss.recovery;
-          if(w.breach) breakBarriers(this,w.cells);
+          if (w.strike) {
+            const rubble=breakBarriers(this,w.cracks);
+            this.emit('instrumentHit',{id:this.boss.id,...w.strike,cells:w.cells,rubble,
+              musicTime:this.boss.musicTime+dt,breach:w.breach});
+          } else if(w.breach) breakBarriers(this,w.cells);
           const parry = w.slam?.jump ? landImpact(this,this.boss,w) : interceptBossMove(this, w);
           if (w.slam && !w.slam.jump && !parry) landImpact(this,this.boss,w);
-          this.emit('bossImpact',{id:this.boss.id,x:this.boss.x,z:this.boss.z,cells:w.cells,color:this.biome.color,move:w.move,signature:w.signature,damage:w.damage});
+          this.emit('bossImpact',{id:this.boss.id,x:this.boss.x,z:this.boss.z,cells:w.cells,color:this.biome.color,move:w.move,signature:w.signature,damage:w.damage,strike:w.strike,pursuit:w.pursuit});
           if (w.move === 'touch') this.emit('bossTouch',{ id:this.boss.id,...w.cells[0],color:this.biome.color });
           resolveBossMove(this, w);
           if (parry) this.emit('bossStagger',{id:this.boss.id,x:this.boss.x,z:this.boss.z,parry:true});
@@ -1323,6 +1336,7 @@ export class Game {
       }
     }
     this.warnings = this.warnings.filter(w => w.timer > 0);
+    if (this.boss && this.active) this.boss.musicTime+=dt;
     if (!this.active) return;
     this.collect();
     if (this.pendingLevels > 0) this.openUpgrade();

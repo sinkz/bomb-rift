@@ -54,7 +54,7 @@ export function fitGuardian(actor, hero, duel) {
   actor.root.scale.setScalar(actor.arenaScale);
   actor.root.userData.labelHeight = height + .36;
   outlineGuardian(actor,hero,windowCut);
-  actor.instrument=new StagePerformance(actor,hero,windowCut);
+  if (!actor.native) actor.instrument=new StagePerformance(actor,hero,windowCut);
   for (const material of actor.surfaces.values()) {
     if (actor.key==='nivor' && /armor|fur/.test(material.name)) {
       material.color.multiplyScalar(.72);

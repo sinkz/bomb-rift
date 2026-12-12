@@ -43,7 +43,7 @@ export class SoloAudio {
     v.source.stop(now+fade+.012);
     this.bed.gain.setTargetAtTime(1,now,.115);
   }
-  sync(state,volume) {
+  sync(state,volume,accompany=false) {
     const now=this.ctx.currentTime, v=this.voice;
     if (!state || !volume || this.ctx.state!=='running') {
       const coda=v && !state && volume && now-v.start>barTime(v.world)*4-.065;
@@ -73,7 +73,7 @@ export class SoloAudio {
     gain.connect(this.destination);
     gain.gain.value=0;
     gain.gain.setTargetAtTime(volume*.78,now,time<.06?.002:.009);
-    this.bed.gain.setTargetAtTime(.035,now,.026);
+    this.bed.gain.setTargetAtTime(accompany ? .96 : .035,now,.026);
     this.voice={id,world,source,gain,start:now-time,volume};
     source.onended=()=>{
       source.disconnect();

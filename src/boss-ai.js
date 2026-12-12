@@ -1,4 +1,5 @@
 import { passoDeCerco, querArremessar, arremessar, toqueDoGuardiao, intencaoDe } from './boss-intent.js';
+import { strikeInstrument, trackEscape, pursue } from './instrument-combat.js';
 
 // Bosses commit to attacks instead of borrowing the horde's evasive AI.
 const DIRS = [[0,-1],[1,0],[0,1],[-1,0]];
@@ -9,6 +10,7 @@ function moveBoss(game, b, step) {
   // Distance is the guardian's real enemy: a player kiting across the arena
   // gets closed down instead of being followed at a polite constant pace.
   if ((b.phase || 1) >= 2 && distance(b,game.player) > 6) b.cooldown *= .72;
+  else if (b.chase?.run>1 && distance(b,game.player)>=4) b.cooldown *= .68;
   game.emit('bossStep',{id:b.id,x:b.x,z:b.z});
 }
 function freeSteps(game, b) {
@@ -17,7 +19,8 @@ function freeSteps(game, b) {
 export function updateBossAI(game, dt, hazards = null) {
   const b = game.boss; if (!b) return;
   b.cooldown -= dt;
-  for (const key of ['hitFlash','slow','frozen','stagger','castTimer','recovery','dodgeCooldown','throwCooldown','touchCooldown']) b[key] = Math.max(0,(b[key] || 0)-dt);
+  for (const key of ['hitFlash','slow','frozen','stagger','castTimer','recovery','dodgeCooldown','throwCooldown','touchCooldown','pursuitCooldown']) b[key] = Math.max(0,(b[key] || 0)-dt);
+  trackEscape(game,b,dt);
   if (!b.recovery) b.exposed = 0;
   if (b.stagger || b.frozen) { b.intent = 'stagger'; return; }
   if (b.entranceTimer > 0) {
@@ -44,6 +47,10 @@ export function updateBossAI(game, dt, hazards = null) {
   }
   b.intent = 'hunt';
   if (b.cooldown > 0) return;
+  if (pursue(game,b)) return;
+  // Leave the first vault and every combo intact. Stepping into a blind
+  // spot still baits a normal step instead of an impossible turn-and-hit.
+  if (b.attackIndex && b.lastStrikeIndex!==b.attackIndex && strikeInstrument(game,b)) return;
   // Kite eterno passa a custar caro. E golpe telegrafado como qualquer outro.
   if (querArremessar(game, b) && arremessar(game, b)) return;
   // Late guardians in fury flinch away from a fuse about to reach them, but only
@@ -84,10 +91,7 @@ export function updateBossAI(game, dt, hazards = null) {
       // Approach a distant blockade before attempting to break its first tile.
       moveBoss(game,b,next);
     } else if(next && game.tile(next.x,next.z)>0) {
-      const duration=1.2;
-      b.castTimer=duration;b.intent='cast';b.castTarget=next;
-      game.warnings.push({id:game.nextId++,bossId:b.id,cells:[next],duration,timer:duration,breach:true,damage:18,name:'RUPTURA'});
-      game.emit('warning',{id:b.id,cells:[next],duration,name:'RUPTURA',phase:b.phase||1});
+      strikeInstrument(game,b,{wall:next});
     }
   }
   toqueDoGuardiao(game, b);

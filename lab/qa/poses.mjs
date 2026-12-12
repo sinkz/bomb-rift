@@ -4,7 +4,7 @@ import { readFile,writeFile,mkdir } from 'node:fs/promises';
 import { strict as assert } from 'node:assert';
 import { Vector3,Matrix4 } from 'three';
 import { loadSculpture } from '../actors.js';
-import { cast,takes,duration } from '../catalog.js';
+import { cast,takes,duration,arenaOnly } from '../catalog.js';
 
 const argv=process.argv.slice(2);
 const side=argv[0]||'cpp';
@@ -95,7 +95,8 @@ for(const {key,index} of cast){
   const root=figure.root;
   const group=spec[key]={};
   envelopes[key]={};
-  for(const {id} of takes){
+  for(const {id,time} of takes){
+    if(side==='old'&&arenaOnly(id))continue;
     if(option('--clip',id)!==id)continue;
     // Capture the geometry of the transient strike flourishes at impact.
     figure.sample(id,id==='Attack'?.56:0);
@@ -104,7 +105,8 @@ for(const {key,index} of cast){
     assert(pieces.length);
     const frames=[];
     let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity,zmin=Infinity,zmax=-Infinity,lowest='';
-    const steps=argv.includes('--fps')?Math.ceil(Number(option('--fps',60))*duration(id,index)):framing&&id==='Solo'?83:samples;
+    const steps=argv.includes('--fps')?Math.ceil(Number(option('--fps',60))*(time||duration(id,index))):
+      framing && arenaOnly(id) ? Math.ceil(time*60) : framing && id==='Solo' ? 83 : samples;
     for(let frame=0;frame<=steps;frame++){
       figure.sample(id,frame/steps);
       root.updateMatrixWorld(true);
@@ -124,6 +126,7 @@ for(const {key,index} of cast){
     }
     const bounds=[xmin,xmax,ymin,ymax,zmin,zmax].map(number);
     assert(bounds.every(Number.isFinite));
+    if(side!=='old')assert(ymin>-.009,key+' '+id+' under the floor at '+lowest+' / '+ymin);
     group[id]=bounds;
     if(hull)envelopes[key][id]=hull.finish();
     if(ymin<-.009||id==='Idle'||id==='Solo')console.log(key,id,bounds.join(' '),lowest);
