@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0a1024">
+  <title>Bomb Rift • Relatório visual de Overdrive</title>
+  <style>/* STYLE */</style>
+</head>
+<body id="topo">
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="play" viewBox="0 0 24 24"><path d="M5 3v18l16-9z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M4 3h6v18H4zm10 0h6v18h-6z"/></symbol>
+    <symbol id="left" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+    <symbol id="right" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+    <symbol id="zoom" viewBox="0 0 24 24"><path d="M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 2v13m-5-5 5 5 5-5M3 16v5h18v-5"/></symbol>
+    <symbol id="turn" viewBox="0 0 24 24"><path d="m7 12 4 3-4 4M10 15C-1 14 0 8 8 6c10-2 19 4 9 8l-2 1"/></symbol>
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M3 10v4M8 6v12m5-16v20m5-15v10m4-7v4"/></symbol>
+    <symbol id="battle" viewBox="0 0 24 24"><path d="M3 3h4l13 14-3 3L3 7zm11 18 7-7m-3 4 4 4M14 6l3-3h4v4l-3 3M4 14l6 6m-4-3-4 4m7-5 1-1"/></symbol>
+  </defs>
+</svg>
+<a class="skip" href="#palco">Ir aos guardiões</a>
+<header class="mast">
+  <div class="wrap">
+    <a href="#topo" class="brand"><img data-pic="logo" alt="Bomb Rift"><span>Relatório visual</span></a>
+    <nav aria-label="Capítulos">
+      <a href="#palco">Solos</a><a href="#comparar"><span>Antes e depois</span><span>Comparar</span></a><a href="#duelos">Rivais</a>
+      <a href="#combate"><span>Combate</span><span>Luta</span></a><a href="#visual"><span>Provador</span><span>Visual</span></a><a href="#celular">Celular</a>
+    </nav>
+    <button class="motion" id="motion" aria-pressed="true" title="Alternar animações"></button>
+  </div>
+</header>
+<main>
+  <section class="showcase" id="palco" aria-labelledby="boss" aria-roledescription="galeria de guardiões">
+    <div class="canopy"></div>
+    <div class="wrap">
+      <div class="headline">
+        <div class="show-text">
+          <p class="serial"><i></i><span id="world"></span></p>
+          <h1 id="boss" aria-live="polite"></h1>
+          <h2 class="tune" id="tune"></h2>
+          <p id="synopsis" class="body-copy"></p>
+          <div class="listen">
+            <button class="primary" id="listen"></button>
+            <button class="outline" id="fight"><svg><use href="#battle"/></svg>Ver na arena</button>
+          </div>
+          <div class="player">
+            <div class="seek">
+              <svg viewBox="0 0 400 34" preserveAspectRatio="none" aria-hidden="true" id="wave"></svg>
+              <input id="time" aria-label="Posição do solo" type="range" min="0" max="1000" step="1" value="0">
+            </div>
+            <span id="position" aria-hidden="true">0:00</span>
+            <a class="tool" id="song-file" title="Baixar o solo em MP3" aria-label="Baixar o solo em MP3"><svg><use href="#download"/></svg></a>
+          </div>
+          <audio id="song" preload="metadata"></audio>
+        </div>
+        <div class="model-pane">
+          <div class="backlight" aria-hidden="true"></div>
+          <svg class="halo" viewBox="0 0 660 490" aria-hidden="true">
+            <g fill="none" stroke="currentColor" transform="translate(330 237)">
+              <circle r="185" stroke-width="1" opacity=".35"/>
+              <circle r="198" stroke-width="7" stroke-dasharray="72 13 14 6 1 4 1 4" opacity=".4"/>
+              <circle r="213" stroke-width="14" stroke-dasharray="1 11" opacity=".68"/>
+              <circle r="226" stroke-width="1.4" stroke-dasharray="230 56 80 315 140 100" opacity=".68"/>
+            </g>
+            <g id="equalizer"></g>
+            <g id="sparks"></g>
+          </svg>
+          <div class="foot" aria-hidden="true"></div>
+          <div class="stage" id="stage">
+            <img id="pose" alt="">
+            <canvas tabindex="0" aria-label="Modelo 3D. Arraste ou use as setas para girar e Início para centralizar."></canvas>
+          </div>
+          <div class="spin">
+            <button class="tool" data-turn="-1" aria-label="Girar para a esquerda"><svg><use href="#left"/></svg></button>
+            <button data-turn="0" aria-label="Centralizar modelo" title="Centralizar"><svg><use href="#turn"/></svg><span>Arraste para girar</span></button>
+            <button class="tool" data-turn="1" aria-label="Girar para a direita"><svg><use href="#right"/></svg></button>
+          </div>
+        </div>
+      </div>
+      <div class="lineup" id="lineup" role="group" aria-label="Escolha um guardião"></div>
+    </div>
+  </section>
+
+  <section class="rhythm" aria-labelledby="ritmo">
+    <div class="wrap rhythm-layout">
+      <div>
+        <p class="eyebrow">Vulkar • Fase 06</p>
+        <h2 id="ritmo">Quatro ondas.<br><em>Duas esquivas.</em></h2>
+        <p>O primeiro impacto rompe as barreiras rachadas. Duas ondas saem do chefe. As duas seguintes miram a casa em que Faísca estava no início de cada compasso.</p>
+        <p>O vermelho marca o dano. Cruze a marca com a esquiva nos últimos <b>0,45 s</b>. Dois acertos devolvem o golpe e deixam o chefe vulnerável por <b>2 s</b>, com <b>50% a mais de dano</b>.</p>
+        <button id="return" class="text-action"><svg><use href="#play"/></svg>Assistir ao contra-ataque</button>
+      </div>
+      <div class="measures" id="measures"></div>
+    </div>
+  </section>
+
+  <section id="comparar" class="chapter compare" aria-labelledby="compare-title">
+    <div class="wrap">
+      <p class="eyebrow">Da abertura à arena</p>
+      <div class="section-head">
+        <h2 id="compare-title">Antes <em>e depois</em></h2>
+        <div class="switch" role="group" aria-label="Modo de comparação">
+          <button data-layout="split" aria-pressed="true">Lado a lado</button>
+          <button data-layout="drag" aria-pressed="false">Arrastar</button>
+        </div>
+      </div>
+      <div class="tabs" id="pairs" role="group" aria-label="Escolha a tela"></div>
+      <div id="compare-box" class="compare-box">
+        <figure class="then">
+          <button id="expand-left" class="image-button"><img id="left-shot" alt=""></button>
+          <figcaption>Antes</figcaption>
+        </figure>
+        <figure class="now">
+          <button id="expand-right" class="image-button"><img id="right-shot" alt=""></button>
+          <figcaption>Depois</figcaption>
+        </figure>
+        <div class="rail" aria-hidden="true"><b>‹ ›</b></div>
+        <input id="wipe" type="range" aria-label="Divisória da comparação" min="0" max="100" value="50" hidden>
+      </div>
+      <div class="compare-notes"><p id="difference" aria-live="polite"></p>
+        <button class="text-action" id="inspect"><svg><use href="#zoom"/></svg>Ampliar</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="duelos" class="chapter duels" aria-labelledby="who">
+    <div class="wrap">
+      <p class="eyebrow">6 minichefes • 6 guardiões • 18 apresentações</p>
+      <h2 id="who">À altura <em>do duelo</em></h2>
+      <p class="intro">Compare a escala de cada guardião com a câmera fixa. Depois escolha uma fase para ouvir a provocação de entrada.</p>
+      <div class="tabs" id="families" role="group" aria-label="Mundo do confronto"></div>
+      <div class="duel-layout">
+        <div class="portraits">
+          <div class="twins" id="twins"></div>
+          <h3 id="rival-title"></h3>
+          <p id="duel-copy"></p>
+          <button class="text-action" id="backstage"><svg><use href="#sound"/></svg><span></span></button>
+        </div>
+        <div class="entrance">
+          <div class="tabs" id="episodes" role="group" aria-label="Fase"></div>
+          <button class="image-button" id="portrait"><img id="vs" alt=""></button>
+          <div class="quote">
+            <blockquote id="voice-copy"></blockquote>
+            <button class="outline" id="voice-button"></button>
+          </div>
+          <audio id="voice" preload="none"></audio>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="combate" class="chapter action" aria-labelledby="action-title">
+    <div class="wrap">
+      <p class="eyebrow">Diário de combate • GIFs do jogo</p>
+      <div class="section-head">
+        <h2 id="action-title">Olho <em>no chão</em></h2>
+        <p>O alvo dourado mostra onde o rival vai cair. As setas em verde indicam quando uma esquiva perfeita pode recuperar o escudo.</p>
+      </div>
+      <div id="replays" class="replays"></div>
+    </div>
+  </section>
+
+  <section class="chapter dress" id="visual" aria-labelledby="look">
+    <div class="wrap clothes">
+      <div class="model-preview" id="wardrobe">
+        <div class="tailor">
+          <button class="tool" id="prev-look" aria-label="Ângulo anterior"><svg><use href="#left"/></svg></button>
+          <img id="suit" alt="">
+          <button class="tool" id="next-look" aria-label="Próximo ângulo"><svg><use href="#right"/></svg></button>
+        </div>
+        <div class="switch" role="group" aria-label="Ângulo do personagem" id="angles"></div>
+      </div>
+      <div>
+        <p class="eyebrow">Provador de Faísca</p>
+        <h2 id="look">Muda a roupa.<br><em>Fica o olhar.</em></h2>
+        <p>Troque a tintura e confira o rosto nos três ângulos. A máscara de cor preserva os olhos, o visor, o capacete e os reflexos do metal.</p>
+        <div id="dyes" class="dyes" role="group" aria-label="Tintura"></div>
+        <h3 id="dye-name" aria-live="polite"></h3>
+        <img id="poses" alt="Faísca com a mesma tintura em cinco poses do jogo">
+      </div>
+    </div>
+  </section>
+
+  <section id="celular" class="chapter mobile" aria-labelledby="mobile-title">
+    <div class="wrap">
+      <p class="eyebrow">Controles de toque • 390 × 844</p>
+      <div class="section-head">
+        <h2 id="mobile-title">Na palma <em>da mão</em></h2>
+        <p>A barra do chefe fica acima da arena. Abaixo, a esquiva, a bomba e o selo ficam ao alcance do polegar.</p>
+      </div>
+      <div class="tabs" id="sets" role="group" aria-label="Grupo de telas de celular"></div>
+      <div class="phones" id="phones"></div>
+    </div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <div class="footer-line">
+      <img data-pic="spark" alt="" width="74" height="74">
+      <div><p class="eyebrow">Como jogar os solos</p>
+      <h3>Jogar → Atlas das fendas → Fase 06 → Solo</h3></div>
+      <a href="#topo" class="outline">Voltar ao palco ↑</a>
+    </div>
+    <div class="routes">
+      <div>
+        <button id="training" class="image-button"><img data-pic="atlasSolo" alt="Ver a localização dos botões Treino e Solo no atlas"></button>
+        <h3>Na arena</h3>
+        <p>Escolha <b>Solo</b> para começar pela música ou <b>Treino</b> para praticar o salto. Os dois atalhos funcionam até nas fases bloqueadas, sem gastar vidas ou alterar o ranking.</p>
+      </div>
+      <div>
+        <button id="book" class="image-button"><img data-pic="bestiary" alt="Ver a página de Vulkar no bestiário"></button>
+        <h3>No bestiário</h3>
+        <p>Abra <b>Talentos → Bestiário → Guardiões</b> e toque no botão com o andamento em BPM. Gire o modelo e acompanhe as quatro ondas no diagrama.</p>
+      </div>
+    </div>
+    <details>
+      <summary>Como foram feitas as capturas</summary>
+      <p>As imagens de interface comparam o jogo anterior a Overdrive com a nova edição. O provador e os seis pares de guardiões comparam Overdrive com Confrontos. Em cada par de guardiões, o enquadramento, a posição e o zoom são iguais.</p>
+      <p>Os vídeos mostram os solos no modo de treino local em Three.js, com comandos programados, introdução abreviada e o zoom do jogo. As faixas completas também estão disponíveis no palco. Os GIFs mostram a apresentação e cenas de combate do próprio jogo. Algumas posições, valores de vida e momentos de ataque foram preparados para destacar cada efeito. Na luta contra Sérac, um piloto automático controlou Faísca.</p>
+      <p>Os retratos e as falas sintetizadas em português vêm do próprio jogo. Os modelos do palco usam os mesmos arquivos e articulações da arena. As telas de celular foram capturadas no Chrome com emulação de toque. Este arquivo inclui as imagens, os vídeos, as músicas e os modelos para consulta offline.</p>
+    </details>
+    <details><summary>Créditos e licenças</summary><p>Bomb Rift • O último refúgio. Renderização em Three.js. Fontes Barlow Condensed e DM Sans.</p><pre id="terms"></pre></details>
+  </div>
+</footer>
+<dialog id="lightbox" aria-labelledby="dialog-title">
+  <div class="dialog-top"><h3 id="dialog-title"></h3>
+    <a id="export" class="tool" aria-label="Baixar arquivo" title="Baixar arquivo"><svg><use href="#download"/></svg></a>
+    <button class="tool" id="dismiss" aria-label="Fechar"><svg><use href="#close"/></svg></button>
+  </div>
+  <div id="screen"></div>
+  <div class="moments" id="moments" hidden>
+    <span><svg aria-hidden="true"><use href="#pause"/></svg>Pausar em</span>
+    <div id="points" class="tabs" role="group" aria-label="Pausar o vídeo no momento escolhido"></div>
+  </div>
+  <div class="clip-footer">
+    <p id="footnote" aria-live="polite"></p>
+    <a id="rehearse" class="primary" target="_blank" rel="noopener" hidden></a>
+  </div>
+  <p id="sibling" hidden>Para jogar offline, deixe BOMB-RIFT.html na mesma pasta deste relatório.</p>
+</dialog>
+<div id="status" role="status" aria-live="polite"></div>
+<!-- LICENSES -->
+<!-- DATA -->
+<script>/* VIEWER */</script>
+</body>
+</html>

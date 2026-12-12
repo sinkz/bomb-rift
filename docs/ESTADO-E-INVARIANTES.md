@@ -29,15 +29,17 @@ O **Treino** cria uma simulação isolada em `src/practice.js` para enfrentar o 
 | Relíquias | **10** |
 | Tipos de inimigo | **9** |
 | Minichefes de caçada | 6, com técnica própria e pulso por mundo |
-| Guardiões | 6, com **3 atos** e até **5 golpes** por duelo |
+| Guardiões | 6, com **3 atos**, até **5 golpes** de repertório e um solo por guardião |
 | Metaprogressão | 9 talentos · 6 selos · 9 equipamentos · 5 trajes · 4 contratos · 9 baús |
 | Recursos permanentes | essências (`shards`) · sucata (`scrap`) · núcleos (`cores`) |
 
 ### Combate de guardião
 
-No duelo, a vida restante determina o ato. O segundo começa ao chegar a **60%** e o terceiro aos **30%** (`bossPhaseFor`). Cada virada limpa as marcas pendentes, reabre a arena com âncoras novas e reseta o ritmo.
+No duelo, a vida restante determina o ato. Os limiares são **60%** e **30%** (`bossPhaseFor`). A passagem para o ato 2 aguarda o fim do solo, da recuperação musical, do atordoamento ou do congelamento. A passagem para o ato 3 é imediata. Cada virada limpa as marcas pendentes, reabre a arena com âncoras novas e reinicia o ciclo.
 
-O guardião abre o repertório com o salto do mundo. Dos cinco golpes definidos por guardião, o jogo oferece três no primeiro duelo, quatro no segundo e no terceiro, e cinco nos demais. O seletor evita repetir o golpe anterior e encadeia combos a partir do ato 2. A **assinatura** é exclusiva do ato 3 e dá uma janela de contra-ataque maior.
+Os duelos de campanha e os ensaios **Solo** começam pelo [ataque musical](SOLOS.md). Ele usa o primeiro impacto para abrir as rotas da arena e criar as âncoras. A mira é fixada de novo no início do terceiro e do quarto compassos. As casas anunciadas por `soloPattern` passam por `carveSafeHouse` antes do aviso. Cada esquiva perfeita vale no máximo um eco por compasso. O segundo eco cancela o impacto e o restante do solo. A simulação determina o tempo mesmo com o áudio desligado.
+
+Na perseguição e em **Treino**, o salto abre o repertório regular. Dos cinco golpes definidos por guardião, o jogo oferece três no primeiro duelo, quatro no segundo e no terceiro, e cinco nos demais. O seletor evita repetir o golpe anterior e encadeia combos a partir do ato 2. A **assinatura** é exclusiva do ato 3 e dá uma janela de contra-ataque maior.
 
 Um salto anunciado pode ser interrompido com uma bomba acesa no alvo dourado. A simulação resolve primeiro as bombas e depois a queda. Um empate no mesmo quadro favorece a explosão. A queda pode abrir passagens sem aumentar a área de dano. As fraturas do duelo preservam as rotas existentes, as casas ocupadas e o baú de relíquia. Veja `tests/encounters.test.js`.
 

@@ -6,7 +6,7 @@ Overdrive é a revisão da campanha Three.js baseada em `7179094`. A perspectiva
 
 ## Como experimentar
 
-1. Abra **Jogar** e toque no retrato do rival para ouvir sua fala. Use **Treino** para ir direto à luta com um perfil temporário. O [guia de Confrontos](CONFRONTOS.md) mostra os saltos, o colapso da arena, o bestiário e o provador.
+1. Abra **Jogar** e toque no retrato do rival para ouvir sua fala. Use **Treino** para experimentar o salto ou **Solo** para enfrentar o [ataque musical](SOLOS.md) de um guardião. O [guia de Confrontos](CONFRONTOS.md) mostra os saltos, o colapso da arena, o bestiário e o provador.
 2. Entre na primeira fase. Abra as caixas com explosões em cruz, colete cristais e vire a esquina para se proteger das chamas. Use **B** para conferir a build. A forja usa **E**.
 3. Escolha com **1**, **2** ou **3**. A partir do nível 2, o primeiro sorteio extra da fase é grátis com **R**. Os seguintes custam seis cristais. A segunda escolha permite jurar uma habilidade. A carta informa se uma decisão vai romper o juramento.
 4. Aos 54 segundos da primeira fase, o frenesi devolve a esquiva, o selo equipado e uma carga de escudo. A esquiva recarrega duas vezes mais depressa até o fim do evento. Atraia a horda para as marcas.

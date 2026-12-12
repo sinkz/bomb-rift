@@ -2,6 +2,8 @@
 
 Para ver um salto logo de cara, abra **Jogar → Atlas das fendas → Caldeira Rubra → fase 6 → Treino**. Toque no retrato de Vulkar para rever a apresentação. **Pular**, Espaço, Enter ou Esc avançam para a luta.
 
+Ao lado de **Treino**, o botão **Solo** abre o confronto pela guitarra. Veja as [seis apresentações musicais](SOLOS.md), os padrões de cada instrumento e a janela de esquiva.
+
 ![Bronzo ergue o punho na apresentação do Vale dos Ecos](overdrive/bronzo.webp)
 
 ## Como interromper um salto
@@ -44,7 +46,7 @@ Ao terminar, compare o tempo de luta, os saltos anulados, as esquivas perfeitas 
 
 ![O piloto anulou três saltos de Sérac e fez duas esquivas perfeitas sem perder vida](overdrive/treino.webp)
 
-Em **Talentos → Bestiário**, arraste um dos 20 modelos ou use as setas para girá-lo. **Ver golpe** demonstra a preparação e o impacto. As setas junto ao nome da técnica percorrem 38 diagramas de minichefes e guardiões. Vermelho indica o primeiro impacto e laranja marca a segunda onda. Os desenhos usam as funções de combate em campo aberto. Na arena, paredes e rotas de fuga podem mudar as marcas.
+Em **Talentos → Bestiário**, arraste um dos 20 modelos ou use as setas para girá-lo. **Ver golpe** demonstra a preparação e o impacto. As setas junto ao nome da técnica percorrem 44 diagramas de minichefes e guardiões. Nas técnicas de duas ondas, vermelho indica o primeiro impacto e laranja marca o segundo. Em **Solo**, o diagrama muda a cada compasso. Os desenhos usam as funções de combate em campo aberto. Na arena, paredes e rotas de fuga podem mudar as marcas.
 
 ![Bestiário de Vulkar com o diagrama em duas ondas de Chão incandescente](overdrive/bestiario.webp)
 
@@ -76,6 +78,7 @@ O exemplo substitui as falas das fases 1, 6 e 18 nos dois idiomas. Omita os núm
 ```sh
 npm test
 node qa/practice.mjs
+node qa/practice.mjs --solo
 python qa/encounters.py
 python qa/encounters.py --offline
 ```

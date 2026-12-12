@@ -1,6 +1,6 @@
 # Bomb Rift • áudio de Overdrive
 
-A música de combate é composta e tocada no navegador com Web Audio. Cada mundo tem um tema de horda e uma resposta do guardião. O motor sintetiza os instrumentos em memória. O mesmo código funciona no HTML independente.
+O jogo usa Web Audio para tocar o tema de horda e a resposta do guardião de cada mundo. O navegador sintetiza o acompanhamento em memória. Os [seis solos](SOLOS.md) têm gravações originais em estéreo, geradas a partir da partitura que controla as poses e os impactos. O mesmo código funciona no HTML independente.
 
 ## Como ouvir
 

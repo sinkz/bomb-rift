@@ -2,7 +2,15 @@
 
 Guie Faísca por 18 arenas, combine poderes e enfrente os seis guardiões da fenda. Jogo de ação em grade com Three.js, em português brasileiro e inglês.
 
-[Guia de Confrontos](docs/CONFRONTOS.md) · [Guia de Overdrive](docs/OVERDRIVE.md) · [Combate e equilíbrio](docs/OVERDRIVE-COMBATE.md) · [Áudio](docs/OVERDRIVE-AUDIO.md) · [Arte](docs/OVERDRIVE-ARTE.md) · [Invariantes](docs/ESTADO-E-INVARIANTES.md)
+[Solos dos guardiões](docs/SOLOS.md) · [Guia de Confrontos](docs/CONFRONTOS.md) · [Guia de Overdrive](docs/OVERDRIVE.md) · [Combate e equilíbrio](docs/OVERDRIVE-COMBATE.md) · [Áudio](docs/OVERDRIVE-AUDIO.md) · [Arte](docs/OVERDRIVE-ARTE.md) · [Invariantes](docs/ESTADO-E-INVARIANTES.md)
+
+## O riff de Vulkar
+
+Abra **Jogar → Caldeira Rubra → Fase 06 → Solo**. Duas ondas saem da guitarra e as duas seguintes miram Faísca. Cruze duas marcas nos últimos 0,45 s com **Shift** para devolver o som. O guardião fica atordoado por 2 s e recebe 50% a mais de dano.
+
+[![O palco de Vulkar no relatório visual](docs/overdrive/palco.webp)](standalone/RELATORIO-VISUAL.html)
+
+Abra o [relatório visual](standalone/RELATORIO-VISUAL.html) em um navegador para girar os seis modelos, ouvir as faixas e comparar as telas com a versão anterior. Guarde o [jogo offline](standalone/BOMB-RIFT.html) na mesma pasta para usar **Treinar fase** nos vídeos.
 
 ## Overdrive
 
