@@ -61,6 +61,13 @@ import './workshop.css';
 import './draft.css';
 import './battle.css';
 import './results.css';
+import { createPractice, practiceMenu, recordPractice } from './practice.js';
+import { EncounterIntro, isIntroduction } from './encounter-intro.js';
+import './encounters.css';
+import { Wardrobe } from './wardrobe.js';
+import './wardrobe.css';
+import { Bestiary } from './bestiary.js';
+import './bestiary.css';
 
 const ICONS = { Bomb, Flame, Expand, Heart, Wind, Magnet, Timer, Zap, HeartPulse, Droplets, ArrowUpRight, ArrowRight, ChevronRight, Gem, Skull, Trophy, Swords, Shield, LockKeyhole, Plus, Volume2, VolumeX, Maximize, Minimize, Settings2, Pause, Play, X, RotateCcw, BookOpen, Sparkles, CircleHelp, MoveUp, MoveDown, MoveLeft, MoveRight, Check, Target, Infinity: InfinityIcon, Crosshair, Sprout };
 const icon = pixelIcon;
@@ -68,13 +75,15 @@ const icons = () => { createIcons({ icons: ICONS, attrs: { 'stroke-width': 1.7 }
 const $ = s => document.querySelector(s);
 let meta;
 try { meta = normalizeMeta(JSON.parse(localStorage.getItem('bomb-rift-v1') || '{}')); } catch { meta = normalizeMeta(); }
-const game = new Game({ meta, campaignMode: true }); const sound = new Sound({ refugeTracks: REFUGE_TRACKS }); const keys = new Set();
+const campaign = new Game({ meta, campaignMode: true });
+let game = campaign;
+const sound = new Sound({ refugeTracks: REFUGE_TRACKS }); const keys = new Set();
 let rankingStorage; try { rankingStorage = localStorage; } catch {}
 const ranking = new LocalRanking(rankingStorage); let lastRunScore = null;
 // Stage-only records remain stored under the old key; campaign scores have their own season.
 ranking.records = ranking.records.filter(row => row.version === SCORE_VERSION && row.report?.kind === 'campaign');
 const globalRanking = new GlobalRanking();
-let scene, fatal = false, modalType = null, returnFocus = null;
+let scene, wardrobe, bestiary, fatal = false, modalType = null, returnFocus = null;
 let highQuality = true, reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DISPLAY_KEY = 'bomb-rift-display';
 try {
@@ -101,6 +110,7 @@ setHTML($('#app'), `
   </main>
   <div class="modal-root hidden" id="modal-root"></div><div class="toast" id="toast" role="status"></div>
 `);
+const intro = new EncounterIntro(sound);
 const refuge = new Refuge(meta, { icon });
 const hud = new GameHud(game, { icon, icons });
 const atlas = new Atlas(game, { icon, icons, bossSources });
@@ -108,7 +118,7 @@ const launch = new LaunchScreen(game, atlas, ranking, { icon, icons }); launch.s
 globalRanking.init();
 document.addEventListener('menu-move', () => sound.play('uiMove'));
 document.addEventListener('difficulty-change', () => { saveMeta(); updateHud(); });
-document.addEventListener('guardian-taunt', () => { sound.init(); sound.play('boss', {world:atlas.stage.world.id}); });
+document.addEventListener('guardian-taunt', () => { sound.init(); intro.show(atlas.stage, true); });
 document.body.classList.toggle('reduced-motion', reducedMotion);
 insertHTML(document.body, 'beforeend', '<div class="relic-notice" id="relic-notice" role="status"></div>');
 icons();
@@ -116,9 +126,9 @@ icons();
 function saveMeta() { try { localStorage.setItem('bomb-rift-v1', JSON.stringify(meta)); } catch { toast('O navegador não permitiu salvar a evolução. Ela continuará disponível nesta sessão.'); } }
 function toast(text) { setText($('#toast'), text); $('#toast').classList.add('visible'); clearTimeout(toast.timer); toast.timer = setTimeout(() => $('#toast').classList.remove('visible'), 3300); }
 function announce(text, kind = '') { hud.notice(text, '', kind === 'danger' ? '#ff8e9c' : '#ffd39b'); }
-function claimRun() { if (game.claimResult()) { lastRunScore = ranking.record(game); if (lastRunScore) globalRanking.finish(lastRunScore); saveMeta(); } }
+function claimRun() { if (!game.practice && game.claimResult()) { lastRunScore = ranking.record(game); if (lastRunScore) globalRanking.finish(lastRunScore); saveMeta(); } }
 // A scored row only exists once the whole expedition is closed: a death, or stage 18 cleared.
-function runEnded() { return !!lastRunScore?.report; }
+function runEnded() { return !game.practice && !!lastRunScore?.report; }
 function legacyResultCard() {
   const result = game.result?.legacy; if (!result) return '';
   const gained = Object.entries({ shards:game.result.shards, ...result.materials }).filter(([,n]) => n > 0);
@@ -142,8 +152,40 @@ function modal(type, content, { wide = false, closable = true } = {}) {
   if (runEnded() && ['dead', 'intermission'].includes(type)) mountPublication($('#result-publication'), lastRunScore, globalRanking);
 }
 function resume() { closeModal(); if (game.phase === 'paused') game.pause(); updateHud(); }
+function useGame(next) {
+  intro.close();
+  clearCelebration();
+  closeModal();
+  clearTimeout(toast.timer);
+  $('#toast').classList.remove('visible');
+  $('#relic-notice').classList.remove('visible');
+  keys.clear(); touchMove = null; landing = null; fromPause = false;
+  accumulator = 0;
+  pauseAfterEntrance = false;
+  game = next;
+  hud.game = next;
+  scene.game = next;
+  lastHud = hud.last = hud.buildStamp = '';
+}
+function startPractice(stage = atlas.selected) {
+  if (fatal || (!game.practice && game.phase !== 'menu')) return;
+  const next = createPractice(campaign, game.practice ? game.round : stage);
+  if (!next) return;
+  useGame(next);
+  sound.init(); launch.hide(); atlas.hide(); scene.preview?.clear();
+  $('#mobile-controls').classList.add('running');
+  handleEvents(); updateHud(); scene.resize();
+}
+function leavePractice() {
+  if (!game.practice) return;
+  const stage = game.round;
+  useGame(campaign);
+  $('#mobile-controls').classList.remove('running');
+  atlas.show(stage); updateHud();
+  atlas.root.querySelector('[data-action="practice"]')?.focus({ preventScroll:true });
+}
 function start() {
-  if (fatal) return;
+  if (fatal || game.practice) return;
   const fresh = !game.expedition || game.expedition.ended;
   if (!game.start(fresh ? 1 : atlas.selected)) return;
   clearCelebration();
@@ -154,6 +196,7 @@ function start() {
   updateHud(); scene.resize(); announce(`${game.stage.name.toUpperCase()} · ${game.biome.boss} ESTÁ OBSERVANDO`);
 }
 function returnToMap() {
+  if (game.practice) return leavePractice();
   clearCelebration(); claimRun(); closeModal(); keys.clear(); touchMove = null; launch.hide();
   game.returnToMap(); atlas.show(meta.unlockedStage || 1);
   $('#mobile-controls').classList.remove('running'); $('#relic-notice').classList.remove('visible'); updateHud();
@@ -168,6 +211,7 @@ function pauseForModal() {
   if (game.active) game.pause();
 }
 function showPause() {
+  if (game.practice) return modal('pause', practiceMenu(game, true));
   modal('pause', `<div class="modal-emblem">${icon('Pause')}</div><span class="eyebrow orange">RESPIRE. O CAOS PODE ESPERAR.</span><h2 id="modal-title">Pavio em pausa.</h2><p>A sua expedição está exatamente onde você deixou.</p><button class="primary-button full-width" data-action="resume">Continuar expedição ${icon('Play')}</button>${lifeShop(game)}<div class="pause-links"><button class="text-button" data-action="guide">Como jogar</button><button class="text-button" data-action="settings">Opções</button></div><button class="text-button" data-action="abandon">Encerrar tentativa e ver pontuação</button>`, { closable: true });
 }
 function showGuide() {
@@ -183,6 +227,7 @@ function showBuild() {
   modal('build', `<span class="eyebrow orange">ARSENAL DA FASE ${game.round} · NÍVEL ${game.level}</span><h2 id="modal-title">Seu tipo de caos.</h2>${lifeShop(game)}<div class="build-summary"><span>${icon('Flame')} ${game.player.damage} DANO</span><span>${icon('Expand')} ${game.player.range} ALCANCE</span><span>${icon('Bomb')} ${game.player.capacity} BOMBAS</span></div>${synergyList(game.synergies)}<div class="relic-codex">${game.relics.map(id => { const r = relicById(id); return `<div class="relic-entry" style="--skill-color:${r.color}">${skillArt('relic-' + r.id)}<div><h3>${r.name}${id === 'phoenix' && !game.player.revive ? ' · consumida' : ''}</h3><p>${r.desc}</p></div></div>`; }).join('')}</div><div class="equipped-skills">${entries.length ? entries.map(s => `<div class="equipped-skill" style="--skill-color:${s.color}">${skillArt(s.id)}<div><small>${s.branch} · NV. ${game.skillLevels[s.id]}</small><h3>${s.name}</h3><p>${s.desc}</p>${masteryProgress(game,s.id)}</div></div>`).join('') : '<p>Suba de nível ou colete cristais para forjar habilidades. Destrua o baú dourado e vença minichefes para encontrar relíquias.</p>'}</div><p class="small-note">Esta build dura só esta fase. Suas melhorias permanentes continuam na próxima.</p><button class="primary-button full-width" data-action="close-modal">Voltar ao combate ${icon('Swords')}</button>`, { wide: true });
 }
 function showIntermission() {
+  if (game.practice) return modal('intermission', practiceMenu(game), { closable:false });
   // Mid-run this is a victory lap, not a scoreboard: the expedition is still open,
   // so it shows progress and what comes next instead of a ranking-shaped screen.
   const cleared = game.round, next = cleared + 1, nextStage = next <= CAMPAIGN_LENGTH ? stageFor(next) : null;
@@ -196,6 +241,7 @@ function showIntermission() {
   modal('intermission', `<div class="modal-emblem victory">${icon('Trophy')}</div><span class="eyebrow orange">${headline}</span><h2 id="modal-title">${cerimonia.titulo}</h2>${cerimonia.fala ? `<p class="finale-fala">&ldquo;${cerimonia.fala}&rdquo;</p>` : ''}<p>${game.stage.name}${worldDone ? ` · ${game.biome.name} concluído` : ''}</p>${progress}${legacyResultCard()}${teaser}${lifeShop(game)}<p class="victory-map-note">Skills, relíquias e cristais reiniciam na próxima fase. Vidas extras continuam nesta tentativa.</p><button class="primary-button full-width" data-action="world-map">Continuar no atlas ${icon('ArrowRight')}</button><button class="secondary-button full-width" data-action="camp">Voltar ao refúgio</button>`, { closable: false });
 }
 function showDead() {
+  if (game.practice) return modal('dead', practiceMenu(game), { closable:false });
   modal('dead', `<div class="modal-emblem">${icon('Skull')}</div><span class="eyebrow orange">TODA LENDA COMEÇA COM ALGUMAS EXPLOSÕES.</span><h2 id="modal-title">O pavio apagou.<br><span>A faísca continua.</span></h2><p>Sua build ficou na fenda. As essências e as evoluções permanentes vieram com você.</p><div class="results-row"><div><strong>${String(game.round).padStart(2, '0')}</strong><span>RODADA</span></div><div><strong>${game.kills}</strong><span>ABATES</span></div><div><strong>+${game.earnedShards}</strong><span>ESSÊNCIAS</span></div></div><button class="primary-button full-width" data-action="start">Mais uma expedição ${icon('RotateCcw')}</button><button class="secondary-button full-width" data-action="world-map">Voltar ao atlas ${icon('ArrowRight')}</button><button class="text-button" data-action="meta">Investir em evolução permanente ${icon('Sprout')}</button>`, { closable: false });
 }
 function showMeta() {
@@ -207,6 +253,16 @@ function showMeta() {
   const focused = document.activeElement, key = ['inspect','invest','gift','talent','gear','outfit','contract','refugeTab','refugeSlot'].find(k => focused?.dataset?.[k]);
   const selector = key ? `[data-${key.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${focused.dataset[key]}"]` : null;
   modal('meta', refuge.html() + lifeShop(game), { wide: true });
+  if (refuge.tab==='outfits') {
+    wardrobe ??= new Wardrobe(scene);
+    wardrobe.mount($('.dressing-room'),meta,refuge.fitting,reducedMotion,highQuality);
+    refuge.fitting=null;
+  }
+  if (refuge.tab==='bestiary') {
+    bestiary ??= new Bestiary(scene,sound);
+    bestiary.mount($('.field-book'),reducedMotion,highQuality,
+      stage=>intro.show(stage,true,$('#modal-root')),game.phase==='menu'?startPractice:null);
+  }
   if (previous) { document.querySelector('.modal-meta').style.animation = 'none'; document.querySelector('.refuge-content').scrollTop = scroll; document.querySelector('.modal-meta').scrollTop = modalScroll; }
   const stats = document.querySelector('.carried-stats');
   if (stats && statsOpen) stats.open = true;
@@ -216,6 +272,7 @@ function showMeta() {
   }
   const nextFocus = selector && document.querySelector(`#modal-root ${selector}`);
   if (nextFocus && !nextFocus.disabled) nextFocus.focus({ preventScroll: true });
+  else if (refuge.tab === 'outfits') document.querySelector('[data-dye][aria-pressed=true]')?.focus({preventScroll:true});
   else if (refuge.tab === 'talents') document.querySelector('.star[aria-pressed="true"]')?.focus({preventScroll:true});
 }
 function showSettings() {
@@ -265,7 +322,15 @@ function clearCelebration() {
 function handleEvents() {
   let venceuFase = false;
   for (const event of game.drainEvents()) {
+    if (game.practice) recordPractice(game,event);
+    if (['arena','map','stageCleared','dead','bossFlee','upgrade'].includes(event.type)) intro.close();
+    if (event.type === 'arena') intro.prepare(game.stage);
     scene?.handle(event); hud.handle(event); sound.play(event.type, event);
+    if (isIntroduction(event,game.stage)) {
+      keys.clear(); touchMove=null; landing=null;
+      if (stickPointer!==null) joystick.releasePointerCapture(stickPointer);
+      intro.show(game.stage);
+    }
     if (event.type === 'upgrade') showUpgrade();
     if (event.type === 'skill') { closeModal(); }
     // Marca e resolve depois do laco: assim o VFX da morte e a fala do finale
@@ -274,7 +339,6 @@ function handleEvents() {
     if (event.type === 'miniboss') announce('SENTINELA DA FENDA · RELÍQUIA GARANTIDA', 'danger');
     if (event.type === 'arenaCleared') { sound.play('arenaRite'); hud.notice('A FENDA RESPONDE', 'Você limpou o mapa. Ela mandou o que sobrou.', event.color); }
     // Os tres momentos narrativos do novo ritmo de campanha.
-    if (event.type === 'champion') hud.notice('O CAMPEÃO DESPERTA', 'Derrote-o para atravessar a fenda.', '#ffb05a');
     if (event.type === 'bossFlee') hud.cinematic(`${event.name} FUGIU`, event.line, { color: event.color, kind: 'flee', hold: 2900 });
     if (event.type === 'bossRouted') announce('ELE ESPERA NA PRÓXIMA FENDA');
     if (event.type === 'arenaReshape') hud.cinematic('A ARENA SE PARTE', game.biome.tag, { color: event.color, kind: 'duel', hold: 1100 });
@@ -287,18 +351,15 @@ function handleEvents() {
         () => hud.cinematic(q.nome, q.fala, { color: q.cor, kind: 'queda', hold: 1500, footer: q.vinganca }),
         1300);
     }
-    if (event.type === 'bossEntrance') hud.cinematic(event.name, event.line, { color: event.color, kind: 'arrival', hold: 2350 });
     // Cada batida tem a propria voz; sound.play(event.type) sozinho daria uma so.
     if (event.type === 'bossEntranceBeat') sound.play('entrance' + event.kind[0].toUpperCase() + event.kind.slice(1));
-    if (event.type === 'boss' && game.boss?.grudge) hud.notice(`${game.biome.boss} · RANCOR`, game.biome.grudgeLine || '', game.biome.color);
     // Act two already speaks through 'bossEnraged'; only the desperation turn
     // needs its own voice, or the same threshold would announce itself twice.
     if (event.type === 'bossPhase' && event.phase >= 3) { sound.play('bossDesperation'); announce(`${game.biome.boss} · ${event.label}`, 'danger'); }
-    if (event.type === 'miniDefeated') announce('SENTINELA DERROTADO · COLETE A RELÍQUIA');
+    if (event.type === 'miniDefeated' && !event.champion) announce('SENTINELA DERROTADO · COLETE A RELÍQUIA');
     if (event.type === 'relic') { showRelic(event.id); sound.play('skill'); }
     if (event.type === 'extraLife') { announce('VIDA EXTRA · MAIS UMA CHANCE'); sound.play('skill'); }
     if (event.type === 'revive') { announce('ÚLTIMA FAÍSCA · VOCÊ RENASCEU'); sound.play('skill'); }
-    if (event.type === 'hurt') { $('.arena-card').classList.add('hit'); setTimeout(() => $('.arena-card').classList.remove('hit'), 230); }
     if (event.type === 'dead') {
       claimRun();
       showDead();
@@ -314,7 +375,7 @@ function handleEvents() {
 }
 
 const actions = {
-  start,
+  start, practice:startPractice, 'leave-practice':leavePractice,
   'buy-life'() { if (game.buyLife()) { if (modalType === 'meta') showMeta(); else if (modalType === 'intermission') showIntermission(); else if (modalType === 'build') showBuild(); else showPause(); } },
   atlas() { launch.hide(); atlas.show(game.meta.unlockedStage); },
   title() { launch.show(true); },
@@ -436,6 +497,7 @@ function walkHeldDirection() {
   if (direction) game.move(...direction);
 }
 document.addEventListener('keydown', event => {
+  if (intro.key(event)) return;
   if (['Enter', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(event.code) && !event.target.closest('[data-action="music"]')) sound.init();
   if (event.code === 'Tab' && modalType) {
     const list = [...document.querySelectorAll('#modal-root button:not(:disabled), #modal-root select:not(:disabled), #modal-root input:not(:disabled), #modal-root textarea:not(:disabled), #modal-root a[href], #modal-root summary')].filter(el=>el.getClientRects().length); const first = list[0], last = list.at(-1);
@@ -489,7 +551,17 @@ document.querySelectorAll('[data-move]').forEach(button => {
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, () => touchMove = null);
 });
 function updateSound() { sound.update(game, game.phase === 'menu' ? 'refuge' : null); }
-function blurPause() { keys.clear(); touchMove = null; if (game.active) { game.pause(); showPause(); updateHud(); } updateSound(); }
+let pauseAfterEntrance = false;
+function blurPause() {
+  intro.close();
+  keys.clear();
+  touchMove = null;
+  // A transition owns the clock until control returns. A tab change during
+  // the portrait should not leave a live, unattended guardian fight.
+  pauseAfterEntrance = game.phase === 'transition' && game.transition?.kind !== 'flee';
+  if (game.active) { game.pause(); showPause(); updateHud(); }
+  updateSound();
+}
 window.addEventListener('blur', blurPause); document.addEventListener('visibilitychange', () => { if (document.hidden) blurPause(); });
 
 // The refuge used to open in silence: audio only woke on a button click, and only then
@@ -509,15 +581,25 @@ catch (error) { fatal = true; console.error(error); modal('error', `<div class="
 
 let lastTime = performance.now(); let accumulator = 0;
 function frame(now) {
-  const dt = Math.min(.05, Math.max(0, (now - lastTime) / 1000)); lastTime = now;
+  const elapsed = Math.max(0, (now-lastTime) / 1000), dt = Math.min(.05,elapsed); lastTime=now;
   if (!fatal) {
-    accumulator += dt;
+    intro.frame(elapsed);
+    // Only the non-interactive entrance beats may run under the portrait.
+    const arriving = intro.active && !intro.preview && intro.end-intro.time < 1.25 &&
+      game.phase==='transition' && game.transition?.kind==='entrance' && game.transition.timer>1.52;
+    if (intro.active && !arriving) accumulator=0;
+    else accumulator += dt;
     while (accumulator >= 1 / 60) {
       if (game.active) walkHeldDirection();
       game.tick(1 / 60); handleEvents(); accumulator -= 1 / 60;
+      if (pauseAfterEntrance && game.phase !== 'transition') blurPause();
+      if (intro.active && !arriving) { accumulator=0; break; }
     }
-    if (game.phase !== 'menu') { scene.update(dt); hud.frame(dt, scene); } updateHud(); updateSound();
+    if (game.phase !== 'menu' && (!intro.active || arriving)) { scene.update(dt); hud.frame(dt, scene); }
+    updateHud(); updateSound();
     if (!modalType && !document.hidden) launch.frame(now, reducedMotion);
+    if (modalType==='meta' && refuge.tab==='outfits') wardrobe?.frame(dt);
+    if (modalType==='meta' && refuge.tab==='bestiary' && !intro.active) bestiary?.frame(dt);
     const titleMusic = $('.title-tools [data-action="music"]');
     if (titleMusic && titleMusic.getAttribute('aria-pressed') !== String(sound.musicEnabled && !sound.muted))
       titleMusic.setAttribute('aria-pressed', String(sound.musicEnabled && !sound.muted));
@@ -532,12 +614,12 @@ requestAnimationFrame(frame);
 // Read-only diagnostics for browser verification; no gameplay shortcuts are shipped.
 window.bombRiftBosses = () => ({ status: scene?.bossStatus, preview: atlas.bossPreview?.inspect(), playerOriginal: !scene?.playerMesh.userData.actor, active: scene ? [...scene.objects.values()].filter(o => o.userData.actor).map(o => o.userData.actor.key) : [] });
 window.bombRiftAudio = () => sound.inspect();
-window.bombRift = { snapshot: () => ({ phase: game.phase, difficulty: game.difficulty, lives: game.lives, expeditionScore: game.expeditionScore, expeditionEnded: game.expedition?.ended, round: game.round, stage: game.stage, selectedStage: atlas.selected, intelligence: game.intelligence, relics: [...game.relics], materials: { ...game.materials }, cratesBroken: game.cratesBroken, elapsed: game.elapsed, totalTime: game.totalTime, player: { ...game.player }, kills: game.kills, crystals: game.crystals, level: game.level, bombs: game.bombs.map(b => ({ ...b })), enemyCount: game.enemies.length, enemyIntents: game.enemies.map(e => ({ id: e.id, type: e.type, intent: e.intent, x: e.x, z: e.z })), boss: game.boss ? { ...game.boss } : null, skillLevels: { ...game.skillLevels }, meta: { ...meta }, camera: scene ? { span: scene.cameraSpan, zoom: scene.zoom, targetSpan: scene.targetSpan } : null, renderer: scene ? { calls: scene.renderer.info.render.calls, triangles: scene.renderer.info.render.triangles } : null, fatal }) };
+window.bombRift = { snapshot: () => ({ phase: game.phase, practice: !!game.practice, difficulty: game.difficulty, lives: game.lives, expeditionScore: game.expeditionScore, expeditionEnded: game.expedition?.ended, round: game.round, stage: game.stage, selectedStage: atlas.selected, intelligence: game.intelligence, relics: [...game.relics], materials: { ...game.materials }, cratesBroken: game.cratesBroken, elapsed: game.elapsed, totalTime: game.totalTime, player: { ...game.player }, kills: game.kills, crystals: game.crystals, level: game.level, bombs: game.bombs.map(b => ({ ...b })), enemyCount: game.enemies.length, enemyIntents: game.enemies.map(e => ({ id: e.id, type: e.type, intent: e.intent, x: e.x, z: e.z })), boss: game.boss ? { ...game.boss } : null, skillLevels: { ...game.skillLevels }, meta: { ...meta }, camera: scene ? { span: scene.cameraSpan, zoom: scene.zoom, targetSpan: scene.targetSpan } : null, renderer: scene ? { calls: scene.renderer.info.render.calls, triangles: scene.renderer.info.render.triangles } : null, fatal }) };
 
 // Dev-only QA harness. Vite strips this branch from production builds.
 if (import.meta.env?.DEV) {
   window.bombRiftDev = {
-    game, scene: () => scene, sound, actions, hud, atlas, launch, ranking, globalRanking,
+    get game() { return game; }, scene: () => scene, wardrobe: () => wardrobe, bestiary: () => bestiary, sound, actions, intro, hud, atlas, launch, ranking, globalRanking,
     pump() { handleEvents(); updateHud(); },
     skipToBoss() { game.elapsed = ROUND_SECONDS - .05; this.pump(); },
     killBoss() {

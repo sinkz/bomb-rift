@@ -125,7 +125,7 @@ export class ArenaScenery {
 
   // The exposed reef and distant fragments are decorative and never enter
   // the collision grid. Their highest point is below the playable plane.
-  underside(parent, width, height) {
+  underside(parent, width, height, blocks) {
     const { mesh, ink, aether } = this;
     const scale = Math.max(width, height) / 15;
     for (let i = 0; i < width + height; i++) {
@@ -133,8 +133,15 @@ export class ArenaScenery {
       const x = row ? i - (width - 1) * .5 : width / 2 - .27;
       const z = row ? height / 2 - .27 : (i - width) - (height - 1) * .5;
       const length = .72 + .76 * (.5 + .5 * Math.sin(i * 17));
-      mesh(parent, 'rock', ink, x, -1.19, z, .78, length * .86, .64, false).rotation.y = i;
-      if (i % 4 === 1) mesh(parent, 'crystal', aether, x, -1.64, z, .23, length + .094, .23, false);
+      const host = blocks?.get(row ? `${i},${height-1}` : `${width-1},${i-width}`);
+      if (blocks && !host) continue;
+      const rock = mesh(parent, 'rock', ink, x, -1.19, z, .78, length * .86, .64, false);
+      rock.rotation.y = i;
+      host?.attach(rock);
+      if (i % 4 === 1) {
+        const crystal = mesh(parent, 'crystal', aether, x, -1.64, z, .23, length + .094, .23, false);
+        host?.attach(crystal);
+      }
     }
     for (let i = 0; i < 60; i++) {
       const a = i * 2.39996;

@@ -1,3 +1,4 @@
+import { breakBarriers, vaultMove } from './impact-moves.js';
 // These attacks open routes. Rune anchors never block movement and reward bombs.
 export const ARENA_RITES = {
   ruins: { name: 'O CAMPANÁRIO DESABA', hint: 'Pilares vão ruir. Exploda as runas para atordoar Mórthos!', color: '#c5a1ff', shape: 'pillars' },
@@ -42,7 +43,7 @@ export function landingSite(g,b) {
 // every distant floor tile is cut off, open a path through ordinary crates.
 // Never remove the guaranteed relic cache, a wall or an armed player bomb.
 export function placeChampion(game, champion) {
-  if (game.reachableWithin(game.player, champion, game.width * game.height)) return;
+  if (distance(game.player, champion)<=7 && game.reachableWithin(game.player, champion, 10)) return;
   for (const breach of [false, true]) {
     const {x,z} = game.player;
     const queue = [{x,z}], seen = new Set([z * game.width + x]);
@@ -153,7 +154,10 @@ export function chooseBossMove(game, boss) {
   const choices = fresh.length ? fresh : plain.length ? plain : pool;
   // A recognizable opener, then a shuffled cycle. No move can disappear
   // for an entire act just because the same two happened to roll repeatedly.
-  if (!boss.lastMove && boss.phase === 1) return choices[0];
+  if (!boss.lastMove && boss.phase === 1) {
+    const vault=vaultMove(game.biome.id);
+    return choices.find(m=>m.id===vault) || choices[0];
+  }
   const unused = choices.filter(m => !boss.cycle?.includes(m.id));
   if (!unused.length) boss.cycle = [];
   const draw = unused.length ? unused : choices;
@@ -216,7 +220,7 @@ export function queueArenaRite(game, { entrance = false, desperation = false } =
   const offset = b.attackIndex % 2 ? 2 : -2;
   for (let z = 2; z < game.height - 2; z++) for (let x = 2; x < game.width - 2; x++) {
     const selected = rite.shape === 'row' ? z === cz + offset : rite.shape === 'column' ? x === cx + offset : rite.shape === 'diagonal' ? x - cx === z - cz : game.tile(x,z) === 1;
-    if (selected && Math.abs(x-cx)+Math.abs(z-cz) <= 8) candidates.push({x,z});
+    if (selected && !game.isVoid(x,z) && Math.abs(x-cx)+Math.abs(z-cz) <= 8) candidates.push({x,z});
   }
   if (rite.shape === 'pillars') candidates.sort((a,c) => Math.abs(a.x-b.x)+Math.abs(a.z-b.z)-Math.abs(c.x-b.x)-Math.abs(c.z-b.z));
   let cells = candidates.slice(0, rite.shape === 'pillars' ? 4 : 10);
@@ -231,7 +235,7 @@ export function queueArenaRite(game, { entrance = false, desperation = false } =
   if (!cells.length && rite.shape === 'pillars') {
     for(const dx of [-2,2])for(const dz of [-2,2]) {
       const x=b.x+dx,z=b.z+dz;
-      if(x>0&&z>0&&x<game.width-1&&z<game.height-1)cells.push({x,z});
+      if(x>0&&z>0&&x<game.width-1&&z<game.height-1&&!game.isVoid(x,z))cells.push({x,z});
     }
   }
   if (!cells.length) return false;
@@ -257,11 +261,8 @@ export function queueArenaRite(game, { entrance = false, desperation = false } =
 export function resolveArenaRite(game, warning) {
   if (!game.boss || !game.active) return;
   const rite = ARENA_RITES[warning.rite];
-  for (const cell of warning.cells) {
-    if (cell.x <= 0 || cell.z <= 0 || cell.x >= game.width-1 || cell.z >= game.height-1) continue;
-    if (game.tile(cell.x,cell.z)) { game.grid[cell.z][cell.x] = 0; game.emit('clear', cell); }
-  }
-  const sites = warning.cells.filter(c => Math.abs(c.x-game.player.x)+Math.abs(c.z-game.player.z) > 2 && !game.bombs.some(b => b.x===c.x&&b.z===c.z));
+  breakBarriers(game, warning.cells);
+  const sites = warning.cells.filter(c => game.tile(c.x,c.z) === 0 && Math.abs(c.x-game.player.x)+Math.abs(c.z-game.player.z) > 2 && !game.bombs.some(b => b.x===c.x&&b.z===c.z));
   game.anchors = [];
   for (const cell of sites.filter((_,i) => i % Math.max(1,Math.floor(sites.length/2))===0).slice(0,2)) {
     game.anchors.push({ id: game.nextId++, ...cell, hp: 2, life: 16, color: rite.color });

@@ -7,6 +7,7 @@ import { TelegraphField } from './telegraph-fx.js';
 import { GuardianSeal } from './guardian-seal.js';
 import { encounterCast } from './battle-signals.js';
 import { ImpactFX } from './impact-fx.js';
+import { PlatformFX } from './platform-fx.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
@@ -15,8 +16,11 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { makeSpark, animateSpark, mergeParts } from './arena-actors.js';
 import { relicById } from './campaign.js';
 import { skillById } from './skills.js';
-import { OUTFITS } from './legacy.js';
 import { loadBossLibrary, bossKeyFor } from './boss-models.js';
+import { enamel } from './spark-finish.js';
+import { fitGuardian, arenaFinish } from './encounter-art.js';
+import { SpellFX } from './spell-fx.js';
+import { animateEncounter, poseEvent, resetGesture, retireChampion, fallChampion } from './encounter-motion.js';
 import { BiomeAtmosphere, fxFor, deathFx, PICKUP_FX, rarityFx } from './biome-fx.js';
 import { ParticleField, SPRITE, SPRITE_FOR_GEO, rampFor, rampColor } from './particles.js';
 
@@ -167,7 +171,7 @@ export class ArenaScene {
     return { x: (pos.x * .5 + .5) * this.container.clientWidth, y: (-pos.y * .5 + .5) * this.container.clientHeight };
   }
   projectPlayer() { return this.projectMesh(this.playerMesh, 1.6); }
-  projectEntity(entity) { const obj = this.objects.get(entity.id); return obj ? this.projectMesh(obj, entity.type === 'boss' ? 2.4 : 1.05) : this.projectWorld(entity.x, entity.z); }
+  projectEntity(entity) { const obj = this.objects.get(entity.id); return obj ? this.projectMesh(obj, obj.userData.labelHeight || 1.12) : this.projectWorld(entity.x, entity.z); }
   addAtmosphere() {
     this.atmosphere = new BiomeAtmosphere(this.scene);
     this.scenery = new ArenaScenery(mesh, mat);
@@ -176,6 +180,10 @@ export class ArenaScene {
     this.seal = new GuardianSeal(this.scene);
     this.impacts = new ImpactFX(this.scene);
     this.use(this.impacts);
+    this.platform = new PlatformFX(this.scene);
+    this.use(this.platform);
+    this.spells = new SpellFX(this.scene);
+    this.use(this.spells);
     // Marcas de queimado: um único InstancedMesh reciclado, sem alocação por explosão.
     this.scorchMarks = new THREE.InstancedMesh(G.box, new THREE.MeshBasicMaterial({ color: 0x0c0910, transparent: true, opacity: .3, depthWrite: false }), 26);
     this.scorchMarks.frustumCulled = false; this.scorchMarks.castShadow = false; this.scorchMarks.receiveShadow = false;
@@ -200,6 +208,7 @@ export class ArenaScene {
     for (const child of [...this.static.children]) this.static.remove(child);
     this.objects.forEach(o => { o.userData.actor?.dispose(); this.dynamic.remove(o); }); this.objects.clear(); this.blocks.clear();
     if (this.retiredBoss) { this.retiredBoss.userData.actor.dispose(); this.retiredBoss = null; }
+    if (this.fallenChampion) { this.fallenChampion.model.removeFromParent(); this.fallenChampion=null; }
     for (const pulse of this.pulses) pulse.mesh.material.dispose();
     this.fx.clear(); this.field.clear(); this.pulses = [];
     const biome = this.game.biome, WIDTH = this.game.width, HEIGHT = this.game.height;
@@ -210,17 +219,9 @@ export class ArenaScene {
     this.applyAtmosphere();
     this.scenery.apply(biome);
     this.backdrop.apply(this.style, this.arenaSize);
-    mesh(this.static, 'round', this.scenery.ink, 0, -.64, 0, WIDTH + .1, 1.1, HEIGHT + .1);
-    mesh(this.static, 'box', this.scenery.stone, 0, -.22, 0, WIDTH + .3, .2, HEIGHT + .3);
-    const floor = new THREE.InstancedMesh(G.box, this.scenery.floor, WIDTH * HEIGHT);
-    const dummy = new THREE.Object3D();
+    this.platform.deck(this,G.box,mat);
     for (let z = 0; z < HEIGHT; z++) for (let x = 0; x < WIDTH; x++) {
-      const [px, pz] = this.at(x, z), index = z * WIDTH + x;
-      dummy.position.set(px, -.07, pz); dummy.scale.set(.99, .18, .99); dummy.updateMatrix(); floor.setMatrixAt(index, dummy.matrix);
-      floor.setColorAt(index, this.scenery.tileColor(x, z));
-    }
-    floor.receiveShadow = true; this.static.add(floor);
-    for (let z = 0; z < HEIGHT; z++) for (let x = 0; x < WIDTH; x++) {
+      if (this.game.isVoid(x,z)) continue;
       const tile = this.game.grid[z][x], [px, pz] = this.at(x, z);
       if (tile === 1) {
         const border = x === 0 || z === 0 || x === WIDTH - 1 || z === HEIGHT - 1;
@@ -233,7 +234,7 @@ export class ArenaScene {
         if (x === this.game.cacheCell?.x && z === this.game.cacheCell?.z) { mesh(group, 'crystal', mat(0xffda8a, 0xffb340, 2), 0, 1.04, 0, .18, .25, .18); const seal = mesh(group, 'ring', mat(0xffdd88, 0xffab32, 1.5), 0, .06, 0, .49, .49, .49, false); seal.rotation.x = Math.PI / 2; } group.position.set(px, 0, pz); this.static.add(group); this.blocks.set(`${x},${z}`, group);
       }
     }
-    this.scenery.underside(this.static, WIDTH, HEIGHT);
+    this.scenery.underside(this.static, WIDTH, HEIGHT, this.blocks);
     this.impacts.beacons.length = 0;
     // Corner beacons stay on the outside of the rampart, clear of the spawn.
     for (const side of [-1, 1]) for (const end of [-1, 1])
@@ -308,6 +309,7 @@ export class ArenaScene {
   makeEnemy(type, variant = 'ruins') {
     if (type === 'boss' && this.bossModels?.has(variant)) {
       const actor = this.bossModels.create(variant);
+      fitGuardian(actor, this.playerMesh?.position || new THREE.Vector3(100,0,100), this.game?.stage?.kind !== 'chase');
       actor.play('Spawn', { priority: 20 });
       return actor.root;
     }
@@ -315,7 +317,19 @@ export class ArenaScene {
     if (this.enemyModels.has(key)) return this.enemyModels.get(key).clone(true);
     const group = new THREE.Group();
     sculptEnemy(group, type, variant, mesh, mat);
-    this.mergeModel(group); this.enemyModels.set(key, group);
+    this.mergeModel(group);
+    if (type === 'sentinel' || type === 'boss') {
+      group.userData.labelHeight = type === 'sentinel' ? 3.4 : 3.8;
+      const paint = group.children.find(o => o.material.isMeshStandardMaterial).material.clone();
+      arenaFinish(paint, this.playerMesh?.position || new THREE.Vector3(100,0,100), group.userData.accent || 0xffbc74);
+      group.children.forEach(o => { if (o.material.isMeshStandardMaterial) o.material = paint; });
+    } else {
+      const skin=enamel(group.children.find(o=>o.material.isMeshStandardMaterial).material.clone());
+      skin.fog=false;
+      if (type==='beetle' || type==='mimic') skin.flatShading=true;
+      for (const part of group.children) if (part.material.isMeshStandardMaterial) part.material=skin;
+    }
+    this.enemyModels.set(key, group);
     return group.clone(true);
   }
   makeAnchor(color = 0x85efdc) {
@@ -479,7 +493,13 @@ export class ArenaScene {
       this.signatureCharge = null;
     }
     this.animateBoss(event);
-    if (['bomb', 'dash', 'hurt', 'skill'].includes(event.type)) this.heroAction = { kind: event.type, age: 0, duration: event.type === 'skill' ? .65 : .3 };
+    if (event.type==='champion') this.ensureObject(event.id, () => this.makeEnemy('sentinel',this.game.biome.id),event);
+    if (event.type==='championDefeated') retireChampion(this,event);
+    if (['boss','champion','slamLanded','bossTeleport'].includes(event.type)) poseEvent(this,event);
+    if (['bomb','dash','hurt','blocked','skill'].includes(event.type)) {
+      this.heroAction={kind:event.type,age:0,duration:event.type==='skill'?.65:event.type==='hurt'?.41:.3,
+        dx:event.de ? event.x-event.de.x : 0, dz:event.de ? event.z-event.de.z : 0};
+    }
     if (event.type === 'arena') { this.heroAction = null; this.skillAura = null; }
     if (event.type === 'start') { this.zoom = 1; this.pulse(this.game.player.x, this.game.player.z, 0xffd58b, 2, .9); }
   }
@@ -514,7 +534,7 @@ export class ArenaScene {
       this.pulse(event.x, event.z, fx.ring, fx.size, .5);
       if (event.entityType === 'heart') this.impactLight(event.x, event.z, fx.color, 16, 5);
     }
-    if (event.type === 'kill' || event.type === 'miniDefeated') {
+    if (event.type === 'kill' || event.type === 'miniDefeated' && !event.champion) {
       const fx = deathFx(event.entityType);
       this.burst(event.x, event.z, fx.color, fx.count, fx.force, fx.burst);
       this.pulse(event.x, event.z, fx.ring, fx.size, .45);
@@ -527,7 +547,18 @@ export class ArenaScene {
     if (event.type === 'mimicAwake') { this.burst(event.x,event.z,0xe1ad7c,9,2); this.pulse(event.x,event.z,0xffb274,.8,.7); }
     if (event.type === 'blocked') { this.pulse(event.x,event.z,0xb4eafa,1.2,.6); this.burst(event.x,event.z,0xc7f2ff,10,2); }
     if (event.type === 'webBurst') for (const cell of event.cells) { this.pulse(cell.x,cell.z,0x90dfee,.65,.7); this.burst(cell.x,cell.z,0xb8e9f7,4,1); }
-    if (event.type === 'hurt') { this.shake = this.reducedMotion ? 0 : .25; this.heroSpark = 1; this.hit(.05); }
+    if (event.type==='hurt') {
+      const burn=event.de?.tipo==='chao';
+      const color=burn?0xff972c:0xff414d;
+      this.shake=this.reducedMotion ? 0 : burn ? .055 : .19;
+      this.heroSpark=burn?.31:1;
+      if (!burn) this.hit(.056);
+      this.burst(event.x,event.z,color,burn?4:11,burn?1.3:3.4,{y:.72,spread:.37,lift:.64,gravity:9});
+      if (!burn) {
+        this.pulse(event.x,event.z,color,1.73,.36);
+        this.impactLight(event.x,event.z,color,14,3,.73);
+      }
+    }
     if (event.type === 'chargeTrail') this.burst(event.x, event.z, 0xff9067, 4, 1);
     if (event.type === 'revive' || event.type === 'miniboss') { this.pulse(event.x, event.z, event.type === 'miniboss' ? 0xff7c52 : 0xa9edff, 2.8, 1); this.burst(event.x, event.z, 0xffd88e, 26, 3); }
     if (event.type === 'relic' || event.type === 'relicDrop') {
@@ -774,7 +805,7 @@ export class ArenaScene {
     if (this.hitStop > 0) { this.hitStop = Math.max(0, this.hitStop - dt); dt *= .16; }
     if (this.atmosphere.reduced !== this.reducedMotion) this.applyAtmosphere();
     this.runTimers(dt);
-    for (const extra of this.extras) extra.frame?.(this, dt);
+    for (const extra of this.extras) extra.frame?.(this, dt, combatDt);
     this.time += dt; const t = this.time, game = this.game;
     const p = game.player, [px, pz] = this.at(p.x, p.z);
     const live = new Set();
@@ -791,10 +822,6 @@ export class ArenaScene {
     this.playerMesh.position.x = THREE.MathUtils.damp(this.playerMesh.position.x, px, 25, dt);
     this.playerMesh.position.z = THREE.MathUtils.damp(this.playerMesh.position.z, pz, 25, dt);
     const pose = this.playerMesh.userData.pose;
-    if (this.playerMesh.userData.outfit !== p.outfit) {
-      pose.suit.color.set(OUTFITS.find(o => o.id === p.outfit)?.color || '#f68b3d');
-      this.playerMesh.userData.outfit = p.outfit;
-    }
     if (this.heroAction) this.heroAction.age += dt;
     animateSpark(this.playerMesh, game, this.heroAction, t, dt, this.reducedMotion);
     if (this.skillAura) this.skillAura.life -= dt;
@@ -815,8 +842,8 @@ export class ArenaScene {
     }
     const cast = encounterCast(game);
     for (const entity of [...game.enemies, ...(game.boss ? [game.boss] : [])]) {
-      live.add(entity.id); const obj = this.ensureObject(entity.id, () => this.makeEnemy(entity.type, entity.variant || game.biome.guardian || game.biome.id), entity); const [x, z] = this.at(entity.x, entity.z);
-      const moving = Math.abs(obj.position.x - x) + Math.abs(obj.position.z - z) > .02;
+      live.add(entity.id); const obj = this.ensureObject(entity.id, () => this.makeEnemy(entity.type, entity.variant || game.biome.id), entity); const [x, z] = this.at(entity.x, entity.z);
+      const moving = !obj.userData.airborne && Math.abs(obj.position.x - x) + Math.abs(obj.position.z - z) > .02;
       const damping = entity.chargeSteps > 0 ? 35 : 13;
       obj.position.x = THREE.MathUtils.damp(obj.position.x, x, damping, dt); obj.position.z = THREE.MathUtils.damp(obj.position.z, z, damping, dt);
       const actor = obj.userData.actor;
@@ -825,12 +852,13 @@ export class ArenaScene {
         const warning = cast?.bossId === entity.id ? cast : null;
         if (warning && !actor.windup && !entity.stagger && actor.shot?.name !== 'Stagger')
           actor.prepare(warning.timer, warning.signature);
+        resetGesture(actor);
         actor.update(q.combatDt, {
           moving: game.active && moving, slow: entity.slow > 0, reducedMotion: this.reducedMotion,
           casting: !!warning, castTimer: warning?.timer, recovery: entity.recovery || 0,
           hitFlash: entity.hitFlash, exposed: entity.stagger > 0 || entity.exposed > 0,
         });
-        obj.scale.setScalar(!this.reducedMotion && entity.hitFlash > 0 ? 1.08 : 1);
+        obj.scale.setScalar(actor.arenaScale * (1 + (this.reducedMotion ? 0 : entity.hitFlash * .29)));
       } else animateEnemy(obj, entity, moving, t, dt, this.reducedMotion);
       if (entity.slow > 0 && Math.sin(t*15+entity.id) > .94 && dt > 0 && !this.reducedMotion) this.burst(entity.x,entity.z,0x86f5ff,1,.3);
       if (entity.stagger > 0) {
@@ -844,7 +872,7 @@ export class ArenaScene {
           }
           return group;
         }, entity);
-        stars.position.set(obj.position.x, actor?.definition.height || 1.9, obj.position.z);
+        stars.position.set(obj.position.x, obj.userData.labelHeight || 1.9, obj.position.z);
         stars.rotation.y = this.reducedMotion ? 0 : t * 2;
       }
       if (actor && game.active) {
@@ -855,7 +883,7 @@ export class ArenaScene {
           const delta=Math.atan2(Math.sin(angle-obj.rotation.y),Math.cos(angle-obj.rotation.y));
           obj.rotation.y+=delta*(1-Math.exp(-dt*10));
         }
-      } else if (!actor && (moving || entity.intent === 'cast')) {
+      } else if (!actor && (moving || entity.champion || entity.intent === 'cast')) {
         const angle = moving ? Math.atan2(x - obj.position.x, z - obj.position.z)
           : Math.atan2(p.x - entity.x, p.z - entity.z);
         const turn = angle - obj.rotation.y;
@@ -864,6 +892,7 @@ export class ArenaScene {
       if (entity.windup > 0) {
         obj.scale.set(1.12, .84 + (this.reducedMotion ? 0 : Math.sin(t * 13) * .04), 1.12); obj.rotation.y = Math.atan2(entity.chargeDir[0], entity.chargeDir[1]);
       }
+      if (entity === game.finale) animateEncounter(this,obj,entity,cast,q.combatDt);
     }
     this.seal.update(this, dt, cast);
     for (const bomb of game.bombs) {
@@ -880,13 +909,14 @@ export class ArenaScene {
   }
   // O telegrafo de ataque, que conta o tempo no chao, e a faxina do que morreu.
   stepAvisos(dt, q) {
+    fallChampion(this,q.combatDt);
     const { t, game, p, px, pz, live } = q;
     this.telegraphs.update(this);
     for (const warning of game.warnings) {
       // Raised markers show the guardian's actual destination, not simply the
       // far end of a pattern. The clocks themselves share one instanced mesh.
       const spot = warning.landing || warning.path?.at(-1);
-      if (!spot) continue;
+      if (!spot || warning.slam?.jump) continue;
       live.add(warning.id);
       const obj = this.ensureObject(warning.id, () => {
         const group = new THREE.Group();
@@ -1024,6 +1054,7 @@ export class ArenaScene {
     if (event.type === 'bossStagger') actor.stagger(boss?.stagger || (event.parry ? 2 : 4));
     if (event.type === 'bossImpact') actor.impact();
     if (event.type === 'bossDefeated') {
+      resetGesture(actor);
       actor.play('Death', { priority: 100, hold: true });
       obj.userData.retireTime = actor.clips.get('Death').duration;
       this.objects.delete(event.id); this.retiredBoss = obj;

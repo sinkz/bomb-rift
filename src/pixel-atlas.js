@@ -4,6 +4,7 @@ import { refugeArt as art } from './refuge-art.js';
 import { setHTML, insertHTML } from './i18n.js';
 import { WORLDS, stageFor, relicById, CAMPAIGN_LENGTH } from './campaign.js';
 import { skillArt } from './skill-art.js';
+import { challengerFor } from './champions.js';
 import { FRENZIES } from './frenzy.js';
 
 export const bossArt = world => pixelArt('guardian-' + world.id, 'boss-portrait ' + world.id);
@@ -28,7 +29,7 @@ export class Atlas {
   hide(){this.root.hidden=true;this.root.inert=true;document.body.classList.remove('in-atlas');}
   show(stage=this.selected){this.selected=stage;this.root.hidden=false;this.root.inert=false;document.body.classList.add('in-atlas');this.render();this.root.querySelector('[data-action="start"], [data-action="atlas"]').focus({preventScroll:true});}
   render() {
-    const s = this.stage, w = s.world, game = this.game;
+    const s = this.stage, w = s.world, game = this.game, rival = challengerFor(s);
     const unlocked = Math.max(1,game.meta.unlockedStage), locked = s.number !== unlocked;
     const stages = [1,2,3].map(n => stageFor(s.worldIndex * 3 + n));
     const active = game.expedition && !game.expedition.ended;
@@ -68,12 +69,12 @@ export class Atlas {
           </div>
         </section>
         <aside class="guardian">
-          <button class="boss-preview" data-taunt aria-label="Provocar o guardião" title="Provocar o guardião">
-            ${sheet('guardian-art',s.worldIndex)}
+          <button class="boss-preview" data-taunt aria-label="Ver apresentação" title="Ver apresentação">
+            ${sheet(s.miniboss ? 'guardian-art champion-art' : 'guardian-art',s.worldIndex)}
           </button>
-          <div class="guardian-bio"><small>${w.title}</small><h2>${w.boss}</h2>
-            <button data-taunt title="Provocar o guardião">“${w.quote}”</button>
-            <p>${w.bossAttack}</p>
+          <div class="guardian-bio"><small>${rival.title}</small><h2>${rival.name}</h2>
+            <button data-taunt title="Ver apresentação"><b aria-hidden="true">▶</b> “${rival.line}”</button>
+            <p>${rival.tip}</p>
           </div>
         </aside>
       </div>
@@ -90,7 +91,10 @@ export class Atlas {
         </div>
         <div class="mission-actions">
           <button class="primary-button" data-action="${locked?'atlas':'start'}">${locked?`Voltar à fase ${pad(unlocked)}`:'Entrar na fenda'} <span>›</span></button>
-          <button data-action="workshop">${art('ui-Swords')} Talentos</button>
+          <div class="mission-shortcuts">
+            <button data-action="practice" title="Enfrentar agora, sem alterar o progresso">${art('ui-Target')} Treino</button>
+            <button data-action="workshop" aria-label="Talentos">${art('ui-Swords')} <span>Talentos</span></button>
+          </div>
         </div>
       </div>
     </div>`);

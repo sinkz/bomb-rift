@@ -11,7 +11,7 @@ body.in-run {
 .in-run .hero-hud,.in-run .build-hud {border-left:4px solid #67ecf3; padding:8px 14px 10px 6px; width:100%; background:linear-gradient(105deg,#10305be6,#07112ae6 75%,#090c22a8)}
 .in-run .hero-hud {border-radius:0 4px 23px 0; border-left-color:var(--honey); gap:10px}
 .in-run .hero-hud .hero-portrait {width:clamp(54px,5.1vw,92px); height:clamp(58px,5.5vw,100px); border:none; background:transparent; box-shadow:none}
-.hero-portrait img {display:block; position:absolute; bottom:0; left:-4%; width:111%; filter:drop-shadow(0 2px #050d24)}
+.hero-portrait img.spark-portrait {display:block; top:auto; height:auto; position:absolute; bottom:0; left:-4%; width:111%; filter:drop-shadow(0 2px #050d24)}
 .in-run .hero-portrait>b {
   font:italic 900 clamp(15px,1.3vw,24px)/1 var(--impact); min-width:31px; height:auto; bottom:-6px; padding:1px 7px;
   border:0; border-radius:0; color:var(--ink); background:var(--honey); transform:translateX(-50%) skew(-8deg)
@@ -75,6 +75,10 @@ body.in-run {
 .in-run .prepared-gear {gap:4px; margin:3px 0}
 .in-run .prepared-gear>span,.in-run .combat-hud .build-rune {width:clamp(32px,2.7vw,48px); height:clamp(32px,2.7vw,48px); border-radius:2px; background:#151f40; border:1px solid #7395cc59}
 .in-run .event-feed {padding:8px 10px; border-left:3px solid var(--notice-color); width:100%; color:var(--notice-color)}
+.in-run .event-feed[data-timed]::after {
+  content:''; position:absolute; inset:auto 0 0; height:2px; background:var(--notice-color);
+  transform-origin:left; transform:scaleX(var(--remaining,1));
+}
 .in-run .event-feed strong {font:italic 800 clamp(16px,1.25vw,22px)/1.12 var(--impact); letter-spacing:.02em; text-transform:uppercase}
 .in-run .event-feed small {font:600 clamp(12px,.94vw,17px)/1.3 'DM Sans'; color:#deeafa}
 .in-run .move-hint {font:800 11px Barlow; color:#bac9dc}
@@ -133,12 +137,38 @@ body.in-run {
 .in-run #boss-health .boss-cast-track {margin-top:2px; background:none}
 .in-run #boss-health .boss-cast-track>span {background:var(--cue); box-shadow:none}
 .in-run #boss-health[data-signal=cast] {--cue:#ffc24e}
-.in-run #boss-health:is([data-signal=open],[data-signal=rite],[data-signal=dodge]) {--cue:var(--aqua)}
+.in-run #boss-health:is([data-signal=open],[data-signal=rite],[data-signal=dodge],[data-signal=counter]) {--cue:var(--aqua)}
 .in-run #boss-health[data-kind=hunt] :is(.boss-identity,.boss-act-mark),.in-run #boss-health[data-kind=chase] .boss-act-mark:first-of-type {display:none}
 .in-run .cinematic strong {font:italic 900 clamp(32px,6vw,104px)/1 var(--impact); letter-spacing:.01em}
 .in-run .cinematic small {font:600 clamp(14px,1.3vw,24px) 'DM Sans'}
 .in-run .combat-floater {font-family:var(--impact); font-style:italic; font-weight:900}
 .in-run .player-tag>span {font:italic 800 12px var(--impact)}
+.in-run .player-tag:is(.plant,.flee)>span {
+ position:relative; left:50%; width:max-content; transform:translateX(-50%) skew(-7deg);
+ background:#ffce46; color:#09132e; text-shadow:none; letter-spacing:.03em;
+ padding:1px 5px 2px; border:1px solid #27142f; box-shadow:1px 2px #140e25;
+ font-size:clamp(13px,1.2vw,19px);
+}
+.in-run .player-tag.flee>span {background:#fff0c4; color:#ab1733}
+#rival-beacon {
+ position:absolute; top:0; left:0; width:34px; aspect-ratio:1;
+ border-radius:50%; color:var(--world-color); background:#070e29e8;
+ box-shadow:0 0 0 2px currentColor,0 3px 6px #030317;
+}
+#rival-beacon .guardian-art {filter:none; inset:0}
+#rival-beacon::after {
+ content:""; position:absolute; left:50%; top:50%; width:8px; height:14px;
+ transform:translate(-50%,-50%) rotate(var(--dir)) translateX(23px);
+ clip-path:polygon(0 0,100% 50%,0 100%); background:currentColor;
+}
+@media (max-height:480px) {
+ #rival-beacon {width:25px}
+ #rival-beacon::after {transform:translate(-50%,-50%) rotate(var(--dir)) translateX(18px)}
+}
+.in-run .ability-dock .bomb-action.counter-ready {
+  border-color:white; background:linear-gradient(#d8781b,#472542);
+  box-shadow:0 0 0 2px #ffcc3b,0 0 26px #ffae05b5,inset 0 0 15px #ffd24d80;
+}
 @media(max-width:1020px) {
  .in-run .hero-hud .combat-lives small,.in-run #boss-health .boss-identity {display:none}
  .in-run .hero-hud .combat-lives {font-size:10px}

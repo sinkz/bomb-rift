@@ -1,3 +1,5 @@
+import { dyeCloth } from '../../src/cloth-dye.js';
+
 // Complete front/back sprites; the original activity poses stay intact.
 const walkURL = new URL('../../src/assets/optimized/faisca-front-back.webp', import.meta.url).href;
 const activitiesURL = new URL('../../src/assets/optimized/faisca-sprites.webp', import.meta.url).href;
@@ -52,6 +54,8 @@ function isolateCell(image, index) {
 
 export class HeroWalk {
   constructor(canvas) {
+    this.outfit='ember';
+    this.variants=new WeakMap();
     this.canvas = canvas; canvas.width = canvas.height = 128;
     this.ctx = canvas.getContext('2d'); this.ctx.imageSmoothingEnabled = false;
     const load = url => new Promise((resolve, reject) => {
@@ -64,7 +68,26 @@ export class HeroWalk {
       canvas.dataset.loaded = 'true'; this.draw();
     });
   }
+  dress(id) {
+    if (this.outfit===id) return;
+    this.outfit=id;
+    this.variants=new WeakMap();
+    this.draw(this.last);
+  }
+  dressed(tile,kind,index,id=this.outfit) {
+    if (!id || id==='ember') return tile.image;
+    const cached=this.variants.get(tile);
+    if (cached?.id===id) return cached.canvas;
+    const {image,x,y,w,h}=tile;
+    const canvas=document.createElement('canvas');
+    canvas.width=image.width;canvas.height=image.height;
+    const pixels=image.getContext('2d').getImageData(x,y,w,h);
+    canvas.getContext('2d').putImageData(dyeCloth(pixels,kind,index,id),x,y);
+    this.variants.set(tile,{id,canvas});
+    return canvas;
+  }
   draw({ phase = 0, weight = 0, facing = 'front', pose = 'idle', time = 0, activityTime = time, duration = 8 } = {}) {
+    this.last={phase,weight,facing,pose,time,activityTime,duration};
     if (!this.walk) return;
     const c = this.ctx; c.clearRect(0, 0, 128, 128);
     const walking = pose === 'walk' && weight > .055;
@@ -78,7 +101,8 @@ export class HeroWalk {
     else if (!walking && pose === 'birds') { sheet = this.life; index = activityTime > 2 && activityTime < duration - 1.3 ? 5 : 4; }
     else if (!walking && !back) { sheet = this.activities; index = 4; }
     const p = sheet[index], width = p.w / p.h * height;
-    c.drawImage(p.image, p.x, p.y, p.w, p.h, Math.round(64 - width / 2), 108 - height, Math.round(width), height);
+    const kind=sheet===this.walk?'walk':sheet===this.activities?'activities':'life';
+    c.drawImage(this.dressed(p,kind,index), p.x, p.y, p.w, p.h, Math.round(64 - width / 2), 108 - height, Math.round(width), height);
     if (!walking && pose === 'birds') this.drawBirds(activityTime, duration, index === 5 ? 63 : 67);
     if (!walking && pose === 'sleep') {
       // Tiny pixel Zs drift above the head; the body remains anchored to the floor.
@@ -91,6 +115,7 @@ export class HeroWalk {
     this.canvas.dataset.direction = back && sheet === this.walk ? 'back' : 'front';
     this.canvas.dataset.pose = walking ? 'walk' : pose;
     this.canvas.dataset.frame = String(index);
+    this.canvas.dataset.outfit=this.outfit;
   }
 
   drawBirds(t, duration, palmY) {

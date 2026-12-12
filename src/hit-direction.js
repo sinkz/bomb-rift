@@ -1,101 +1,122 @@
 import * as THREE from 'three';
 
-// De onde veio a pancada.
-//
-// Relatado jogando: "levei dano mas nao fica claro DE ONDE. Qual inimigo me
-// atingiu? Pisquei e perdi?". O jogo mostrava o numero de dano na sua casa --
-// que e a unica informacao que o jogador ja tinha.
-//
-// Duas leituras, uma para cada distancia:
-//   perto  um arco no chao, do seu lado, apontando para a origem
-//   longe  um risco ligando a origem ate voce, para dano de outra ponta da arena
-//
-// Cor por tipo, porque "quem" importa tanto quanto "onde": o chao tem a cor do
-// perigo, o guardiao a do mundo, a horda a cor de sangue, a sua propria bomba
-// um ambar -- reconhecer que a culpa foi sua tambem e informacao.
-
-const CORES = {
-  chao: 0xff9430,
-  boss: null,     // preenchida com a cor do mundo em tempo de uso
-  golpe: null,
-  bomba: 0xffae55,
-  padrao: 0xff4359,
+const tones = {
+  chao:0xff9430, bomba:0xffb544, spore:0xc0fb70, weaver:0xf879eb,
+  wisp:0x67edff, ember:0xff692a,
 };
+const ringFragment=`
+  varying vec2 corner;
+  uniform float life;
+  uniform float local;
+  uniform vec3 tint;
+  void main(){
+    float r=length(corner);
+    float angle=abs(atan(corner.y,corner.x));
+    float mask=1.-smoothstep(.91,1.0,angle);
+    float arc=abs(r-.619);
+    float mark=1.-smoothstep(.046,.065,arc);
+    float split=step(.45,fract(angle*4.));
+    float tick=(1.-smoothstep(.009,.018,abs(r-.748)))*split;
+    float wedge=1.-smoothstep(.049,.064,abs(corner.x+abs(corner.y)*.74-.906));
+    wedge*=1.-smoothstep(.124,.162,abs(corner.y));
+    float shape=max((mark+tick)*mix(mask,1.,local),wedge*(1.-local));
+    if(shape<.02)discard;
+    vec3 color=mix(tint,vec3(1.),max(wedge*(1.-local),.54*step(arc,.012)));
+    gl_FragColor=vec4(color,shape*life);
+    #include <colorspace_fragment>
+  }`;
+
+// A plane rotated -pi/2 around X maps its positive Y onto negative world Z.
+export function hitAngle(dx,dz) {
+  return Math.hypot(dx,dz)<.2 ? null : -Math.atan2(dz,dx);
+}
 
 export function criarHitDirection() {
-  let arco = null, risco = null, cenaAtual = null;
-  let vida = 0, duracao = .55;
-
-  function garantir(cena) {
-    if (arco && cenaAtual === cena) return;
-    // Um setor de anel: grosso do lado de onde veio, invisivel do outro. E a
-    // forma mais direta de dizer "daquele lado" sem escrever nada.
-    arco = new THREE.Mesh(
-      new THREE.RingGeometry(.62, .95, 24, 1, -Math.PI / 5, (Math.PI * 2) / 5),
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }),
-    );
-    arco.rotation.x = -Math.PI / 2;
-    arco.renderOrder = 6;
-    arco.visible = false;
-
-    risco = new THREE.Mesh(
-      new THREE.PlaneGeometry(1, .09),
-      new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide }),
-    );
-    risco.rotation.x = -Math.PI / 2;
-    risco.renderOrder = 6;
-    risco.visible = false;
-
-    cena.scene.add(arco, risco);
-    cenaAtual = cena;
+  let arc,trail,source,host,edge,anim;
+  let age=0,duration=0;
+  const uniforms={life:{value:0},local:{value:0},tint:{value:new THREE.Color()}};
+  function mount(scene) {
+    if (scene===host) return;
+    const simple={transparent:true,depthWrite:false,side:THREE.DoubleSide,toneMapped:false};
+    arc=new THREE.Mesh(new THREE.PlaneGeometry(2.8,2.8),new THREE.ShaderMaterial({
+      ...simple, uniforms, fragmentShader:ringFragment,
+      vertexShader:'varying vec2 corner; void main(){corner=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    }));
+    trail=new THREE.Mesh(new THREE.PlaneGeometry(1,.078),new THREE.MeshBasicMaterial(simple));
+    source=new THREE.Mesh(new THREE.RingGeometry(.46,.53,24),new THREE.MeshBasicMaterial(simple));
+    for(const mesh of [arc,trail,source]) {
+      mesh.rotation.x=-Math.PI/2;
+      mesh.renderOrder=8;
+      mesh.visible=false;
+      scene.scene.add(mesh);
+    }
+    host=scene;
+    if (typeof document!=='undefined') {
+      edge=document.createElement('div');
+      edge.className='impact-edge';
+      edge.setAttribute('aria-hidden','true');
+      document.querySelector('.arena-card')?.append(edge);
+    }
   }
-
+  function clear() {
+    duration=0;
+    if (arc) arc.visible=source.visible=trail.visible=false;
+    anim?.cancel();
+  }
   return {
-    handle(cena, evento) {
-      if (evento.type !== 'hurt' || !evento.de) return;
-      garantir(cena);
-
-      const [ax, az] = cena.at(evento.x, evento.z);
-      const [ox, oz] = cena.at(evento.de.x, evento.de.z);
-      const dx = ox - ax, dz = oz - az;
-      const distancia = Math.hypot(dx, dz);
-      // Dano na propria casa (chao em brasa) nao tem direcao: mostra o anel
-      // inteiro em vez de apontar para lugar nenhum.
-      const anguloParaOrigem = distancia < .2 ? null : Math.atan2(dx, dz);
-
-      const cor = new THREE.Color(
-        CORES[evento.de.tipo] ?? (['boss', 'golpe'].includes(evento.de.tipo)
-          ? (cena.game.biome?.color || CORES.padrao) : CORES.padrao));
-
-      arco.material.color.copy(cor);
-      risco.material.color.copy(cor);
-      arco.position.set(ax, .06, az);
-      arco.rotation.z = anguloParaOrigem === null ? 0 : -anguloParaOrigem;
-      arco.scale.setScalar(anguloParaOrigem === null ? 1.5 : 1.25);
-      arco.visible = true;
-
-      // O risco so vale a pena quando a origem esta longe o bastante para voce
-      // nao a ter visto -- de perto ele vira sujeira em cima do arco.
-      const longe = distancia > 2.2;
-      if (longe) {
-        risco.position.set((ax + ox) / 2, .05, (az + oz) / 2);
-        risco.rotation.z = -Math.atan2(dx, dz) + Math.PI / 2;
-        risco.scale.set(distancia, 1, 1);
+    handle(scene,e) {
+      if (e.type==='arena' || e.type==='map') return clear();
+      if (!['hurt','blocked'].includes(e.type)) return;
+      mount(scene);
+      const origin=e.de || e;
+      const [x,z]=scene.at(e.x,e.z),[sx,sz]=scene.at(origin.x,origin.z);
+      const dx=sx-x,dz=sz-z,dist=Math.hypot(dx,dz),angle=hitAngle(dx,dz);
+      const shield=e.type==='blocked', fire=origin.tipo==='chao';
+      const boss=['boss','champion','golpe'].includes(origin.tipo);
+      const tint=shield?0x60ffee:boss?scene.game.biome.color:tones[origin.tipo] || 0xff3858;
+      uniforms.tint.value.set(tint);
+      uniforms.local.value=angle===null ? 1 : 0;
+      arc.visible=true;
+      arc.position.set(x,.14,z);
+      arc.rotation.z=angle || 0;
+      trail.visible=dist>2.25;
+      source.visible=dist>1.3;
+      trail.material.color.set(tint); source.material.color.set(tint);
+      source.position.set(sx,.125,sz);
+      if (trail.visible) {
+        trail.position.set((x+sx)/2,.115,(z+sz)/2);
+        trail.rotation.z=angle;
+        trail.scale.set(dist-1.5,1,1);
       }
-      risco.visible = longe;
-
-      vida = duracao;
+      age=0;
+      duration=fire?.5:.83;
+      if (edge) {
+        let cx=50,cy=50;
+        if (angle!==null) {
+          const from=scene.projectWorld(origin.x,origin.z,0), to=scene.projectWorld(e.x,e.z,0);
+          const scale=50/Math.max(1,Math.abs(from.x-to.x),Math.abs(from.y-to.y));
+          cx+=(from.x-to.x)*scale;
+          cy+=(from.y-to.y)*scale;
+        }
+        edge.style.setProperty('--sx',cx+'%');
+        edge.style.setProperty('--sy',cy+'%');
+        edge.style.setProperty('--pain',shield?'54,255,221':fire?'255,118,38':'248,30,69');
+        anim?.cancel();
+        const opacity=scene.reducedMotion?.14:fire?.42:shield?.57:.82;
+        anim=edge.animate([{opacity},{opacity:opacity*.58,offset:.21},{opacity:0}],{duration:fire?330:540,easing:'ease-out'});
+      }
     },
-
-    frame(cena, dt) {
-      if (vida <= 0) return;
-      vida = Math.max(0, vida - dt);
-      const k = vida / duracao;
-      // Acende forte e some rapido: e um aviso, nao um enfeite que fica.
-      const alpha = k ** 1.6;
-      arco.material.opacity = .9 * alpha;
-      risco.material.opacity = .55 * alpha;
-      if (vida <= 0) { arco.visible = false; risco.visible = false; }
+    frame(scene,dt) {
+      if (!duration) return;
+      age+=dt;
+      const q=Math.min(1,age/duration);
+      uniforms.life.value=(1-q*q)*.98;
+      const swell=scene.reducedMotion?0:Math.sin(Math.min(1,q*2.9)*Math.PI);
+      arc.scale.setScalar(1+swell*.17);
+      source.scale.setScalar(1+swell*.24);
+      source.material.opacity=.8*(1-q);
+      trail.material.opacity=.67*(1-q)**2;
+      if (q>=1) clear();
     },
   };
 }

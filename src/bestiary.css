@@ -1,0 +1,153 @@
+#modal-root .refuge-shell[data-page=bestiary] .refuge-layout {grid-template-columns:100%}
+#modal-root .refuge-content[data-view=bestiary] {padding:0; overflow-x:hidden}
+.field-book {
+  min-height:100%; display:grid; grid-template-columns:48fr 52fr;
+  background:linear-gradient(98deg,#06081a60 10%,#0a1639cb 46%,#070f25f5 63%),url('./assets/overdrive/sky.webp') center/cover;
+  color:#fff9ea; isolation:isolate;
+}
+.field-book [hidden] {display:none!important}
+.study-pedestal {min-height:280px; margin:0}
+.study-pedestal .fitting-model {inset:0 0 12%; opacity:0}
+.field-book.ready .fitting-model {opacity:1; transition:opacity .16s}
+.study-folio {position:absolute; top:5%; left:7%; color:var(--swatch); font:italic 900 clamp(16px,2vw,34px) var(--impact); opacity:.86}
+.study-portrait {position:absolute; top:43%; left:50%; width:60%; aspect-ratio:1; transform:translate(-50%,-50%); pointer-events:none}
+.study-portrait svg {width:100%; height:100%}
+.field-book.ready .study-portrait {display:none}
+.study-text {
+  display:grid; align-self:center; gap:clamp(10px,2.7dvh,32px);
+  min-width:0; padding:clamp(14px,3dvh,46px) 7% clamp(14px,3dvh,46px) 0;
+}
+.study-index,.study-list,.study-actions {display:flex; gap:clamp(4px,.62vw,11px)}
+.study-index button,.study-actions button:not(.primary-button) {
+  flex:1; background:#162748; text-transform:uppercase;
+  clip-path:var(--slash); color:#d1e1fa; font:italic 800 clamp(16px,1.6vw,28px)/1 var(--impact);
+  padding:9px 3px; min-height:43px;
+}
+.study-index button {display:flex; align-items:center; justify-content:center; gap:5px}
+.study-index button svg {width:min(2vw,30px); height:auto}
+.study-index button[aria-pressed=true],.study-index button:hover,.study-actions button:not(.primary-button):hover {
+  background:var(--swatch); color:#061022;
+}
+.study-list {display:grid; grid-template-columns:repeat(6,1fr)}
+.field-book[data-family="0"] .study-list {grid-template-columns:repeat(8,1fr)}
+.study-list button {position:relative; min-width:0; width:100%; aspect-ratio:1; padding:0; background:#122448; box-shadow:inset 0 -3px #243b5d}
+.study-list svg {width:100%; height:100%; position:absolute; inset:0}
+.study-list .guardian-art {filter:none}
+.study-list button:hover,.study-list button[aria-pressed=true] {
+  background:linear-gradient(145deg,#142038,color-mix(in srgb,var(--paint),#0c1032 33%));
+  box-shadow:inset 0 -4px var(--paint),0 0 0 2px var(--paint),0 9px 16px -10px var(--paint);
+  transform:translateY(-4px);
+}
+.study-list button:is(:focus-visible,:hover,[aria-pressed=true]) :is(svg,span) {scale:1.09}
+.study-info {display:grid; gap:clamp(4px,1dvh,11px); text-align:left}
+#modal-root .study-info small {font:italic 800 clamp(17px,2.7dvh,28px)/1 var(--impact); color:var(--swatch); text-transform:uppercase; letter-spacing:.03em}
+#modal-root .study-info h3 {margin:0; font:italic 900 clamp(35px,min(6.3vw,8.4dvh),108px)/.96 var(--impact); text-transform:uppercase; color:#fff5e0; text-shadow:0 4px #142d5d}
+#modal-root .study-info h4 {
+  color:var(--aqua); margin:1dvh 0 0; font:italic 800 clamp(18px,min(2.5vw,3.5dvh),42px)/1 var(--impact); letter-spacing:.01em;
+  display:flex; align-items:center; gap:9px; text-transform:uppercase;
+}
+.study-info h4::before {content:""; width:.5em; height:.5em; background:currentColor; transform:rotate(45deg)}
+.study-info h4::after {content:""; flex:1; height:1px; background:linear-gradient(90deg,#5cded788,transparent)}
+#modal-root .study-info p {text-align:left; margin:0; max-width:50ch; color:#e1ebff; line-height:1.32; font-size:clamp(14px,min(1.35vw,2.2dvh),24px)}
+#modal-root .study-actions .primary-button {font-size:clamp(19px,1.9vw,32px); margin:0; padding:7px 9%; min-height:44px}
+.study-actions [aria-disabled=true] {filter:saturate(.4); cursor:default}
+@media(max-width:1000px) {
+  .study-text {padding-right:4%; gap:12px}
+  .study-index button svg {display:none}
+  .study-pedestal .fitting-controls {bottom:0}
+  .study-pedestal .fitting-controls button {min-height:34px}
+}
+@media(max-width:700px) and (orientation:portrait) {
+  .field-book {grid-template-columns:100%; grid-template-rows:1fr auto; background-position:20%}
+  .study-pedestal {min-height:clamp(186px,30dvh,340px)}
+  .study-pedestal .fitting-model {bottom:6%}
+  .study-pedestal .fitting-controls {top:36%; bottom:auto; justify-content:space-between; padding:0 4%}
+  .study-pedestal .fitting-controls button {min-width:34px; min-height:44px}
+  .study-pedestal .fitting-controls [data-spin="0"] {display:none}
+  .study-text {padding:5px 4% 16px; gap:12px; background:linear-gradient(transparent,#061128cc 39%)}
+  .study-info {gap:4px}
+  .study-list {max-width:400px; width:100%; margin:auto}
+  .study-index button,.study-actions button:not(.primary-button) {min-height:37px; font-size:16px}
+  #modal-root .study-info h3 {font-size:clamp(29px,9vw,47px)}
+  #modal-root .study-info h4 {margin-top:3px}
+  #modal-root .study-info p {font-size:14px}
+  #modal-root .study-actions .primary-button {padding:8px 7%; min-height:38px}
+}
+@media(max-height:525px) and (orientation:landscape) {
+  .field-book {grid-template-columns:39fr 61fr}
+  .study-pedestal {min-height:218px}
+  .study-text {padding:6px 3% 6px 0; gap:6px}
+  .study-index button,.study-actions button:not(.primary-button) {min-height:29px; padding:5px 0}
+  .study-list {width:min(100%,318px)}
+  #modal-root .study-info h3 {font-size:26px}
+  #modal-root .study-info p {line-height:1.15; font-size:12px}
+  #modal-root .study-info h4 {font-size:16px; margin:0}
+  #modal-root .study-info small {display:none}
+  #modal-root .study-actions .primary-button {min-height:32px; font-size:16px; padding-block:4px}
+}
+
+.study-pattern,.study-move,.study-pages {display:flex; align-items:center}
+.study-tip {flex:1; min-width:0}
+.study-pattern {gap:3%; margin-top:1dvh}
+.study-move {gap:8px; margin-bottom:6px}
+#modal-root .study-info h4 {flex:1; margin:0}
+.study-pages {gap:6px; color:#e0eaff; font:700 clamp(14px,1.3vw,22px) var(--impact); white-space:nowrap}
+.study-pages button {width:clamp(32px,4.6dvh,54px); aspect-ratio:1; padding:0 0 4px; background:#152f53; color:var(--aqua);
+  font:800 29px/1 Barlow; clip-path:var(--slash)}
+.study-pages button:is(:hover,:focus-visible) {color:var(--ink); background:var(--aqua)}
+.study-grid {width:clamp(80px,14dvh,160px); align-self:center}
+.study-grid svg {display:block; width:100%; height:auto; background:#061029; box-shadow:0 0 0 1px #456187}
+.field-book[data-wave=windup] .wave-two,.field-book[data-wave=first] .wave-two,.field-book[data-wave=second] .wave-one {opacity:.4}
+.field-book[data-wave=first] .wave-one,.field-book[data-wave=second] .wave-two {fill:#fff7ac}
+@media(max-width:1050px) {
+  .study-grid {width:clamp(66px,9vw,100px)}
+  .study-pages {gap:3px}
+  .study-pages button {width:32px}
+  .study-move {gap:4px}
+}
+@media(max-width:700px) and (orientation:portrait) {
+  .study-grid {width:clamp(66px,20vw,98px)}
+  .study-pages button {width:34px}
+  .study-move {margin-bottom:4px}
+  #modal-root .study-info h4 {gap:5px}
+  #modal-root .study-info h4::before,#modal-root .study-info h4::after {display:none}
+}
+@media(max-height:525px) and (orientation:landscape) {
+  .study-pattern {margin-top:0}
+  .study-pages button {width:28px;font-size:22px}
+  .study-grid {width:clamp(54px,16dvh,72px)}
+  .study-move {margin-bottom:1px}
+}
+
+@media(max-width:700px) and (orientation:portrait) and (max-height:770px) {
+  .study-pedestal {min-height:clamp(150px,26dvh,200px)}
+  .study-text {padding:3px 4% 8px; gap:7px}
+  .study-list {max-width:clamp(238px,44dvh,312px)}
+  .study-index button {min-height:32px; padding:6px 2px}
+  #modal-root .study-info p {font-size:13px; line-height:1.18}
+  .study-pattern {margin-top:1px; gap:8px}
+  .study-info {gap:3px}
+}
+@media(max-width:700px) and (orientation:portrait) and (max-height:650px) {
+  #modal-root .study-info small {display:none}
+  #modal-root .study-info h3 {font-size:28px}
+  .study-text {gap:5px}
+  .study-pages button {width:31px}
+  .study-grid {width:63px}
+  .study-pattern {margin:0}
+  .study-move {margin-bottom:3px}
+  .study-index button {font-size:15px}
+}
+@media(max-height:355px) and (orientation:landscape),
+      (max-width:630px) and (max-height:415px) and (orientation:landscape) {
+  #modal-root .refuge-shell[data-page=bestiary] .refuge-footer {display:none}
+  #modal-root .refuge-shell[data-page=bestiary] .refuge-heading {min-height:42px; padding-block:4px; padding-right:52px}
+  #modal-root .refuge-shell[data-page=bestiary] :is(.refuge-identity h2,.avatar-art) {display:none}
+  .study-pedestal {min-height:164px}
+  .study-text {gap:4px; padding-block:3px}
+  .study-list {max-width:243px; margin:0}
+  #modal-root .study-info h3 {font-size:22px}
+  #modal-root .study-info h4::before,#modal-root .study-info h4::after {display:none}
+  .study-info {gap:2px}
+  .study-move {margin:0}
+}

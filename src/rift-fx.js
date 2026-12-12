@@ -113,10 +113,20 @@ export function criarRiftFX(fontes) {
       const corpo = cena.retiredBoss;
       if (corpo && centro) {
         const mergulho = Math.min(1, Math.max(0, (k - .22) / .55));
-        corpo.position.y = -1.5 * mergulho ** 1.6;
-        const encolhe = 1 - .55 * mergulho;
-        corpo.scale.setScalar(encolhe);
-        corpo.rotation.y += dt * (.8 + mergulho * 3.4);
+        // Se a última bomba o alcançou no ar, traga o corpo até a fenda
+        // antes de afundar. A escala de cada guardião vem da própria arena.
+        centro.origem ??= corpo.position.clone();
+        centro.escala ??= corpo.scale.x;
+        const origem = centro.origem;
+        const queda = cena.reducedMotion ? 1 : Math.min(1, (duracao - vida) / .38);
+        const curva = queda * queda * (3 - 2 * queda);
+        corpo.position.set(
+          THREE.MathUtils.lerp(origem.x, centro.x, curva),
+          origem.y * (1 - queda * queda) - 1.5 * mergulho ** 1.6,
+          THREE.MathUtils.lerp(origem.z, centro.z, curva),
+        );
+        corpo.scale.setScalar(centro.escala * (1 - .76 * mergulho));
+        if (!cena.reducedMotion) corpo.rotation.y += dt * (.8 + mergulho * 3.4);
       }
 
       if (vida <= 0) { disco.visible = false; anel.visible = false; }

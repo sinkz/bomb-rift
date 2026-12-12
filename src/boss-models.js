@@ -82,6 +82,8 @@ export class BossActor {
     const bounds = new THREE.Box3().setFromObject(this.model, true), size = bounds.getSize(new THREE.Vector3());
     // Fit the animated silhouette to the existing arena's cell scale.
     this.model.scale.setScalar(Math.min(definition.height / bounds.max.y, definition.width / size.x));
+    this.floorHeight = bounds.max.y * this.model.scale.y;
+    this.arenaScale = 1;
   }
   transition(name, loop, timeScale = 1, fade = .09) {
     const clip = this.clips.get(name); if (!clip) return false;

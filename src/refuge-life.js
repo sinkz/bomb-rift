@@ -37,5 +37,5 @@ function frame(now, reduced = false){
   setText(heroThought,thought);
   if(requestedActivity&&!walking){requestedActivity.localTime+=dt;if(requestedActivity.localTime>=requestedActivity.duration){strollTime=requestedActivity.x===48?20:48;requestedActivity=null;}}
 }
-return { frame, invite, next() { const poses=['birds','read','sleep']; invite(poses[activityChoice++ % poses.length]); } };
+return { frame, invite, dress:id=>heroAnimator.dress(id), next() { const poses=['birds','read','sleep']; invite(poses[activityChoice++ % poses.length]); } };
 }

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { enamel, ribbon } from './spark-finish.js';
+import { makeGear, equipSpark } from './spark-gear.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .71, flatShading: true });
@@ -74,7 +76,8 @@ export function makeSpark(mesh, mat) {
   };
   const ivory = mat(0xe0cfb2), dark = mat(0x190e28), red = mat(0xf03115);
   const gold = mat(0xff9e21), leather = mat(0x5a2d26), white = mat(0xffffff);
-  const suit = paint.clone();
+  const lacquer=enamel(paint.clone());
+  const suit=enamel(paint.clone());
   suit.color.set(0xf67f2e);
   const ring = mesh(root, 'ring', mat(0xffc180, 0xff9441, 1.65).clone(), 0, .04, 0, .44, .44, .44, false);
   ring.rotation.x = Math.PI / 2;
@@ -87,7 +90,8 @@ export function makeSpark(mesh, mat) {
   mesh(belt, 'round', dark, 0, 0, .28, .09, .082, .022);
   mesh(belt, 'shell', red, 0, .34, 0, .68, .205, .59);
   mesh(belt, 'round', mat(0x922232), 0, .294, .273, .53, .047, .052);
-  mergeParts(belt);
+  mesh(belt,'shell',red,0,.298,.085,.632,.147,.472).rotation.z=-.12;
+  mesh(belt,'shell',mat(0xfc6d22),-.034,.341,.291,.48,.043,.048).rotation.z=-.12;
   const hands = [], boots = [];
   for (const sign of [-1, 1]) {
     mesh(jacket, 'shell', white, sign * .307, .088, 0, .23, .25, .28);
@@ -95,12 +99,16 @@ export function makeSpark(mesh, mat) {
     mesh(hand, 'round', leather, 0, .024, 0, .22, .096, .245);
     mesh(hand, 'shell', ivory, sign * .016, -.086, .042, .233, .235, .263);
     mesh(hand, 'shell', ivory, -sign * .082, -.039, .128, .12, .145, .127);
+    mesh(hand,'round',gold,0,.044,0,.23,.037,.253);
+    mesh(belt,'round',leather,sign*.185,.173,.202,.046,.192,.06).rotation.z=-sign*.19;
     hands.push(mergeParts(hand));
     const boot = group(body, sign * .154, .164, .048);
     mesh(boot, 'shell', white, 0, 0, 0, .264, .235, .379);
+    mergeParts(boot,suit);
     mesh(boot, 'round', dark, 0, -.105, 0, .262, .066, .361);
-    boots.push(mergeParts(boot, suit));
+    boots.push(boot);
   }
+  mergeParts(belt);
   mergeParts(jacket, suit);
 
   const head = group(body, 0, 1.03, 0);
@@ -114,28 +122,36 @@ export function makeSpark(mesh, mat) {
     mesh(helmet, 'cylinder', dark, sign * .411, -.04, .007, .172, .13, .172).rotation.z = Math.PI / 2;
     mesh(helmet, 'cylinder', gold, sign * .45, -.04, .007, .147, .126, .147).rotation.z = Math.PI / 2;
     mesh(helmet, 'cylinder', leather, sign * .512, -.04, .007, .088, .013, .088).rotation.z = Math.PI / 2;
+    mesh(helmet,'cylinder',gold,sign*.521,-.04,.007,.061,.021,.061).rotation.z=Math.PI/2;
+    mesh(helmet,'shell',gold,sign*.344,-.025,.362,.049,.31,.122);
+    mesh(helmet,'round',leather,sign*.141,.028,-.388,.04,.125,.024);
+    mesh(helmet,'round',gold,sign*.141,.03,-.402,.02,.075,.011);
     mesh(eyes, 'round', dark, sign * .124, -.019, 0, .068, .182, .03);
+    mesh(eyes, 'round', white, sign*.124-.013,.022,.018,.021,.031,.008);
     mesh(eyes, 'box', dark, sign * .148, .09, 0, .145, .041, .025).rotation.z = sign * .33;
   }
+  mesh(helmet,'shell',mat(0xfff7e8),-.167,.342,.146,.237,.034,.098).rotation.x=-.23;
+  mesh(helmet,'shell',mat(0xf8ead6),.055,.34,.16,.074,.032,.079).rotation.x=-.23;
   mergeParts(helmet);
   mergeParts(eyes);
   const antenna = group(head, -.125, .332, -.034);
   mesh(antenna, 'cylinder', gold, 0, .028, 0, .102, .083, .102);
   mesh(antenna, 'cylinder', leather, 0, .128, 0, .037, .196, .037);
   mesh(antenna, 'sphere', gold, 0, .246, 0, .099);
+  mesh(antenna, 'sphere', white, -.034, .296, .067, .028);
   mergeParts(antenna);
 
   const knot = group(body, -.237, .679, -.173);
-  mesh(knot, 'round', red, 0, 0, -.196, .226, .126, .444);
-  const tails = [];
-  for (const sign of [-1, 1]) {
-    const tail = group(knot, sign * .057, 0, -.388);
-    mesh(tail, 'round', sign < 0 ? red : mat(0xcd2118), 0, 0, -.15, .133, .09, .35);
-    tails.push(tail);
-  }
+  mesh(knot,'shell',red,0,0,-.048,.179,.146,.234);
+  mergeParts(knot);
+  const tails=[ribbon(knot,-1),ribbon(knot,1)];
   const shield = ward();
   root.add(shield);
-  root.userData.pose = { body, suit, hands, boots, head, eyes, antenna, knot, tails, gait: 0, speed: 0, ring, shield };
+  lacquer.fog=suit.fog=false;
+  const gear=makeGear(body,boots,mesh,mat,mergeParts);
+  body.traverse(part=>{ if (part.material===paint) part.material=lacquer; });
+  root.userData.pose = { body, suit, gear, hands, boots, head, eyes, antenna, knot, tails, gait: 0, speed: 0, ring, shield };
+  equipSpark(root,{outfit:'ember'});
   return root;
 }
 
@@ -143,6 +159,7 @@ const damp = THREE.MathUtils.damp;
 export function animateSpark(root, game, action, time, dt, reduced) {
   const pose = root.userData.pose;
   const p = game.player;
+  equipSpark(root,p);
   const walking = game.active && p.moveCooldown > .015;
   pose.speed = reduced ? 0 : damp(pose.speed, walking ? 1 : 0, 20, dt);
   const speed = pose.speed;
@@ -154,6 +171,7 @@ export function animateSpark(root, game, action, time, dt, reduced) {
   const kick = phase === 1 ? 0 : Math.sin(Math.PI * phase ** .69);
   const motion = kind => action?.kind === kind ? kick : 0;
   const dash = motion('dash'), bomb = motion('bomb'), hurt = motion('hurt'), level = motion('skill');
+  const block=motion('blocked');
   const dead = game.phase === 'dead';
   const turn = Math.atan2(p.facing[0], p.facing[1]);
   const delta = turn - root.rotation.y;
@@ -162,7 +180,14 @@ export function animateSpark(root, game, action, time, dt, reduced) {
   const lean = speed * .108 + dash * .52 + bomb * .26 - hurt * .23;
   body.rotation.z = reduced ? 0 : damp(body.rotation.z, dead ? -1.24 : stride * .055 - hurt * .23, 15, dt);
   body.rotation.x = lean;
-  body.position.y = (dead ? -.12 : .01) + walkLift * .061 + level * .21 + breath * .009;
+  // Displace only the visual joint. Hitbox, walking and dash all stay grid-true.
+  const dx=action?.dx || 0,dz=action?.dz || 0;
+  const recoil=(hurt*.24 + block*.10)/Math.max(1,Math.hypot(dx,dz));
+  const cos=Math.cos(root.rotation.y),sin=Math.sin(root.rotation.y);
+  body.position.x=(dx*cos-dz*sin)*recoil;
+  body.position.z=(dx*sin+dz*cos)*recoil;
+  body.position.y=(dead ? -.12 : .01)+walkLift*.061+level*(action?.lift ?? .21)+breath*.009+hurt*.105;
+  pose.suit.emissive.setRGB(hurt*1.12,block*.64+hurt*.078,block*.94+hurt*.087);
   body.scale.set(1 + .085 * kick, 1 - .108 * kick + level * .14, 1 + .085 * kick);
   head.rotation.x = -.34 - lean * .58 + breath * .023 + walkLift * .052;
   head.rotation.z = -stride * .043 + hurt * .15;
@@ -170,14 +195,11 @@ export function animateSpark(root, game, action, time, dt, reduced) {
   antenna.rotation.z = .39 + stride * .22 + breath * .055;
   antenna.rotation.x = -.12 - dash * .8 - walkLift * .32 + hurt * .58;
   eyes.scale.y = reduced ? 1 : Math.min(1, .088 + Math.abs((time + .6) % 3.4 - 1.7) * 14);
+  if (hurt) eyes.scale.y*=1-.81*hurt;
   knot.rotation.y = 1.42 - speed * .57 - dash * .72 + .055 * breath + stride * .15;
   knot.rotation.z = .26 + breath * .064 - speed * .31 - dash * .48;
   knot.rotation.x = -.2 + speed * .44 + dash * .49 + breath * .08;
-  tails.forEach((tail, i) => {
-    const sign = i ? 1 : -1;
-    tail.rotation.x = sign * .27 + (reduced ? 0 : Math.sin(time * (6 + speed * 9) + i) * .22);
-    tail.rotation.y = -.22 * sign + stride * .29;
-  });
+  for (const tail of tails) tail.userData.wave(reduced ? 0 : time,speed,dash);
   pose.boots.forEach((boot, i) => {
     const k = i ? -stride : stride;
     boot.position.z = .048 + k * .149 - dash * .095;

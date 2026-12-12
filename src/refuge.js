@@ -6,7 +6,7 @@ import { constellation } from './constellation.js';
 import { skillArt } from './skill-art.js';
 import { SKILLS } from './skills.js';
 import { rpgArt } from './rpg-art.js';
-import { ENEMY_NAMES, ENEMY_TACTICS } from './campaign.js';
+import { bookMarkup } from './field-book.js';
 
 export function resourceCost(cost, prefix = '') {
   return Object.entries(cost).map(([key, value]) => `<span style="--resource-color:${RESOURCES[key].color}" title="${RESOURCES[key].name}">${rpgArt(key)}<b>${prefix}${value}</b><small>${RESOURCES[key].name}</small></span>`).join('');
@@ -80,7 +80,7 @@ export class Refuge {
         <div class="refuge-wallet">${resourceCost(Object.fromEntries(Object.keys(RESOURCES).map(k => [k, m[k]])))}</div>
       </header>
       <div class="refuge-layout">
-        ${this.tab==='talents'?'':armory}
+        ${['talents','outfits','bestiary'].includes(this.tab)?'':armory}
         <section class="refuge-workshop">
           <nav class="refuge-tabs" aria-label="Seções do refúgio">${tabs.map(([id,icon,label]) => `
             <button data-refuge-tab="${id}" aria-pressed="${this.tab===id}" class="${this.tab===id?'active':''}">${this.icon(icon)}${label}${id==='contracts' && rewardsReady(m)?'<b class="reward-alert">!</b>':''}</button>`).join('')}
@@ -123,7 +123,7 @@ export class Refuge {
           <small>${equipped?'EQUIPADO':owned?'NA SUA COLEÇÃO':`RECEITA · RANQUE ${g.rank}`}</small>
           ${this.icon(equipped?'Check':locked?'LockKeyhole':'Swords')}
         </div>
-        <div class="gear-art">${rpgArt(g.id)}</div>
+        <button class="gear-art" data-fit-item="${g.id}" aria-label="Provar ${g.name}" title="Provar equipamento">${rpgArt(g.id)}<small>Provar</small></button>
         <h4>${g.name}</h4><p>${g.desc}</p>
         <div class="gear-compare">${deltas}</div>
         <div class="recipe-cost">${owned?'<span>Troca gratuita entre fases</span>':resourceCost(g.cost)}</div>
@@ -142,14 +142,53 @@ export class Refuge {
   }
   outfits() {
     const m=this.meta;
-    return `<div class="workshop-intro"><div><small>O MESMO PEQUENO CAOS. A SUA COR.</small><h3>Assine sua aventura</h3><p>As tinturas mudam o traje 3D e o retrato de Faísca. São apenas visuais.</p></div></div><div class="outfit-grid">${OUTFITS.map(o=>{const owned=m.outfits.includes(o.id),active=m.outfit===o.id;return `<article class="outfit-card ${active?'equipped':''}" style="--outfit:${o.color};--outfit-light:${o.light}"><span class="outfit-swatch">${pixelArt('outfit-' + o.id)}</span><h4>${o.name}</h4><div class="recipe-cost">${owned?'<span>NA SUA COLEÇÃO</span>':resourceCost(o.cost)}</div><button data-outfit="${o.id}" ${active||!owned&&!canAfford(m,o.cost)?'disabled':''}>${active?'EM USO':owned?'USAR TINTURA':canAfford(m,o.cost)?'CRIAR TINTURA':'FALTAM RECURSOS'}</button></article>`;}).join('')}</div><p class="workshop-footnote">As novas cores entram em combate na próxima fase.</p>`;
+    const tabs=OUTFITS.map(o=>{
+      const owned=m.outfits.includes(o.id);
+      return `<button data-dye="${o.id}" aria-label="${o.name}" title="${o.name}" aria-pressed="${m.outfit===o.id}"
+        style="--dye:${o.color};--dye-light:${o.light}">
+        ${pixelArt('outfit-'+o.id)} ${m.outfit===o.id?'<b>✓</b>':owned?'':'<i>'+this.icon('LockKeyhole')+'</i>'}
+      </button>`;
+    }).join('');
+    const dyes=OUTFITS.map(o=>{
+      const owned=m.outfits.includes(o.id), active=m.outfit===o.id, affordable=canAfford(m,o.cost);
+      return `<section class="dye-detail" data-details="${o.id}" ${active?'':'hidden'}>
+        <div class="dye-title">${portraitArt(o.id)}<div><small>${active?'EM USO':owned?'NA SUA COLEÇÃO':'RECEITA'}</small>
+          <h3>${o.name}</h3></div></div>
+        <div class="dye-action">
+          <div class="recipe-cost">${owned?'<span>Troca gratuita entre fases</span>':resourceCost(o.cost)}</div>
+          <button data-outfit="${o.id}" ${active||!owned&&!affordable?'disabled':''}>${active?'EM USO':owned?'USAR TINTURA':affordable?'CRIAR TINTURA':'FALTAM RECURSOS'}</button>
+        </div>
+      </section>`;
+    }).join('');
+    const pieces=Object.keys(SLOTS).map(slot=>{
+      const id=m.loadout[slot], item=GEAR.find(g=>g.id===id);
+      return `<button data-try-slot="${slot}" title="${item.name}">${rpgArt(id)}<span>${item.name}</span></button>`;
+    }).join('');
+    return `<div class="dressing-room">
+      <div class="turntable">
+        <div class="fitting-model" role="group" tabindex="0" aria-label="Girar Faísca"></div>
+        <div class="fitting-controls"><button data-spin="-1" aria-label="Girar para a esquerda">‹</button>
+        <button data-spin="0" title="Girar Faísca">↻ <span>Girar</span></button>
+        <button data-spin="1" aria-label="Girar para a direita">›</button></div>
+      </div>
+      <div class="dye-box">
+        <div class="dye-heading"><h3>Tinturas</h3><small>${m.outfits.length} / ${OUTFITS.length}</small></div>
+        <div class="dye-strip" role="group" aria-label="Tinturas">${tabs}</div>
+        <div aria-live="polite">${dyes}</div>
+        <div class="fitting-tools">
+          <div class="dye-heading"><h4>Provar equipamento</h4><button data-fit-reset hidden>Restaurar</button></div>
+          <div class="try-row">${pieces}</div>
+          <div class="try-info" aria-live="polite">
+            <span>Toque nas peças para provar sem gastar.</span><button data-refuge-tab="gear">Loja ›</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
   }
   contracts() {
     return `<div class="workshop-intro"><div><small>CADA EXPEDIÇÃO CONTA.</small><h3>Histórias com recompensa</h3><p>Objetivos acumulam progresso entre fases, mesmo nas tentativas em que você cai.</p></div></div>${this.rankChest()}<div class="contract-grid">${CONTRACTS.map(c=>{const done=this.meta.contracts.includes(c.id),n=contractProgress(this.meta,c),ready=n>=c.goal;return `<article class="contract-card ${done?'claimed':''}"><span class="contract-art" style="--skill-color:#e4c28e">${skillArt('contract-' + c.id)}</span><div><h4>${c.name}</h4><p>${c.desc}</p><div class="contract-progress"><span style="width:${Math.min(100,n/c.goal*100)}%"></span></div><small>${Math.min(n,c.goal)} / ${c.goal}</small></div><div class="contract-reward"><div class="recipe-cost">${resourceCost(c.reward,'+')}</div><button data-contract="${c.id}" ${done||!ready?'disabled':''}>${done?'RECEBIDO':ready?'RESGATAR':'EM ANDAMENTO'}</button></div></article>`;}).join('')}</div><div class="resource-guide">${Object.entries(RESOURCES).map(([key,r])=>`<div style="--resource-color:${r.color}">${rpgArt(key)}<span><strong>${r.name}</strong><p>${r.tip}</p></span></div>`).join('')}</div>`;
   }
-  bestiary() {
-    return `<div class="workshop-intro"><div><small>CONHECER TAMBÉM É EVOLUIR.</small><h3>Leia a horda</h3><p>Nem todo alvo tem a mesma prioridade. Elimine o suporte e guarde a esquiva para o controle.</p></div></div><div class="bestiary-grid">${Object.entries(ENEMY_TACTICS).map(([id,e])=>`<article style="--skill-color:${e.color}"><span>${skillArt('enemy-' + id)}</span><div><small>${e.role}</small><h4>${ENEMY_NAMES[id]}</h4><p>${e.tip}</p></div></article>`).join('')}</div>`;
-  }
+  bestiary() { return bookMarkup(); }
   act(button) {
     const d=button.dataset;
     if (!('refugeReset' in d)) this.confirmReset = false;
@@ -158,6 +197,7 @@ export class Refuge {
     if (d.inspect) { this.selection = d.inspect; return { changed:false }; }
     if (d.invest) return this.act({dataset:{[TALENTS.some(t=>t.id===d.invest)?'talent':'sigil']:d.invest}});
     if (d.gift !== undefined) return {changed:claimRankGift(this.meta,Number(d.rank),Number(d.gift)),message:'Recompensa guardada no refúgio.'};
+    if (d.fitItem) { this.tab='outfits'; this.fitting=d.fitItem; return {changed:false}; }
     if (d.refugeTab) { this.tab=d.refugeTab; return { changed:false }; }
     if (d.refugeSlot) { if(this.tab !== 'inventory') this.tab='gear';this.slot=d.refugeSlot;return { changed:false }; }
     if ('refugeReset' in d) this.confirmReset = false;

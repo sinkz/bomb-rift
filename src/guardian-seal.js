@@ -85,6 +85,10 @@ export class GuardianSeal {
       : opening ? opening / this.recovery : 0;
     if (!scene.reducedMotion) u.clock.value += dt * (opening ? -.038 : warning ? .10 : .024);
     this.mesh.position.set(actor.position.x, .052, actor.position.z);
-    this.mesh.scale.setScalar(boss.champion ? 2.28 : 2.93 + phase * .082);
+    if (warning?.slam?.jump) {
+      const [x,z]=scene.at(warning.slam.from.x,warning.slam.from.z);
+      this.mesh.position.set(x,.052,z);
+    }
+    this.mesh.scale.setScalar(boss.champion ? 3.19 : 3.94 + phase * .11);
   }
 }

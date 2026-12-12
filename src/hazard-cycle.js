@@ -1,7 +1,7 @@
 import { HazardField, planHazards, temRefugio, hazardKindFor } from './hazards.js';
 
 // A brasa errante. Uma regiao avisa, acende, esfria e apaga; outra acende.
-// A arena nao fica menor -- ela fica instavel.
+// Regiões nunca mudam a colisão das plataformas.
 //
 // O diretor nao conhece Game. Ele recebe um contexto minimo a cada passo e
 // devolve o que aconteceu. Quem aplica dano, desenha ou toca som e o chamador.
@@ -27,6 +27,23 @@ export const CICLO_TOTAL = CICLO.aviso + CICLO.acesa + CICLO.esfriando + CICLO.l
 
 const chave = (x, z) => `${x},${z}`;
 const ORDEM = ['aviso', 'acesa', 'esfriando', 'livre'];
+
+// Evite acender um corredor inteiro sem saída lateral. Mesmo quem entra na
+// região depois de receber o aviso deve poder sair dela com um passo. Uma
+// região tardia também não pode consumir a última saída de uma mais antiga.
+const sides = [[0,-1], [1,0], [0,1], [-1,0]];
+export function leaveExit(ctx, existing, cells) {
+  const lit = new Set(existing);
+  const clear = (x,z) => ctx.tile(x,z) === 0 && !lit.has(chave(x,z)) && !ctx.blocked?.has(chave(x,z));
+  const exit = (x,z) => sides.some(([dx,dz]) => clear(x+dx,z+dz));
+  return cells.filter(({x,z}) => {
+    const id = chave(x,z);
+    lit.add(id);
+    if (exit(x,z) && sides.every(([dx,dz]) => !lit.has(chave(x+dx,z+dz)) || exit(x+dx,z+dz))) return true;
+    lit.delete(id);
+    return false;
+  });
+}
 
 export class HazardDirector {
   /**
@@ -106,6 +123,7 @@ export class HazardDirector {
     if (p) for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) blocked.add(chave(p.x + dx, p.z + dz));
 
     let cells = planHazards({ ...ctx, blocked }, { forma: this.forma, orcamento: ctx.orcamento ?? .07, semente: 2 });
+    cells = leaveExit(ctx, ocupadas, cells);
     if (!cells.length) return null;
 
     // Garantia dura: depois de acender, ainda tem de existir casa limpa a pe.

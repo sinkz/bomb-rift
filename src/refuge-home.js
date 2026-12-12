@@ -2,6 +2,7 @@ import { setHTML, insertHTML, localeTag, formatNumber } from './i18n.js';
 import { stageFor } from './campaign.js';
 import { rankInfo, rewardsReady } from './legacy.js';
 import { refugeArt as art } from './refuge-art.js';
+import { sparkPortrait } from './cloth-dye.js';
 import { refugeLife } from './refuge-life.js';
 import './refuge-home.css';
 import { titleScreen } from './title-screen.js';
@@ -50,7 +51,7 @@ export class LaunchScreen {
       <div class="world"><div class="scenery" aria-hidden="true"></div><div class="portal-light" aria-hidden="true"></div><div class="embers" id="embers" aria-hidden="true"></div></div>
       <div id="hero"><div class="hero-shadow" aria-hidden="true"></div><div id="hero-sprite" aria-hidden="true"></div><button id="hero-interact" class="hero-interact" aria-label="Brincar com Faísca" title="Clique no Faísca: passarinhos, livro ou soneca"></button><span id="hero-thought" aria-hidden="true">Uma pausa. Só uma.</span></div>
       <div class="vignette"></div>
-      <header class="top-hud"><button class="playerplate frame" data-action="workshop" aria-label="Abrir build permanente">${art('portrait-'+m.outfit)}<span><small>FAÍSCA <b>NV. ${String(rank.level).padStart(2,'0')}</b></small><strong>${rank.level>=5?'DESBRAVADOR':rank.level>=3?'AVENTUREIRO':'ANDARILHO'}</strong><span class="xp-track"><i style="width:${rank.level === 50 ? 100 : Math.min(100,rank.current/rank.next*100)}%"></i></span><em>${rank.level === 50 ? 'MAX' : `${rank.current} / ${rank.next} XP`}</em></span></button>
+      <header class="top-hud"><button class="playerplate frame" data-action="workshop" aria-label="Abrir build permanente">${sparkPortrait(m.outfit)}<span><small>FAÍSCA <b>NV. ${String(rank.level).padStart(2,'0')}</b></small><strong>${rank.level>=5?'DESBRAVADOR':rank.level>=3?'AVENTUREIRO':'ANDARILHO'}</strong><span class="xp-track"><i style="width:${rank.level === 50 ? 100 : Math.min(100,rank.current/rank.next*100)}%"></i></span><em>${rank.level === 50 ? 'MAX' : `${rank.current} / ${rank.next} XP`}</em></span></button>
       <div class="hub-title"><b>BOMB<span>RIFT</span></b><small>O ÚLTIMO REFÚGIO</small></div>
       <div class="purse">${['shards','scrap','cores'].map((id,i)=>`<span title="${['Essências','Sucata','Núcleos'][i]}">${art('resource-'+id)}<b>${formatNumber(m[id])}</b></span>`).join('')}<button class="square" data-action="settings" aria-label="Configurações">${art('ui-Settings2')}</button></div></header>
       <button data-action="title" class="back-title">‹ Menu principal</button>
@@ -67,8 +68,7 @@ export class LaunchScreen {
       const nextHub = this.root.querySelector('#hub');
       previousHub.replaceChildren(...nextHub.childNodes); nextHub.replaceWith(previousHub);
     } else this.life = refugeLife(this.root);
-    const colors={ember:'none',jade:'hue-rotate(80deg)',polar:'hue-rotate(160deg)',rose:'hue-rotate(285deg)',royal:'hue-rotate(240deg)'};
-    this.root.querySelector('.hero-walk-canvas').style.filter=colors[m.outfit]||'none';
+    this.life.dress(m.outfit);
     const embers = this.root.querySelector('#embers');
     for (let i=0;i<20;i++) { const dot=document.createElement('i'); dot.style.cssText=`left:${15+Math.random()*70}%;top:${25+Math.random()*53}%;--duration:${3+Math.random()*6}s;--delay:-${Math.random()*10}s`; embers.append(dot); }
 

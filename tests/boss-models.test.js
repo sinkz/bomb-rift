@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { BossLibrary } from '../src/boss-models.js';
 import { ArenaScene } from '../src/scene.js';
+import { fitGuardian } from '../src/encounter-art.js';
+import { resetGesture, animateEncounter } from '../src/encounter-motion.js';
 
 const names = ['morthos', 'vulkar', 'nyxara', 'briarok', 'fulgra', 'nivor'];
 const models = new Map(await Promise.all(names.map(async (name, i) => {
@@ -12,6 +14,47 @@ const models = new Map(await Promise.all(names.map(async (name, i) => {
   return [name, await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '')];
 })));
 const library = new BossLibrary(models);
+
+test('every chase and duel model is taller than Spark, outlined and still bound to its rig',()=>{
+  const spark=ArenaScene.prototype.makePlayer();
+  const height=o=>new THREE.Box3().setFromObject(o,true).getSize(new THREE.Vector3()).y;
+  const playerHeight=height(spark);
+  for(const key of names) {
+    const a=library.create(key),b=library.create(key),original=b.root.scale.y;
+    fitGuardian(a,spark.position,false);
+    const chase=height(a.root);
+    assert.equal(b.root.scale.y,original);
+    fitGuardian(b,spark.position,true);
+    assert(chase>playerHeight*1.53,key);
+    assert(height(b.root)>chase,key);
+    const line=b.root.getObjectByName('guardian-ink');
+    assert(line?.isSkinnedMesh,key);
+    assert(line.skeleton.bones.length>1);
+    b.model.traverse(o=>{if(o.isSkinnedMesh)assert.equal(o.skeleton,line.skeleton);});
+    a.dispose();b.dispose();
+  }
+});
+
+test('restoring the rig before each mixer step removes every additive flight gesture',()=>{
+  for(const [i,key] of names.entries()) {
+    const actor=library.create(key);
+    const bones=[];
+    actor.model.traverse(o=>{if(o.isBone)bones.push(o);});
+    const bind=bones.map(o=>o.quaternion.clone());
+    const kind=['bell','meteor','tide','roots','bolt','glacier'][i];
+    const scene={at:(x,z)=>[x,z],reducedMotion:false};
+    const slam={kind,jump:true,from:{x:2,z:2},to:{x:7,z:4},height:3,flight:.64};
+    for(let k=0;k<80;k++) {
+      animateEncounter(scene,actor.root,{x:2,z:2},{slam,timer:.32},1/60);
+      assert(bones.some((o,j)=>!o.quaternion.equals(bind[j])),key);
+      resetGesture(actor);
+      assert(bones.every((o,j)=>o.quaternion.equals(bind[j])));
+    }
+    animateEncounter(scene,actor.root,{x:2,z:2},null,1/60);
+    assert.deepEqual(actor.root.position.toArray(),[2,0,2]);
+    actor.dispose();
+  }
+});
 const advance = (actor, seconds, options = {}) => { for (let t = 0; t < seconds - 1e-7; t += 1 / 120) actor.update(Math.min(1 / 120, seconds - t), options); };
 
 test('only the six bosses use Blender models; hero, enemies and miniboss stay procedural', () => {

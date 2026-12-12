@@ -15,6 +15,9 @@ export const BIOMES = WORLDS;
 import { SKILLS, skillById, synergyFor, draftSkills, hasAlternatives } from './skills.js';
 import { queueArenaRite, resolveArenaRite, resolveBossMove, interceptBossMove, chooseBossMove, carveSafeHouse, bossTelegraph, bossRhythm, bossPhaseFor, bossRepertoire, landingSite, placeChampion, PHASE_LABELS, ARENA_RITES } from './boss-mechanics.js';
 import { updateBossAI } from './boss-ai.js';
+import { challengerFor, CHAMPIONS } from './champions.js';
+import { armImpact, breakBarriers, championPattern, landImpact } from './impact-moves.js';
+import { crackRim, settleRim } from './fracture.js';
 import { tickFrenzy, rewardPerfectDash, strikeHorde, pulseCells, FRENZIES } from './frenzy.js';
 export { SKILLS };
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -72,7 +75,8 @@ export class Game {
     this.synergies = []; this.offers = []; this.rerolls = 0;
     this.sigil = this.meta.sigil || null; this.sigilCooldown = 0; this.wardTimer = 0; this.pendingLevels = 0; this.earnedShards = 0;
     this.combo = 0; this.comboTimer = 0; this.relics = []; this.echoes = []; this.miniSpawned = false;
-    this.champion = null; this.transition = null;
+    this.champion = null; this.transition = null; this.entranceSeat = null;
+    this.fallen = new Set(); this.fracture = null;
     this.hazardField = this.hazardField || new HazardField();
     this.hazardField.clear(); this.hazardDirector = null;
     this.surge = false; this.frenzy = null; this.frenzyPlayed = false;
@@ -165,7 +169,7 @@ export class Game {
   }
   returnToMap() { if (this.active || this.phase === 'upgrade') return false; this.phase = 'menu'; this.emit('map'); return true; }
   claimResult() {
-    if (this.resultClaimed || !this.result) return false;
+    if (this.practice || this.resultClaimed || !this.result) return false;
     this.resultClaimed = true;
     this.meta.shards = (this.meta.shards || 0) + this.earnedShards;
     if (!this.campaignMode) this.meta.runs = (this.meta.runs || 0) + 1;
@@ -190,6 +194,7 @@ export class Game {
     return true;
   }
   tile(x, z) { return this.grid[z]?.[x] ?? 1; }
+  isVoid(x, z) { return this.fallen.has(z * this.width + x); }
   walkable(x, z, from = null) {
     if (this.tile(x, z) !== 0) return false;
     return !this.bombs.some(b => b.x === x && b.z === z && !(from && from.x === x && from.z === z));
@@ -301,7 +306,7 @@ export class Game {
       const chained = this.bombs.find(b => b.x === c.x && b.z === c.z);
       if (chained) this.explode(chained, true);
     }
-    if (this.relics.includes('echo')) this.echoes.push({ id: this.nextId++, cells, timer: .85, damage: Math.max(1, Math.ceil(bomb.damage / 2)), fire: this.player.fire });
+    if (this.relics.includes('echo')) this.echoes.push({ id: this.nextId++, cells, origin:flame.origin, timer: .85, damage: Math.max(1, Math.ceil(bomb.damage / 2)), fire: this.player.fire });
     this.emit('explosion', { cells, x: bomb.x, z: bomb.z, fire: this.player.fire });
     this.applyFlame(flame);
   }
@@ -368,6 +373,7 @@ export class Game {
     const candidates = [];
     for (let z = 1; z < this.height - 1; z++) for (let x = 1; x < this.width - 1; x++) {
       if (this.harmful(x, z)) continue;
+      if (this.boss?.x===x && this.boss.z===z || this.entranceSeat?.x===x && this.entranceSeat.z===z) continue;
       if (this.walkable(x, z) && distance({ x, z }, this.player) > 5 && !this.enemies.some(e => e.x === x && e.z === z)) candidates.push({ x, z });
     }
     if (!candidates.length) return;
@@ -483,7 +489,7 @@ export class Game {
   }
   /** Essa casa fere AGORA? Perigo persistente nao e terreno: walkable() nao muda. */
   harmful(x, z) { return this.hazardField.has(x, z); }
-  dangerMap() {
+  dangerMap({ bombsOnly = false } = {}) {
     const result = new Map(), times = new Map(this.bombs.map(b => [b.id, b.fuse]));
     const blasts = new Map(this.bombs.map(b => [b.id, this.blastCells(b)]));
     // A long fuse can be ignited early by another bomb in the chain.
@@ -496,6 +502,7 @@ export class Game {
     }
     const add = (cells, time) => { for (const c of cells) { const key = `${c.x},${c.z}`; result.set(key, Math.min(result.get(key) ?? Infinity, time)); } };
     for (const b of this.bombs) add(blasts.get(b.id), times.get(b.id));
+    if (bombsOnly) return result;
     for (const echo of this.echoes) add(echo.cells, echo.timer);
     for (const celula of this.hazardField.list()) add([celula], 0);
     return result;
@@ -568,15 +575,17 @@ export class Game {
    *   nao mexer na que ja existe -- e o que o chao em brasa usa, porque ferir
    *   voce nao pode te proteger do guardiao no mesmo instante.
    * @param {boolean} opcoes.pierce  ignora a invencibilidade em vez de respeita-la.
+   * @param {object} [opcoes.impact]  casas e nome do último golpe no treino.
    */
-  hurt(amount, { iframes = 1.4, pierce = false, de = null } = {}) {
-    if (!this.active) return;
+  hurt(amount, { iframes = 1.4, pierce = false, de = null, impact = null } = {}) {
+    if (!this.active || amount<=0) return;
     if (!pierce && this.player.invincible > 0) return;
+    const source=de ? { x:de.x,z:de.z,tipo:de.tipo || de.type || null } : null;
     if (this.player.ward > 0) {
       this.stats.blocked++; this.player.ward--; this.player.invincible = Math.max(this.player.invincible, .9);
       if (this.masteries.includes('ward')) this.restoreHealth(10);
       if (this.synergies.includes('bastion')) this.restoreHealth(15);
-      this.emit('blocked', { x: this.player.x, z: this.player.z }); return;
+      this.emit('blocked', { x: this.player.x, z: this.player.z, de:source }); return;
     }
     amount = Math.ceil(amount * this.challenge.damage * (1 - (this.player.armor || 0)));
     const actual = Math.min(this.player.hp, amount); this.stats.damageTaken += actual; if (actual > 0) this.stats.hitsTaken++;
@@ -585,7 +594,7 @@ export class Game {
     // 'de' e a casa que originou o golpe, quando ha uma. Relatado jogando:
     // "levei dano mas nao fica claro DE ONDE" -- sem isso a cena so sabe onde
     // voce estava, que e justamente a informacao que o jogador ja tem.
-    this.emit('hurt', { x: this.player.x, z: this.player.z, amount, de: de ? { x: de.x, z: de.z, tipo: de.tipo || de.type || null } : null });
+    this.emit('hurt', { x:this.player.x, z:this.player.z, amount, de:source, impact });
     if (!this.player.hp && this.player.revive) {
       this.stats.revives++; this.player.revive = false; this.restoreHealth(Math.ceil(this.player.maxHp / 2)); this.player.invincible = 3;
       this.emit('revive', { x: this.player.x, z: this.player.z });
@@ -597,7 +606,7 @@ export class Game {
   }
   damageEnemy(enemy, damage) {
     if (!this.active || enemy.hp <= 0) return;
-    if (enemy.type === 'boss' && enemy.stagger > 0) damage = Math.ceil(damage * 1.5);
+    if ((enemy.type === 'boss' || enemy.champion) && enemy.stagger > 0) damage = Math.ceil(damage * 1.5);
     else if (enemy.recovery > 0 && enemy.exposed) damage += enemy.exposed;
     if (this.masteries.includes('frost') && enemy.frozen > 0) damage += 2;
     const actual = Math.min(enemy.hp, damage); this.stats.damageDealt += actual; if (enemy.type === 'boss') this.stats.bossDamage += actual;
@@ -641,9 +650,12 @@ export class Game {
     if (!flame.friendly && flame.cells.some(c => c.x === this.player.x && c.z === this.player.z)) {
       if (flame.effect === 'snare') { if (this.player.invincible <= 0) { this.player.slow = 2; this.emit('snared', {x:this.player.x,z:this.player.z}); } }
       else {
-        const perto = flame.cells.reduce((a, c) =>
-          Math.abs(c.x - this.player.x) + Math.abs(c.z - this.player.z) < Math.abs(a.x - this.player.x) + Math.abs(a.z - this.player.z) ? c : a, flame.cells[0]);
-        this.hurt(flame.enemy ? flame.damage ?? 25 : 20, { de: { ...perto, tipo: flame.hazard ? 'chao' : flame.enemy ? 'golpe' : 'bomba' } });
+        // The victim is always part of cells. Direction must come from the
+        // firing point, including delayed echoes and already departed casters.
+        const {x,z}=flame.origin || this.player;
+        const tipo=flame.hazard ? 'chao' : flame.enemy ? flame.origin?.tipo || 'golpe' : 'bomba';
+        const impact=this.practice ? {cells:flame.cells,move:flame.move,name:flame.name} : null;
+        this.hurt(flame.enemy ? flame.damage ?? 25 : 20, { de:{ x,z,tipo }, impact });
       }
     }
     if (!this.active || flame.enemy) return;
@@ -698,26 +710,38 @@ export class Game {
     this.phase = 'boss';
     this.createBoss();
   }
-  // Onde o guardiao sempre pousa. A mesma conta de createBoss, num lugar so,
-  // para a coreografia da entrada mirar exatamente a casa que ele vai ocupar.
+  // Quando o centro está ocupado, a entrada inteira usa a mesma casa vizinha.
   get bossSeat() { return { x: Math.floor(this.width / 2), z: Math.floor(this.height / 2) - 1 }; }
-  // So o duelo ganha entrada: na perseguicao o guardiao te caca, nao se
-  // apresenta. Devolve false quando o mundo nao tem entrada autorada.
+  reserveSeat() {
+    const center=this.bossSeat;
+    for (let r=0;r<Math.max(this.width,this.height);r++) {
+      for (let a=-r;a<=r;a++) for (const sign of [-1,1]) {
+        const x=center.x+a, z=center.z+sign*(r-Math.abs(a));
+        if (x<2 || z<2 || x>=this.width-2 || z>=this.height-2 || this.isVoid(x,z)) continue;
+        if ((this.player.x===x && this.player.z===z) || (this.cacheCell?.x===x && this.cacheCell.z===z)) continue;
+        if (this.occupied(x,z) || this.harmful(x,z) || this.bombs.some(b=>b.x===x && b.z===z)) continue;
+        return {x,z};
+      }
+    }
+    return center;
+  }
+  // O duelo tem uma coreografia na arena após o retrato. Na perseguição,
+  // o guardião já está no chão quando a apresentação acaba.
   beginEntrance() {
     const plan = entranceFor(this.biome);
     if (!plan) return false;
-    const seat = this.bossSeat;
+    const seat = this.entranceSeat = this.reserveSeat();
     this.transition = { kind: 'entrance', timer: plan.duration, duration: plan.duration, beats: plan.beats, fired: 0 };
     this.phase = 'transition';
-    this.emit('bossEntrance', { ...seat, name: this.biome.boss, line: this.biome.quote, color: this.biome.color, duration: plan.duration });
+    this.emit('bossEntrance', { ...seat, name: this.biome.boss, line: challengerFor(this.stage).line, color: this.biome.color, duration: plan.duration });
     return true;
   }
   runEntranceBeats() {
-    const t = this.transition, elapsed = t.duration - t.timer, seat = this.bossSeat;
+    const t = this.transition, elapsed = t.duration - t.timer, seat = this.entranceSeat;
     while (t.fired < t.beats.length && t.beats[t.fired].at <= elapsed) {
       const beat = t.beats[t.fired++];
       const escort = beat.kind === 'summon' ? this.summonEscort(beat.count ?? 3, seat) : [];
-      this.emit('bossEntranceBeat', { kind: beat.kind, ...seat, color: this.biome.color, escort, name: this.biome.boss, line: this.biome.quote });
+      this.emit('bossEntranceBeat', { kind: beat.kind, ...seat, color: this.biome.color, escort, name: this.biome.boss, line: challengerFor(this.stage).line });
       // O guardiao chega antes do fim da transicao de proposito: assim ele roda
       // a animacao de entrada na tela enquanto o jogo ainda esta congelado.
       if (beat.arrive && !this.boss) this.createBoss();
@@ -734,6 +758,7 @@ export class Game {
       const near = [];
       for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
         const x = seat.x + dx, z = seat.z + dz;
+        if (!dx && !dz) continue;
         if (!this.walkable(x, z)) continue;
         if (distance({ x, z }, this.player) <= 5) continue;
         if (this.enemies.some(e => e !== enemy && e.x === x && e.z === z)) continue;
@@ -771,6 +796,7 @@ export class Game {
     // guardiao, uma bomba armada ou um item no chao.
     for (const [dx, dz] of [[0,0], ...DIRS]) blocked.add(`${p.x+dx},${p.z+dz}`);
     for (let z = cz - 2; z <= cz + 2; z++) for (let x = cx - 2; x <= cx + 2; x++) blocked.add(`${x},${z}`);
+    if (this.cacheCell) blocked.add(`${this.cacheCell.x},${this.cacheCell.z}`);
     for (const b of this.bombs) blocked.add(`${b.x},${b.z}`);
     for (const enemy of this.enemies) blocked.add(`${enemy.x},${enemy.z}`);
     for (const item of this.pickups) blocked.add(`${item.x},${item.z}`);
@@ -806,23 +832,27 @@ export class Game {
       if (this.connected(next, p)) plan.push(cell);
       else next[cell.z][cell.x] = this.grid[cell.z][cell.x];
     }
-    for (const cell of plan) { this.grid[cell.z][cell.x] = cell.to; this.emit(cell.to ? 'raise' : 'clear', { x: cell.x, z: cell.z }); }
+    for (const cell of plan) {
+      if (this.grid[cell.z][cell.x] === 2) this.cratesTotal--;
+      this.grid[cell.z][cell.x] = cell.to; this.emit(cell.to ? 'raise' : 'clear', { x: cell.x, z: cell.z });
+    }
     this.emit('arenaReshape', { cells: plan, shape, color: this.biome.color, opened: opens.length, raised: plan.length - opens.length });
     return plan;
   }
   createBoss() {
-    const x = Math.floor(this.width / 2), z = Math.floor(this.height / 2) - 1;
-    for (let zz = z - 1; zz <= z + 1; zz++) for (let xx = x - 1; xx <= x + 1; xx++) {
-      this.grid[zz][xx] = 0; this.emit('clear', { x: xx, z: zz });
-    }
+    const {x,z} = this.entranceSeat || this.reserveSeat();
+    const dais = [];
+    for (let zz = z - 1; zz <= z + 1; zz++) for (let xx = x - 1; xx <= x + 1; xx++) dais.push({ x:xx, z:zz });
+    breakBarriers(this, dais);
     const grudge = !!this.expedition?.routed?.includes(this.stage.worldIndex);
-    const hp = Math.ceil((14 + this.round * 4) * this.challenge.hp * (grudge ? 1.35 : 1));
+    const bonus = grudge ? 35 : 0;
+    const hp = Math.ceil((14 + this.round * 4) * this.challenge.hp * (1 + bonus / 100));
     this.boss = { id: this.nextId++, x, z, type: 'boss', variant: this.biome.guardian || this.biome.id, name: this.biome.boss, hp, maxHp: hp, cooldown: 3.2, attackCooldown: 4, hitFlash: 0, attackIndex: 0, enraged: false };
     Object.assign(this.boss, { phase: 1, lastMove: null, cycle: [], comboQueue: [], signatureBeat: 0, riteCounter: grudge ? 2 : 3, retreat: 0, dodgeCooldown: 0, grudge });
     this.boss.entranceTimer = .5; this.boss.intent = 'spawn';
     if (this.stage.kind === 'duel') this.hazardDirector = directorFor(this.biome, this.hazardField);
     this.spawnClock = this.spawnInterval;
-    this.emit('boss');
+    this.emit('boss', { line: challengerFor(this.stage).line, bonus });
   }
   openBossArena() { queueArenaRite(this, { entrance: true }); }
   bossAttack(delay = 0) {
@@ -849,7 +879,7 @@ export class Game {
     // Self-centred finishers need room: the guardian backs off right after casting.
     if (chosen.keepAway && Math.abs(b.x - p.x) + Math.abs(b.z - p.z) < 4) b.retreat = 1.2;
     b.castTimer = duration; b.castTarget = { x: p.x, z: p.z }; b.intent = 'cast';
-    const warning = { id: this.nextId++, bossId: b.id, cells, timer: duration, duration, move: chosen.id, name: chosen.name, origin: { x: p.x, z: p.z } };
+    const warning = { id: this.nextId++, bossId: b.id, cells, timer: duration, duration, move: chosen.id, name: chosen.name, source:{x:b.x,z:b.z,tipo:'boss'}, origin: { x: p.x, z: p.z } };
     if (chosen.dash) {
       // A safety cut must not turn a lane into an unmarked jump.
       const gap = cells.findIndex((c,i) => distance(c, b) !== i + 1);
@@ -857,6 +887,7 @@ export class Game {
     }
     if (chosen.teleport && at && cells.some(c => c.x === at.x && c.z === at.z)) warning.landing = { ...at };
     if (chosen.signature) warning.signature = true;
+    armImpact(this,b,warning);
     this.warnings.push(warning);
     this.emit('warning', { id: b.id, cells, duration, name: chosen.name, move: chosen.id, phase: b.phase, signature: !!chosen.signature });
     if (chosen.signature) this.emit('bossSignature', { id: b.id, x: b.x, z: b.z, move: chosen.id, name: chosen.name, duration, color: this.biome.color });
@@ -869,6 +900,7 @@ export class Game {
     this.materials.cores++;
     this.result = { victory: true, stage: this.round, shards: this.earnedShards, outcome };
     this.hazardDirector?.limpar(); this.hazardDirector = null;
+    this.fracture = null;
     this.phase = 'intermission'; this.anchors = []; this.warnings = []; this.flames = []; this.bombs = []; this.echoes = [];
     // Unico anuncio de fase vencida. Antes so 'bossDefeated' abria a tela, entao
     // cacada e perseguicao terminavam sem nada: 12 das 18 fases travavam aqui.
@@ -891,7 +923,8 @@ export class Game {
     placeChampion(this, champion);
     const scale = 1 + (this.round - 1) * .12;
     champion.maxHp = Math.ceil(28 * scale * this.challenge.hp);
-    champion.hp = champion.maxHp; champion.champion = true; champion.name = this.biome.champion || 'CAMPEÃO DA FENDA';
+    champion.hp = champion.maxHp; champion.champion = true; champion.name = CHAMPIONS[this.biome.id].name;
+    champion.variant = this.biome.id;
     champion.attackIndex = 0; champion.castCooldown = 2.2;
     this.champion = champion; this.miniSpawned = true;
     this.spawnClock = this.spawnInterval;
@@ -926,10 +959,11 @@ export class Game {
     if (done?.kind === 'duel' || done?.kind === 'entrance') {
       this.phase = 'boss';
       if (!this.boss) this.createBoss();
+      this.entranceSeat = null;
     }
   }
   nextRound() {
-    if (this.phase !== 'intermission') return false;
+    if (this.practice || this.phase !== 'intermission') return false;
     this.claimResult(); const next = this.round + 1;
     if (this.campaignMode) return this.start(next);
     this.reset(next); this.phase = 'playing'; this.emit('nextRound'); return true;
@@ -1043,9 +1077,15 @@ export class Game {
       enemy.castCooldown = .6; return;
     }
     const p = this.player, pulse = champion && enemy.attackIndex % 2 === 1;
+    // The first stationary strike teaches the same shape as the later jump.
+    const mark = champion && !pulse ? championPattern(this,p) : null;
+    // A wounded champion also leaps on its biome pulse. Even a fast hunt
+    // gives the player a chance to interrupt the second strike.
+    const wounded = champion && enemy.hp <= enemy.maxHp / 2;
+    const leap = champion && enemy.attackIndex>0 && (!pulse || wounded);
     const duration = champion ? Math.max(1.4, 1.9 - this.stage.worldIndex * .1) : type === 'spore' || type === 'weaver' ? 1.8 : 1.3;
-    const cells = pulse ? pulseCells(this, (enemy.attackIndex + 1) / 2) : [{ x:p.x, z:p.z }];
-    if (!pulse && (type === 'spore' || type === 'sentinel')) {
+    const cells = mark ? mark.cells : pulse ? pulseCells(this, (enemy.attackIndex + 1) / 2) : [{ x:p.x, z:p.z }];
+    if (!champion && (type === 'spore' || type === 'sentinel')) {
       for (const [dx,dz] of DIRS) if (!this.tile(p.x + dx, p.z + dz)) cells.push({ x:p.x+dx, z:p.z+dz });
     }
     const marked = carveSafeHouse(this, cells, duration);
@@ -1056,12 +1096,16 @@ export class Game {
     };
     if (champion) {
       warning.champion = enemy.id;
-      warning.name = pulse ? FRENZIES[this.biome.id].name : 'MARCA DO CAMPEÃO';
+      warning.name = pulse ? FRENZIES[this.biome.id].name : leap ? mark.name : 'MARCA DO CAMPEÃO';
+      if (mark) warning.technique=mark.name;
+      armImpact(this,enemy,warning,{ jump:!!leap, hammer:!pulse });
       enemy.attackIndex++; enemy.castTimer = duration;
       this.emit('warning', { id:enemy.id, champion:true, name:warning.name, cells:marked, duration });
     }
+    warning.source = { x:enemy.x, z:enemy.z, tipo:champion?'champion':enemy.type };
+    warning.target = {x:p.x,z:p.z};
     this.warnings.push(warning);
-    enemy.castCooldown = champion ? (enemy.hp <= enemy.maxHp / 2 ? 4 : 5) : type === 'wisp' ? 4 : type === 'sentinel' ? 5 : 6;
+    enemy.castCooldown = champion ? (wounded ? 4 : 5) : type === 'wisp' ? 4 : type === 'sentinel' ? 5 : 6;
     enemy.cooldown = champion ? duration + 1 : 1.3; enemy.intent = 'cast';
     this.emit('enemyCast', enemy);
   }
@@ -1099,6 +1143,7 @@ export class Game {
     }
     if (!this.active) return;
     this.totalTime += dt;
+    settleRim(this,dt);
     this.anchors = this.anchors.filter(a=>(a.life-=dt)>0);
     if (this.skillLevels.ward) {
       this.wardTimer -= dt;
@@ -1113,6 +1158,9 @@ export class Game {
       if (this.elapsed >= ROUND_SECONDS) {
         this.frenzy = null; this.warnings = this.warnings.filter(w => !w.frenzy);
         this.stage.kind === 'hunt' ? this.spawnChampion() : this.spawnBoss();
+        // A packed enemy spawn can fail. Let movement and bombs free space
+        // for a retry. Only a successful cut-in owns this whole tick.
+        if (this.finale || this.phase==='transition') return;
       } else tickFrenzy(this, dt);
     }
     this.stepHazards(dt);
@@ -1149,6 +1197,7 @@ export class Game {
     const hazards = this.dangerMap();
     updateBossAI(this, dt, hazards);
     for (const enemy of [...this.enemies]) {
+      const fromX=enemy.x, fromZ=enemy.z;
       let chargedThisTick = false;
       enemy.cooldown -= dt; enemy.hitFlash = Math.max(0, enemy.hitFlash - dt);
       enemy.slow = Math.max(0, (enemy.slow || 0) - dt);
@@ -1191,7 +1240,7 @@ export class Game {
           }
         }
       }
-      if (enemy.x === p.x && enemy.z === p.z) this.hurt(enemy.type === 'boss' ? 30 : chargedThisTick || enemy.intent === 'charge' ? 20 : 12, { de: { x: enemy.x, z: enemy.z, tipo: enemy.type } });
+      if (enemy.x === p.x && enemy.z === p.z) this.hurt(enemy.type === 'boss' ? 30 : chargedThisTick || enemy.intent === 'charge' ? 20 : 12, { de: { x:fromX, z:fromZ, tipo:enemy.champion?'champion':enemy.type } });
     }
     if (this.boss && this.active) {
       const b = this.boss, phase = bossPhaseFor(b);
@@ -1204,6 +1253,7 @@ export class Game {
         this.warnings = []; queueArenaRite(this, {desperation:phase === 3});
         if (!b.enraged) { b.enraged = true; this.emit('bossEnraged', b); }
         this.emit('bossPhase', { id: b.id, x: b.x, z: b.z, phase, label: PHASE_LABELS[phase], name: b.name, hp: b.hp, maxHp: b.maxHp, color: this.biome.color });
+        crackRim(this,phase);
         if (phase === 3) {
           // Let a strong build see the finisher and still beat it to the
           // punch. Never gate HP or spend a second of the anchor reward.
@@ -1224,6 +1274,7 @@ export class Game {
       if (w.timer <= 0) {
         if (w.champion && this.champion?.id === w.champion) {
           Object.assign(this.champion, {castTimer:0, recovery:1.25, exposed:1, intent:'recover'});
+          if (w.slam && landImpact(this,this.champion,w)) this.emit('bossStagger',{id:w.champion,x:this.champion.x,z:this.champion.z,parry:true,champion:true});
         }
         if (w.bossId) {
           if (!this.boss || this.boss.id !== w.bossId) continue;
@@ -1233,8 +1284,9 @@ export class Game {
           this.boss.recovery = w.signature ? 2.25 : this.boss.phase >= 3 ? .95 : .65;
           this.boss.exposed = w.damage === 0 ? 0 : w.signature ? 2 : 1;
           this.boss.cooldown=this.boss.recovery;
-          if(w.breach) for(const c of w.cells){this.grid[c.z][c.x]=0;this.emit('clear',c);}
-          const parry = interceptBossMove(this, w);
+          if(w.breach) breakBarriers(this,w.cells);
+          const parry = w.slam?.jump ? landImpact(this,this.boss,w) : interceptBossMove(this, w);
+          if (w.slam && !w.slam.jump && !parry) landImpact(this,this.boss,w);
           this.emit('bossImpact',{id:this.boss.id,x:this.boss.x,z:this.boss.z,cells:w.cells,color:this.biome.color,move:w.move,signature:w.signature,damage:w.damage});
           if (w.move === 'touch') this.emit('bossTouch',{ id:this.boss.id,...w.cells[0],color:this.biome.color });
           resolveBossMove(this, w);
@@ -1242,10 +1294,13 @@ export class Game {
         }
         if (!w.cells.length) continue;
         if (w.rite) { resolveArenaRite(this,w); if (!w.damage) continue; }
-        const flame = { id: this.nextId++, cells: w.cells, life: .65, damage: w.damage ?? 25, effect: w.effect, hit: new Set(), enemy: true, fire: this.stage.worldIndex >= 2 ? 'spectral' : 'normal' };
+        const origin=w.source || (w.bossId ? {x:this.boss.x,z:this.boss.z,tipo:'boss'} : null);
+        const flame = { id: this.nextId++, origin, hazard:w.environment || w.frenzy, cells: w.cells, life: .65, damage: w.damage ?? 25, effect: w.effect, hit: new Set(), enemy: true, fire: this.stage.worldIndex >= 2 ? 'spectral' : 'normal' };
+        flame.move=w.move;
+        flame.name=w.technique || w.name;
         this.flames.push(flame); this.applyFlame(flame);
         if (w.frenzy && this.active) strikeHorde(this, w.cells);
-        this.emit(w.effect === 'snare' ? 'webBurst' : 'enemyExplosion', { cells: w.cells });
+        this.emit(w.effect === 'snare' ? 'webBurst' : 'enemyExplosion', { cells:w.cells,source:origin, target:w.target, effect:w.effect, move:w.move });
       }
     }
     this.warnings = this.warnings.filter(w => w.timer > 0);

@@ -1,3 +1,4 @@
+import { sparkPortrait } from './cloth-dye.js';
 import { PIXEL_URLS } from './pixel-assets.js';
 
 const escape = value => String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -18,7 +19,7 @@ export function pixelIcon(name, className = '') {
 }
 
 export function portraitArt(outfitId = 'ember') {
-  return pixelArt(`portrait-${outfitId}`, 'avatar-art') || pixelArt('portrait-ember', 'avatar-art');
+  return sparkPortrait(outfitId);
 }
 
 /** Explicit render pass for existing Lucide markup; never observes the frame loop. */

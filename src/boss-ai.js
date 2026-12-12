@@ -73,7 +73,8 @@ export function updateBossAI(game, dt, hazards = null) {
       if(c.x===game.player.x&&c.z===game.player.z){next=c.first;break;}
       for(const [dx,dz] of DIRS) {
         const x=c.x+dx,z=c.z+dz,key=`${x},${z}`;
-        if(x<1||z<1||x>=game.width-1||z>=game.height-1||seen.has(key))continue;
+        if(x<1||z<1||x>=game.width-1||z>=game.height-1||seen.has(key)||game.isVoid(x,z))continue;
+        if(game.tile(x,z)===2 && x===game.cacheCell?.x && z===game.cacheCell?.z)continue;
         if(game.bombs.some(bomb=>bomb.x===x&&bomb.z===z)||game.occupied(x,z,b))continue;
         seen.add(key);queue.push({x,z,first:c.first||{x,z}});
       }

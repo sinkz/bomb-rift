@@ -1,0 +1,126 @@
+/* The character fills the left half of the workbench, using the same rig
+   and joint palette as the island. This backdrop stays readable at rest. */
+#modal-root .refuge-shell[data-page=outfits] .refuge-layout {grid-template-columns:100%}
+#modal-root .refuge-content[data-view=outfits] {padding:0; background:#060d26; overflow-x:hidden}
+.dressing-room {
+  min-height:100%; display:grid; grid-template-columns:49fr 51fr;
+  background:linear-gradient(98deg,#09082026 8%,#0a183ec9 48%,#080e26ee 61%),url('./assets/overdrive/sky.webp') center/cover;
+  color:#fff9ea; position:relative; isolation:isolate;
+}
+.dressing-room [hidden] {display:none!important}
+.turntable {position:relative; isolation:isolate; min-height:330px; margin:0 0 1%; overflow:hidden}
+.turntable::before,.turntable::after {content:"";position:absolute; pointer-events:none}
+.turntable::before {inset:0; background:
+  radial-gradient(ellipse 54% 8% at 51% 82%,#050619 0 29%,transparent 53%),
+  radial-gradient(ellipse 50% 10% at 50% 81%,transparent 0 59%,var(--swatch) 60%,#0b1934 61% 68%, var(--tint) 69% 70%,#131b35 71% 73%,transparent 74%),
+  radial-gradient(ellipse 48% 46% at 50% 48%,color-mix(in srgb,var(--swatch) 77%,transparent),transparent 98%);
+  z-index:-1
+}
+.turntable::after {width:74%; aspect-ratio:1; top:46%; left:50%; transform:translate(-50%,-50%);
+ opacity:.44; background:repeating-conic-gradient(transparent 0 2deg,var(--swatch) 2deg 2.68deg,transparent 2.68deg 5deg);
+ mask-image:radial-gradient(closest-side,transparent 60%,black 69%,transparent 70% 87%,black 88% 93%,transparent 96%); z-index:-1}
+.fitting-model {position:absolute; top:0; bottom:13%; left:4%; right:4%; outline-offset:-6px; cursor:grab; touch-action:none; user-select:none}
+.fitting-model:active {cursor:grabbing}
+.fitting-model canvas,.fitting-model img {display:block; width:100%; height:100%; pointer-events:none}
+.fitting-controls {position:absolute; display:flex; gap:5px; align-items:center; justify-content:center; bottom:1%; left:0; right:0}
+.fitting-controls button {min-width:48px; min-height:42px; background:#080e24cb; clip-path:var(--slash); font:italic 900 28px/.9 var(--impact); color:var(--tint)}
+.fitting-controls [data-spin="0"] {font-size:21px; padding-inline:16px; text-transform:uppercase; color:white}
+.fitting-controls button:hover,.fitting-controls button:focus-visible {background:var(--swatch);color:#060e25}
+.no-webgl .fitting-controls {display:none}
+.dye-box {align-self:center; padding:clamp(12px,2.6dvh,36px) min(4.3vw,75px) clamp(12px,2.6dvh,36px) min(1vw,24px);
+ display:grid; gap:clamp(9px,1.6dvh,22px); min-width:0; max-width:790px; width:100%; justify-self:center}
+.dye-heading {display:flex;align-items:center; gap:14px}
+.dye-heading::after {content:"";flex:1; height:1px; background:linear-gradient(90deg,#82b2ff88,transparent); order:1}
+#modal-root .dye-box :is(h3,h4) {font:italic 900 clamp(24px,4.4dvh,53px)/.98 var(--impact);color:#fff5e0; text-transform:uppercase; margin:0; letter-spacing:0}
+#modal-root .dye-box .dye-title h3 {font-size:clamp(24px,4dvh,46px); color:var(--tint)}
+#modal-root .dye-box h4 {font-size:clamp(19px,2.55dvh,30px); color:#e6faff}
+.dye-box small {font:800 13px/1.2 Barlow; text-transform:uppercase; color:var(--aqua); order:2}
+.dye-heading small {font-size:16px; color:white}
+.dye-strip {display:grid; grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(4px,.68vw,14px)}
+.dye-strip button {
+  position:relative; display:grid; place-items:center; height:clamp(55px,10dvh,128px); color:white;
+  clip-path:polygon(10% 0,100% 0,100% 86%,90% 100%,0 100%,0 14%);
+  background:linear-gradient(130deg,#8799b766,#253249 35% 60%,var(--dye)); isolation:isolate
+}
+.dye-strip button::before {content:""; position:absolute; inset:2px 2px 5px; z-index:-1; clip-path:inherit;
+  background:radial-gradient(ellipse at 50% 70%,color-mix(in srgb,var(--dye) 38%,#0c1530),#0b1431 84%)}
+.dye-strip button>svg {width:83%;height:83%;position:absolute;filter:drop-shadow(0 3px 5px #090e30ae)}
+.dye-strip button:is(:hover,:focus-visible,[aria-pressed=true]) {background:var(--dye-light); transform:translateY(-3px)}
+.dye-strip button[aria-pressed=true]::before {inset:3px 3px 6px; background:linear-gradient(175deg,#14203b,var(--dye))}
+.dye-strip b,.dye-strip i {position:absolute; right:3px; top:2px; font:800 15px/1 Barlow; color:var(--ink); background:var(--tint); padding:2px 4px}
+.dye-strip i {background:none}
+.dye-strip button i svg {width:18px; height:18px}
+.dye-detail {display:grid;gap:clamp(7px,1.4dvh,17px)}
+.dye-title {display:flex;align-items:center;gap:12px}
+.dye-title img {width:clamp(49px,8.5dvh,99px);height:clamp(49px,8.5dvh,99px)}
+.dye-action {display:flex; align-items:center; justify-content:space-between; gap:8px}
+#modal-root .dye-action .recipe-cost {flex:1; line-height:1.2; font:600 clamp(12px,.97vw,17px) 'DM Sans'; justify-content:flex-start; flex-wrap:wrap; margin:0}
+#modal-root .dye-action .recipe-cost span {background:transparent;padding:0 4px 0 0; color:#d3e6ff}
+#modal-root .dye-action .recipe-cost b {color:#ffe8b1; font-size:17px}
+#modal-root .dye-action .recipe-cost .rpg-art {height:28px;width:28px}
+.dye-action button {background:linear-gradient(#ffde7e,#ffae2c); clip-path:var(--slash); color:#211039;
+ min-height:44px; width:50%; padding:6px; font:italic 900 clamp(16px,2.4dvh,27px)/1 var(--impact)}
+.dye-action button:hover:enabled,.dye-action button:focus-visible {background:#fff5c3}
+.dye-action button:disabled {opacity:1;color:#c0d2ef; background:#1c3152}
+.fitting-tools {display:grid; gap:clamp(6px,1.32dvh,17px); margin-top:1.15dvh; border-top:1px solid #7288c644; padding-top:2dvh}
+.fitting-tools .dye-heading {height:25px}
+.fitting-tools :is([data-fit-reset],[data-refuge-tab]) {background:none; font:800 italic 18px/1 var(--impact); text-transform:uppercase; color:var(--aqua); padding:4px; order:2}
+.fitting-tools :is([data-fit-reset],[data-refuge-tab]):hover {color:white}
+.try-row {display:grid;grid-template-columns:repeat(3,minmax(0,1fr)); gap:.54vw}
+.try-row button {display:flex; gap:6px; padding:6px; align-items:center; background:#132747; color:#e5eeff;
+ font:italic 800 clamp(15px,1.17vw,24px)/1 var(--impact); text-align:left; border-bottom:2px solid #33496e}
+.try-row button svg {width:min(3.3vw,5.6dvh); height:min(3.3vw,5.6dvh);flex-shrink:0}
+.try-row button:is(:hover,:focus-visible,.trying) {background:#253953; border-color:var(--aqua); color:var(--aqua)}
+.try-info {display:flex;justify-content:space-between; align-items:center; gap:5px; color:#c5d5ef; font:500 clamp(12px,1vw,17px)/1.25 'DM Sans'}
+#modal-root .refuge-content .gear-card button.gear-art {
+  display:grid; place-content:center; aspect-ratio:1; position:relative; clip-path:none; margin:0 auto; width:clamp(76px,10dvh,126px); justify-self:center;
+  padding:0; min-height:0; background:none; border:0; box-shadow:none; color:white
+}
+#modal-root .refuge-content .gear-card button.gear-art svg {display:block;position:absolute;top:0;left:0;width:100%;height:90%;pointer-events:none}
+#modal-root .refuge-content button.gear-art small {position:absolute; bottom:0;left:50%;transform:translateX(-50%);
+ background:#0a112ee6; padding:3px 8px; color:white; font:italic 800 14px/1 var(--impact); text-transform:uppercase}
+#modal-root .refuge-content .gear-card button.gear-art:is(:hover,:focus-visible) small {background:var(--honey);color:var(--ink)}
+@media (max-width:920px) {
+ .dye-box {padding:13px 17px 14px 0}
+ .dressing-room {grid-template-columns:44fr 56fr}
+ .try-row button {font-size:14px; padding:5px}
+ .try-row button svg {width:30px;height:30px}
+ .fitting-tools {padding-top:10px}
+ .try-info [data-refuge-tab],.dye-heading [data-fit-reset] {font-size:15px}
+}
+@media (max-width:660px) and (orientation:portrait) {
+ .dressing-room {grid-template-columns:100%;grid-template-rows:clamp(194px,32dvh,352px) auto; align-content:center}
+ .turntable {min-height:0; margin:0}
+ .turntable::after {width:55%}
+ .fitting-controls {justify-content:space-between; left:8%;right:8%;bottom:38%;pointer-events:none}
+ .fitting-controls button {pointer-events:auto; min-width:44px}
+ .fitting-controls [data-spin="0"] {display:none}
+ .fitting-model {bottom:7%;top:-5%}
+ .dye-box {padding:0 12px 11px;gap:9px}
+ .dye-strip button {height:clamp(53px,7.8dvh,80px)}
+ .dye-detail {gap:5px}
+ .dye-title img {width:47px;height:47px}
+ #modal-root .dye-box :is(h3,.dye-title h3) {font-size:24px}
+ .dye-box small {font-size:12px}
+ .fitting-tools {padding-top:6px; margin-top:0;gap:6px}
+ .try-row button {min-height:44px; gap:3px}
+ .try-row button svg {width:27px;height:27px}
+ .try-info span {max-width:79%}
+}
+@media (max-height:550px) and (orientation:landscape) {
+ .dressing-room {grid-template-columns:37fr 63fr}
+ .turntable {min-height:264px}
+ .dye-box {gap:6px; padding:9px 13px 9px 0}
+ .dye-detail {grid-template-columns:1fr 1fr; gap:5px}
+ .dye-title {gap:4px}
+ .dye-title img {width:39px;height:39px}
+ .dye-box small {font-size:10px}
+ #modal-root .dye-box .dye-title h3 {font-size:20px}
+ .dye-action {flex-direction:column; gap:2px}
+ #modal-root .dye-action .recipe-cost {font-size:10px}
+ .dye-action button {width:90%; min-height:28px; font-size:14px}
+ .fitting-tools {margin-top:0; gap:4px}
+ .fitting-controls button {min-height:34px}
+ .try-row button {padding:3px; font-size:13px}
+ .try-info {font-size:12px}
+}

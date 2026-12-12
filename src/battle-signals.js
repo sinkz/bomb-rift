@@ -1,5 +1,22 @@
+import { CHAMPIONS } from './champions.js';
+import { leapCounter } from './impact-moves.js';
 import { perfectNearby } from './frenzy.js';
 import { PHASE_LABELS } from './boss-mechanics.js';
+
+// Project into the playable rectangle, leaving room for the arrowhead. A
+// large enemy near the edge remains its own marker until its centre is gone.
+export function rivalBeacon(position,width,height,insets={}) {
+  const left=Math.min(insets.left||0,width*.08);
+  const right=width-Math.min(insets.right||0,width*.08);
+  const top=Math.min(insets.top||0,height*.3);
+  const bottom=height-Math.min(insets.bottom||0,height*.3);
+  if (position.x>=left && position.x<=right && position.y>=top && position.y<=bottom) return null;
+  const x=(left+right)/2,y=(top+bottom)/2;
+  const dx=position.x-x,dz=position.y-y;
+  const pad=height<480?23:29;
+  const k=Math.min((right-x-pad)/Math.abs(dx),(bottom-y-pad)/Math.abs(dz));
+  return {x:x+k*dx,y:y+k*dz,angle:Math.atan2(dz,dx)};
+}
 
 export function encounterCast(game) {
   const b = game.finale;
@@ -21,14 +38,19 @@ export function encounterSignal(game) {
   const champion = b === game.champion, cast = encounterCast(game);
   let action = game.stage.kind === 'chase' ? 'Reduza o guardião a 30% de vida' :
     champion ? 'Vença o campeão' : 'Exploda as âncoras';
-  let hint = '', mode = 'hunt';
+  let hint = '', mode = 'hunt', leap = null;
   // A broken anchor can give an opening during the next wind-up.
   // Preserve the cast clock, but show the reward while stagger lasts.
   if (cast && !(b.stagger > 0)) {
-    action = cast.name || 'Golpe preparando';
+    action = cast.technique || cast.name || 'Golpe preparando';
     mode = cast.damage === 0 ? 'rite' : 'cast';
-    hint = mode === 'rite' ? 'Rito sem dano' : 'Saia da marca';
-    if (perfectNearby(cast, game.player)) {
+    leap = leapCounter(game,cast);
+    hint = mode === 'rite' ? 'Rito sem dano' : leap==='short' ? 'Pavio curto!' :
+      leap==='wait' ? 'Espere o sinal' : leap && leap!=='full' ? 'Bomba no alvo' : 'Saia da marca';
+    if (leap==='armed') {
+      mode='counter';
+      hint='Salto bloqueado';
+    } else if (leap!=='ready' && perfectNearby(cast, game.player)) {
       mode = 'dodge';
       hint = 'Esquive agora';
     }
@@ -38,8 +60,8 @@ export function encounterSignal(game) {
     hint = b.stagger > 0 ? '+50% de dano' : `+${b.exposed} de dano`;
   }
   return {
-    action, hint, mode, cast,
-    title: champion ? game.stage.name : game.biome.title,
+    action, hint, mode, cast, leap,
+    title: champion ? (CHAMPIONS[game.biome.id]?.title || game.stage.name) : game.biome.title,
     act: champion ? 'Caçada' : PHASE_LABELS[b.phase || 1],
   };
 }

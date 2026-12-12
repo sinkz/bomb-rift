@@ -6,6 +6,8 @@ export const LESSONS = [
   ['Zap', 'Esquive no último instante', 'Cruze uma marca de dano nos 0,45 s finais com uma esquiva para recuperar a esquiva e ganhar um escudo. Mire em uma saída livre de paredes.'],
   ['Shield', 'Use o frenesi a seu favor', 'Ao começar, você ganha escudo e recupera a esquiva e o selo equipado. A esquiva recarrega em dobro. Atraia a horda para as marcas e saia antes do impacto.'],
   ['Skull', 'Leia o guardião', 'Após dois minutos de horda, vença o campeão na primeira fase de cada mundo. Na segunda, reduza a vida do guardião a 30%. Na terceira, quebre as âncoras e ataque enquanto ele estiver atordoado.'],
+  ['Bomb', 'Interrompa o salto', 'Plante uma bomba no alvo dourado e saia pela diagonal. Se ela ainda estiver acesa na queda, o golpe falha. Sua esquiva volta e o alvo recebe 50% a mais de dano por 2 s.'],
+  ['Wind', 'Olhe para as bordas', 'No duelo, as rachaduras avisam quais partes da ilha podem cair. Procure o centro. O chão se mantém sob seus pés e os objetos continuam acessíveis.'],
   ['Trophy', 'Volte mais forte', 'Resgate baús de ranque e contratos no Refúgio. Aprenda os três talentos de um ramo para reduzir a recarga de seus selos em 20%. Equipe um selo antes da próxima fase.'],
 ];
 

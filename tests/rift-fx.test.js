@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { Group } from 'three';
 import { criarRiftFX } from '../src/rift-fx.js';
 
 // Cena de mentira: o modulo so precisa de um punhado de metodos, e e por isso
@@ -43,4 +44,27 @@ test('o frame nao faz nada enquanto nenhuma fenda esta aberta', () => {
   const fx = criarRiftFX({});
   fx.frame(cena, 1 / 60);
   assert.deepEqual(cena.feito, [], 'mexeu na cena sem fenda aberta');
+});
+
+test('a fenda recolhe o guardião morto no salto sem cortar o voo ou alterar o tamanho na abertura', () => {
+  for(const reducedMotion of [false,true]) {
+    const scene=cenaFalsa();
+    const model=scene.retiredBoss=new Group();
+    model.scale.setScalar(2.65);
+    model.position.set(2,3,10);
+    scene.reducedMotion=reducedMotion;
+    const fx=criarRiftFX();
+    fx.handle(scene,{type:'bossDefeated',x:7,z:5,id:3});
+    fx.frame(scene,.16);
+    assert.equal(model.scale.x,2.65);
+    if (!reducedMotion) {
+      assert(model.position.y>0 && model.position.y<3);
+      assert(model.position.x>2 && model.position.x<7);
+    }
+    fx.frame(scene,.31);
+    assert.deepEqual(model.position.toArray(),[7,0,5]);
+    fx.frame(scene,1.1);
+    assert(model.position.y<0 && model.scale.x<2.65);
+    assert.equal(model.rotation.y===0,reducedMotion);
+  }
 });

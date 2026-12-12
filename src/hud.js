@@ -1,4 +1,4 @@
-import { portraitArt } from './pixel-art.js';
+import { sparkPortrait as faceArt } from './cloth-dye.js';
 import { formatNumber, setHTML, setText, insertHTML, t } from './i18n.js';
 import { sheet } from './pixel-atlas.js';
 import { SKILLS } from './game.js';
@@ -6,12 +6,12 @@ import { skillArt } from './skill-art.js';
 import { GEAR, OUTFITS, RESOURCES } from './legacy.js';
 import { rpgArt } from './rpg-art.js';
 import { seloPorId } from './sigils.js';
-import { relicById } from './campaign.js';
+import { ENEMY_NAMES, relicById } from './campaign.js';
+import { CHAMPIONS } from './champions.js';
 import { perfectNearby } from './frenzy.js';
-import { encounterSignal } from './battle-signals.js';
-import spark from './assets/overdrive/spark.webp';
+import { encounterSignal, rivalBeacon } from './battle-signals.js';
 
-const faceArt = id => id === 'ember' ? `<img alt="" draggable="false" src="${spark}">` : portraitArt(id);
+const chants={ wisp:'◈ ORBE DA MARÉ',weaver:'✦ TEIA',spore:'✦ ESPOROS',sentinel:'✦ ABALO' };
 const escapeText = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 export class GameHud {
@@ -37,11 +37,14 @@ export class GameHud {
           <div class="build-hud"><button data-action="build" class="build-heading"><span>${icon('Swords')} SUA BUILD</span><kbd>B</kbd></button><div class="build-runes" id="combat-build"></div><p id="combat-build-hint">SEU PODER COMEÇA AQUI</p></div>
         </div>
         <div class="combat-tools"><div class="zoom-tools"><button class="scene-control" data-action="zoom-out" aria-label="Afastar câmera" title="Afastar câmera">−</button><span>${icon('Crosshair')}</span><button class="scene-control" data-action="zoom-in" aria-label="Aproximar câmera" title="Aproximar câmera">+</button></div><button class="combat-menu-button" data-action="settings" aria-label="Configurações do jogo">${icon('Settings2')}</button><span class="move-hint"><kbd>WASD</kbd> MOVER <kbd>ESC</kbd> PAUSAR</span></div>
-      </div><div class="world-overlay" id="world-overlay"><div class="player-tag" id="player-tag"><span id="player-tag-name">VOCÊ</span><div><span id="player-tag-life"></span></div></div></div>
+      </div><div class="world-overlay" id="world-overlay"><div class="player-tag" id="player-tag"><span id="player-tag-name">VOCÊ</span><div><span id="player-tag-life"></span></div></div>
+        <div id="rival-beacon" aria-hidden="true" hidden></div>
+      </div>
     `);
     this.root = document.querySelector('.combat-hud');
     this.bossBar = document.querySelector('#boss-health');
     this.dashButton = this.root.querySelector('.dash-action');
+    this.bombButton = this.root.querySelector('.bomb-action');
     insertHTML(this.bossBar, 'afterbegin', '<div class="boss-identity"><span id="boss-title"></span><b id="boss-phase">I · O DESPERTAR</b></div>');
     insertHTML(this.bossBar, 'beforeend', '<div class="boss-attack-readout"><span id="boss-attack-name">OBSERVE OS SINAIS NO CHÃO</span><span id="boss-quote"></span></div><div class="boss-cast-track" aria-hidden="true"><span id="boss-cast-fill"></span></div>');
     // The two act thresholds live inside the track so the player can see how far
@@ -68,7 +71,7 @@ export class GameHud {
     const state = [clock.mode, g.sigil, Math.ceil(g.sigilCooldown * 10), g.champion?.id, g.frenzy?.wave, Math.ceil(g.elapsed), g.lives, g.difficulty, g.phase, p.hp, p.maxHp, g.xp, g.level, g.crystals, g.kills, g.round, g.relics.join(','), g.bombs.length, Math.ceil(p.dashCooldown * 10), g.forgeCost, g.combo, Math.ceil(g.comboTimer * 10), g.boss?.enraged, act, g.boss?.intent, g.materials.scrap, g.materials.cores, p.ward, p.slow > 0, p.outfit, JSON.stringify(p.equipment)].join(':');
     if (state === this.last) return; this.last = state;
     const e = this.el, ratio = Math.max(0, p.hp / p.maxHp);
-    setText(e['combat-lives'], `${g.lives} ${g.lives === 1 ? 'VIDA' : 'VIDAS'}`); setText(e['combat-difficulty'], g.challenge.label);
+    setText(e['combat-lives'], g.practice ? 'TREINO' : `${g.lives} ${g.lives === 1 ? 'VIDA' : 'VIDAS'}`); setText(e['combat-difficulty'], g.challenge.label);
     setText(e['combat-level'], g.level); setText(e['combat-hp'], p.hp); setText(e['combat-maxhp'], `/ ${p.maxHp}`);
     setText(e['combat-hp-state'], ratio <= .3 ? 'VIDA CRÍTICA!' : 'VITALIDADE');
     // The ghost only trails a loss: healing has to read as instant, or the pale
@@ -143,23 +146,50 @@ export class GameHud {
     clearTimeout(this.cinematicTimer);
     this.cinematicTimer = setTimeout(() => el.classList.remove('visible'), hold + words.length * 70);
   }
-  floating(text, x, z, style = 'damage') {
+  floating(text, x, z, style = 'damage', source = '') {
     if (this.floaters.length >= 32) { this.floaters.shift().el.remove(); }
     const el = document.createElement('span'); el.className = `combat-floater ${style}`; setText(el, text);
+    if (source) {
+      const label=document.createElement('small');
+      setText(label,source);
+      el.append(label);
+    }
     document.querySelector('#world-overlay').append(el); this.floaters.push({ el, x, z, age: 0, life: style === 'skill' ? 1.8 : style === 'signature' ? 1.5 : 1 });
   }
-  notice(title, detail = '', color = '#ffd39b', art = null) {
+  notice(title, detail = '', color = '#ffd39b', art = null, remaining = null) {
     const el = this.el['event-feed']; el.style.setProperty('--notice-color', color);
     setHTML(el, `${art ? `<span class="notice-art" style="--skill-color:${color}">${skillArt(art)}</span>` : '<span class="notice-mark">✦</span>'}<div><strong></strong><small></small></div>`);
     setText(el.querySelector('strong'), title); setText(el.querySelector('small'), detail);
     el.classList.remove('visible'); void el.offsetWidth; el.classList.add('visible');
-    clearTimeout(this.noticeTimer); this.noticeTimer = setTimeout(() => el.classList.remove('visible'), 3500);
+    clearTimeout(this.noticeTimer);
+    this.noticeRemaining=remaining;
+    el.toggleAttribute('data-timed',!!remaining);
+    if (remaining) this.updateNotice();
+    else this.noticeTimer = setTimeout(() => el.classList.remove('visible'), 3500);
+  }
+  updateNotice() {
+    if (!this.noticeRemaining) return;
+    // A pause, a successful dash or a stagger ending early must affect the
+    // advice and the timer beneath it on the very same frame.
+    const left=this.noticeRemaining(), el=this.el['event-feed'];
+    if (left>0) el.style.setProperty('--remaining',Math.min(1,left).toFixed(3));
+    else {
+      this.noticeRemaining=null;
+      el.classList.remove('visible');
+      el.removeAttribute('data-timed');
+    }
   }
   handle(event) {
     const g = this.game;
     if (event.type === 'arena') {
+      this.noticeRemaining=null;
       clearTimeout(this.cinematicTimer);
       this.el.cinematic.classList.remove('visible'); for (const f of this.floaters) f.el.remove(); this.floaters = []; this.gained = null; this.el['event-feed'].classList.remove('visible'); this.bossBar.classList.remove('signature', 'casting', 'casting-signature'); this.bossBar.dataset.act = 1; }
+    if (event.type === 'stageCleared' || event.type === 'dead') {
+      this.noticeRemaining=null;
+      clearTimeout(this.noticeTimer);
+      this.el['event-feed'].classList.remove('visible');
+    }
     if (event.type === 'perfectDash') {
       this.floating('PERFEITA!',event.x,event.z,'healing');
       this.notice('Esquiva perfeita','Escudo e esquiva restaurados',event.color,'dash');
@@ -167,20 +197,34 @@ export class GameHud {
     if (event.type === 'frenzyStart') this.notice(event.name,'Escudo ativo · esquiva em dobro',event.color,'ward');
     if (event.type === 'frenzyEnd') this.notice('Frenesi superado', '',event.color);
     if (event.type === 'synergy') this.notice('DUPLA · '+event.name,event.desc || '',event.color);
-    if (event.type === 'bossStagger' && event.parry) this.notice('Golpe interrompido','2s para atacar','#68f5de');
+    if (event.type==='rimCrack') this.notice('A borda vai cair','Volte para o centro','#ffbf6e',null,()=>g.fracture?.timer/event.duration);
+    if (event.type==='slamLanded' && event.parry) this.floating('CONTRA-ATAQUE!',event.target.x,event.target.z,'healing');
+    if (event.type === 'bossStagger' && event.parry) this.notice('Golpe interrompido','2s para atacar','#68f5de',null,()=>g.finale?.stagger/2);
     if (event.type === 'enemyHit') this.floating(`−${event.damage}`, event.x, event.z, 'damage');
     if (event.type === 'pickup' && ['heart', 'crystal'].includes(event.entityType)) this.floating(event.entityType === 'heart' ? '+20 ♥' : `+${event.value} ◆`, event.x, event.z, event.entityType === 'heart' ? 'healing' : 'crystal');
     if (event.type === 'pickup' && ['scrap', 'cores'].includes(event.entityType)) this.pop(this.el[`combat-${event.entityType}`].parentElement, 'loot-pop');
     if (event.type === 'blocked') this.floating('BLOQUEADO', event.x, event.z, 'healing');
-    if (event.type === 'snared') this.notice('Preso por um instante', 'Use SHIFT para romper a lentidão.', '#a6deed', 'dash');
-    if (event.type === 'hurt') { this.floating(`−${event.amount}`, event.x, event.z, 'player-damage'); this.pop(this.root.querySelector('.hero-hud'), 'hud-hurt'); }
+    if (event.type === 'snared') this.notice('Preso por um instante', 'Use SHIFT para romper a lentidão.', '#a6deed', 'dash', ()=>g.player.slow/2);
+    if (event.type==='hurt') {
+      const kind=event.de?.tipo;
+      const label=kind==='boss'?g.biome.boss:kind==='champion'?CHAMPIONS[g.biome.id].name:
+        kind==='chao'?'Piso instável':kind==='bomba'?'Sua bomba':ENEMY_NAMES[kind];
+      this.floating(`−${event.amount}`,event.x,event.z,'player-damage wound',label);
+      this.pop(this.root.querySelector('.hero-hud'),'hud-hurt');
+    }
     if (event.type === 'skill') { const s = SKILLS.find(s => s.id === event.id); this.gained = s.id; this.notice(s.name, `NV. ${g.skillLevels[s.id]} · ${s.desc}`, s.color, s.id); }
     if (event.type === 'pickup' && event.entityType === 'crystal') this.pop(this.el['combat-crystals'].parentElement, 'loot-pop');
-    if (event.type === 'boss') { setText(this.el['boss-quote'], `“${g.biome.quote}”`); this.bossBar.dataset.act = 1; this.pop(this.bossBar, 'boss-awakens'); this.notice(g.biome.boss, g.biome.title, g.biome.color); }
+    if (event.type === 'boss') {
+      setText(this.el['boss-quote'], `“${event.line}”`);
+      this.bossBar.dataset.act = 1;
+      this.pop(this.bossBar, 'boss-awakens');
+      if (event.bonus) this.notice(`${g.biome.boss} · RANCOR`, `+${event.bonus}% de vida para o guardião`, g.biome.color);
+      else this.notice(g.biome.boss, g.biome.title, g.biome.color);
+    }
     if (event.type === 'mastery') this.notice('DESPERTAR · '+event.name,event.desc,event.color,event.id);
     if (event.type === 'oath') this.notice('JURAMENTO · '+event.name,`Honre e ela desperta na quarta escolha: ${event.mastery}`,event.color,event.id);
     if (event.type === 'arenaRite') this.notice(event.name,event.hint,event.color);
-    if (event.type === 'anchorBroken') this.notice('GUARDIÃO ATORDOADO','4s para atacar · +50% de dano','#aaffe0');
+    if (event.type === 'anchorBroken') this.notice('GUARDIÃO ATORDOADO','4s para atacar · +50% de dano','#aaffe0',null,()=>g.boss?.stagger/4);
     // The three acts drive the bar, not the legacy enraged flag: act II turns it
     // hot, act III is the desperation state the player must read at a glance.
     if (event.type === 'bossPhase') { this.bossBar.dataset.act = event.phase; setText(this.el['boss-phase'], event.label); this.pop(this.bossBar, 'boss-act-shift'); }
@@ -197,17 +241,41 @@ export class GameHud {
   }
   frame(dt, scene) {
     if (this.game.phase === 'menu') return;
+    this.updateNotice();
     if (this.game.active && this.el.cinematic.classList.contains('visible'))
       this.el.cinematic.classList.remove('visible');
     const p = scene.projectPlayer(); const tag = this.el['player-tag'];
     tag.style.transform = `translate(${p.x}px,${p.y}px) translate(-50%,-100%)`;
     const protegido = this.game.player.invincible > .1;
-    setText(this.el['player-tag-name'], protegido ? 'VOCÊ ✦' : 'VOCÊ');
-    this.el['player-tag']?.classList.toggle('protegido', protegido);
     const signal = encounterSignal(this.game);
+    const badge=this.el['rival-beacon'];
+    let beacon;
+    if (signal && this.game.phase==='boss') {
+      const b=this.game.finale, obj=scene.objects.get(b.id);
+      const pos=obj?scene.projectMesh(obj,1.1-obj.position.y):scene.projectWorld(b.x,b.z,1.1);
+      beacon=rivalBeacon(pos,scene.container.clientWidth,scene.container.clientHeight,scene.safeArea);
+      if (beacon && badge.dataset.stage!==String(this.game.round)) {
+        badge.dataset.stage=this.game.round;
+        badge.style.setProperty('--world-color',this.game.biome.color);
+        setHTML(badge,sheet('guardian-art'+(b.champion?' champion-art':''),this.game.stage.worldIndex));
+      }
+    }
+    if (badge.hidden===!!beacon) badge.hidden=!beacon;
+    if (beacon) {
+      badge.style.transform=`translate(${beacon.x}px,${beacon.y}px) translate(-50%,-50%)`;
+      badge.style.setProperty('--dir',beacon.angle+'rad');
+    }
+    const ready = signal?.leap === 'ready';
+    const onBomb = ['armed','short'].includes(signal?.leap) &&
+      signal.cast.landing.x === this.game.player.x && signal.cast.landing.z === this.game.player.z;
+    tag.classList.toggle('plant',ready);
+    tag.classList.toggle('flee',onBomb);
+    tag.classList.toggle('protegido',protegido);
+    this.bombButton.classList.toggle('counter-ready',ready);
+    setText(this.el['player-tag-name'],ready ? 'PLANTE!' : onBomb ? 'SAIA!' : protegido ? 'VOCÊ ✦' : 'VOCÊ');
     if (signal) {
       const { cast, action, hint, mode, title, act } = signal;
-      const active = mode === 'cast' || mode === 'dodge';
+      const active = mode === 'cast' || mode === 'dodge' || mode === 'counter';
       this.bossBar.dataset.signal = mode;
       setText(this.el['boss-title'], title);
       setText(this.el['boss-phase'], act);
@@ -232,6 +300,7 @@ export class GameHud {
     this.seloCarregando = this.game.sigil && !seloPronto;
     const ids = new Set();
     for (const enemy of [...this.game.enemies, ...(this.game.boss ? [this.game.boss] : [])]) {
+      if (enemy === this.game.finale) continue;
       if (enemy.hp === enemy.maxHp && !enemy.windup && enemy.intent !== 'evade' && enemy.type !== 'sentinel' && enemy.intent !== 'cast' && !enemy.slow && !enemy.mending && enemy.intent !== 'ambush') continue;
       ids.add(enemy.id);
       if (!this.labels.has(enemy.id)) {
@@ -239,14 +308,17 @@ export class GameHud {
       }
       const el = this.labels.get(enemy.id), pos = scene.projectEntity(enemy);
       el.style.transform = `translate(${pos.x}px,${pos.y}px) translate(-50%,-100%)`;
-      setText(el.firstElementChild, enemy.mending ? '✦ CURANDO A HORDA' : enemy.intent === 'ambush' ? '⚠ EMBOSCADA' : enemy.windup ? '⚠ INVESTIDA' : enemy.slow ? '❄ LENTO' : enemy === this.game.champion ? '★ CAMPEÃO' : enemy.type === 'sentinel' ? '◆ SENTINELA' : enemy.intent === 'cast' ? '✦ CONJURANDO' : enemy.intent === 'evade' ? '↗' : '');
+      setText(el.firstElementChild, enemy.mending ? '✦ CURANDO A HORDA' : enemy.intent === 'ambush' ? '⚠ EMBOSCADA' : enemy.windup ? '⚠ INVESTIDA' : enemy.slow ? '❄ LENTO' : enemy === this.game.champion ? '★ CAMPEÃO' : enemy.type === 'sentinel' ? '◆ SENTINELA' : enemy.intent === 'cast' ? chants[enemy.type] || '✦ CONJURANDO' : enemy.intent === 'evade' ? '↗' : '');
       el.querySelector('i').style.width = `${Math.max(0, enemy.hp / enemy.maxHp * 100)}%`;
       el.classList.toggle('charging', enemy.windup > 0);
     }
     for (const [id, el] of this.labels) if (!ids.has(id)) { el.remove(); this.labels.delete(id); }
     for (const f of this.floaters) {
       f.age += dt; const pos = scene.projectWorld(f.x, f.z, 1.3 + f.age * .8);
-      f.el.style.transform = `translate(${pos.x}px,${pos.y}px) translate(-50%,-100%)`;
+      const impact=f.el.classList.contains('wound');
+      const x=impact ? Math.min(innerWidth-62,Math.max(62,pos.x)) : pos.x;
+      const y=impact ? Math.max(61,pos.y-(scene.reducedMotion?17:11+Math.min(1,f.age*4)*24)) : pos.y;
+      f.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
       f.el.style.opacity = Math.min(1, (f.life - f.age) * 3);
       if (f.age >= f.life) f.el.remove();
     }

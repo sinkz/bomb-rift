@@ -15,7 +15,7 @@ const guardians = {
 
 const rings = new Set(['anel', 'coroa', 'mare', 'geada']);
 const charges = new Set(['marcha', 'escoria', 'arco', 'avanco', 'avalanche', 'salto']);
-const critical = new Set(['dashWindow','perfectDash','hurt','blocked','dead','bossSignature','bossDefeated','bossImpact','warning','frenzyWave']);
+const critical = new Set(['dashWindow','perfectDash','hurt','blocked','dead','bossSignature','bossDefeated','bossImpact','warning','frenzyWave','slamLanded','rival']);
 const throttle = {
   uiMove: .07, uiAccept: .065, uiBack: .08, uiForge: .12,
   explosion: .062, enemyExplosion: .09, enemyHit: .065, kill: .07, pickup: .06, crate: .12, fuse: .27,
@@ -135,7 +135,12 @@ export class Effects {
         chord('glass', 84, [0,4,7], .05, .32, .42);
         sweep('sine', 230, 1230, .27, .26); break;
       case 'hurt':
-        this.duck(.45, .17); noise(3140, 240, .23, .47);
+        this.duck(.36, .21); noise(3140, 240, .23, .47);
+        sweep('sine',114,43,.26,.43,.028,.007);
+        if (p && p.hp>0 && p.hp<=p.maxHp*.28) {
+          sweep('sine',86,45,.29,.51,.31,.015);
+          sweep('triangle',110,57,.18,.28,.46,.019);
+        }
         sweep('pulse', 205, 61, .244, .42);
         sweep('brass', 161, 75, .31, .34, .033); break;
       case 'sigil':
@@ -163,7 +168,13 @@ export class Effects {
         break;
       case 'kill': if (!event.champion) sweep('glass', 420 * variant, 825, .13, .255, .078); break;
       case 'enemyCast': case 'enemyWindup':
-        if (event.entityType === 'weaver') sweep('glass', 602 * variant, 720, .21, .17);
+        if (event.champion) { call(.28,.074,.2,12); sweep('reed',88,184,.52,.32,0,.17); }
+        else if (event.entityType === 'weaver') chord('glass',root+26,[7,15,12,19],.072,.16,.2);
+        else if (event.entityType === 'spore') {
+          for (let i=0;i<3;i++) sweep('wood', 220+i*55, 627+i*98, .125, .32, .083*i);
+        }
+        else if (event.entityType === 'wisp') sweep('glass', 604, 302, .8, .25,0,.15);
+        else if (event.entityType === 'ember') { noise(240,2700,.55,.28,0,.15); sweep('triangle',128,490,.52,.17,0,.21); }
         else sweep('reed', 230 * variant, 530, .45, .26, 0, .078);
         break;
       case 'enemyCharge': noise(3600, 640, .23, .33); break;
@@ -181,6 +192,40 @@ export class Effects {
       case 'frenzyEnd': chord('glass', root + 24, [12,7,10,12], .091, .37, .27); break;
 
       // Guardian entrance, tells and recovery.
+      case 'rival':
+        this.duck(.31,.47);
+        noise(230,4900,.218,.37,0,.09);
+        chord('brass',root+12,[0,7,12],.055,.26,.28);
+        call(.27,.076,.45,24,.065);
+        sweep('sine',124,45,.26,.53,.12); break;
+      case 'rimCrack':
+        for (let i=0;i<5;i++) {
+          const delay=.008+i*i*.048;
+          sweep('wood',390-33*i,82,.17,.38,delay);
+          noise(3700,259,.14,.23,delay);
+        }
+        sweep('triangle',48,92,event.duration || 1.35,.24,0,.37); break;
+      case 'rimFall':
+        this.duck(.53,.26); noise(870,82,1.03,.44); sweep('bass',78,29,1.2,.39);
+        chord('bronze',root+12,[12,7,3,0],.134,.45,.17); break;
+      case 'barriersBroken':
+        noise(1750,211,.29,.4);
+        for (let i=0;i<Math.min(4,event.cells?.length || 1);i++)
+          sweep('wood',338*variant-33*i,64,.19,.29,.05*i);
+        break;
+      case 'slamLanded':
+        if (event.parry) {
+          this.duck(.26,.41);
+          chord('bronze',root+19,[0,12,7,16],.056,.51,.36);
+          chord('glass',root+31,[0,7,12],.074,.28,.42,.076);
+        } else {
+          this.duck(.46,.23);
+          sweep('sine',149,38,.45,.66); call(.21,.047,.41,12,.023);
+          if (event.kind==='bolt') noise(6800,770,.56,.5);
+          if (event.kind==='glacier') chord('glass',root+26,[12,0,3,12,19],.039,.37,.21);
+          if (event.kind==='tide') sweep('reed',290,62,.72,.3);
+        }
+        break;
       case 'arenaReshape': case 'bossEntrance':
         noise(250, 910, 1.25, .54, 0, .29); sweep('bass', 46, 89, 1.62, .55, 0, .5); break;
       case 'entranceRumble': sweep('triangle', 98, 34, .84, .44); break;
@@ -205,6 +250,7 @@ export class Effects {
         sweep('bass', 78, 298, .67, .54, 0, .19); break;
       case 'bossThrow': sweep('reed', 240, 692, .51, .36, 0, .046); break;
       case 'bossImpact':
+        if (at - this.last.get('slamLanded') < .055) break;
         thump(.79, .36); noise(guardian.cutoff * variant, 140, .45, .8);
         sweep(guardian.voice, hz(root + 19), hz(root), .39, .49); break;
       case 'bossStep': sweep('bass', 108 * variant, 49, .15, .23); break;

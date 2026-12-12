@@ -48,6 +48,16 @@ export function navigateMenu(event, modal, launch, atlas) {
     focusNext(document.querySelectorAll('.draft-card'),target,dx || dy);
   } else if (modal === 'meta' && target.matches('[data-refuge-tab]') && dx) {
     focusNext(document.querySelectorAll('[data-refuge-tab]'),target,dx,true);
+  } else if (modal === 'meta' && target.matches('button[data-family]') && dx) {
+    focusNext(document.querySelectorAll('button[data-family]'),target,dx,true);
+  } else if (modal === 'meta' && target.matches('[data-page-id]') && dx) {
+    focusNext(document.querySelectorAll('[data-page-id]:not([hidden])'),target,dx,true);
+  } else if (modal === 'meta' && target.matches('[data-pattern]') && dx) {
+    document.querySelector('[data-pattern="'+dx+'"]')?.click();
+  } else if (modal === 'meta' && target.matches('[data-dye]') && dx) {
+    focusNext(document.querySelectorAll('[data-dye]'),target,dx,true);
+  } else if (modal === 'meta' && target.matches('[data-dye]') && dy>0) {
+    (document.querySelector('[data-details]:not([hidden]) [data-outfit]:enabled') || document.querySelector('[data-try-slot]'))?.focus();
   } else if (modal === 'meta' && target.matches('[data-inspect]') && (dx || dy)) {
     const next = neighbor(target,dx,dy);
     if (next) {
