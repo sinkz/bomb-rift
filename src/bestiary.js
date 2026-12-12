@@ -11,6 +11,8 @@ import { elements, elementalImpact, prepareStrike } from './elemental-fx.js';
 import { hordeSpell, channel, contactBurst } from './horde-spells.js';
 import { SpellField } from './spell-field.js';
 import { setText, setHTML } from './i18n.js';
+import { SOLOS, soloPose, barTime } from './solo-score.js';
+import { SoundWaves } from './solo-fx.js';
 
 const offStage = new THREE.Vector3(100,0,100);
 const origin = {x:0,z:0};
@@ -24,12 +26,14 @@ export class Bestiary extends Turntable {
     this.page=0;
     this.selected=[0,8,14];
     this.ticket=0;
+    this.recital=0;
   }
   createModel() {
     super.createModel();
     this.pivot=new THREE.Group();
     this.scene.add(this.pivot);
     this.field=new SpellField(this.pivot);
+    this.waves=new SoundWaves(this.pivot);
     this.objects=new Map();
     this.game={width:1,height:1,enemies:[]};
     this.at=(x,z)=>[x,z];
@@ -47,9 +51,16 @@ export class Bestiary extends Turntable {
       if (d.pageId!==undefined) this.show(Number(d.pageId));
       if (d.spin!==undefined) this.turn(Number(d.spin));
       if (d.pattern) this.technique(this.pattern+Number(d.pattern));
+      if ('studySolo' in d) {
+        if (!this.moves[this.pattern].solo) this.technique(this.moves.findIndex(m=>m.solo));
+        this.demonstrate();
+      }
       if ('demo' in d) this.demonstrate();
-      if ('studyIntro' in d) showIntro(this.entry.stage);
-      if ('studyTrial' in d && practice) practice(this.entry.stage.number);
+      if ('studyIntro' in d) {
+        if (this.soloMusic) this.technique(this.pattern);
+        showIntro(this.entry.stage);
+      }
+      if ('studyTrial' in d && practice) practice(this.entry.stage.number,!!this.moves[this.pattern].solo);
     };
     this.show(this.page);
   }
@@ -59,6 +70,8 @@ export class Bestiary extends Turntable {
     this.skin?.dispose();
     this.puppet?.removeFromParent();
     this.actor=this.puppet=this.skin=this.demo=null;
+    this.soloMusic=null;
+    if (this.waves) this.waves.mesh.visible=false;
     this.objects?.clear();
   }
   show(n) {
@@ -90,6 +103,13 @@ export class Bestiary extends Turntable {
     root.querySelector('[data-study-intro]').hidden=!e.stage;
     root.querySelector('[data-study-trial]').hidden=!e.stage || !this.canPractice;
     root.querySelector('[data-demo]').disabled=true;
+    const soloButton=root.querySelector('[data-study-solo]');
+    soloButton.hidden=e.type!=='boss';
+    soloButton.disabled=true;
+    if (e.type==='boss') {
+      setText(soloButton.querySelector('span'),'Solo · '+SOLOS[e.world].bpm+' BPM');
+      if (this.sound.musicEnabled) this.sound.solos?.load(e.world);
+    }
     root.querySelector('[data-demo]').removeAttribute('aria-disabled');
     root.classList.remove('ready');
     if (!this.render) return;
@@ -123,6 +143,12 @@ export class Bestiary extends Turntable {
     const {moves,root}=this;
     const i=this.pattern=(n+moves.length)%moves.length;
     const move=moves[i];
+    this.soloMusic=null;
+    this.dirty=true;
+    this.cue=-1;
+    root.querySelector('.study-beats').hidden=!move.solo;
+    root.querySelector('[data-study-solo]').setAttribute('aria-pressed','false');
+    setText(root.querySelector('[data-demo]'),move.solo?'Tocar solo':'Ver golpe');
     const pages=root.querySelector('.study-pages');
     const grid=root.querySelector('.study-grid');
     pages.hidden=moves.length<2;
@@ -159,10 +185,18 @@ export class Bestiary extends Turntable {
     this.pivot.scale.setScalar(this.fit);
     this.root.classList.add('ready');
     this.root.querySelector('[data-demo]').disabled=false;
+    this.root.querySelector('[data-study-solo]').disabled=false;
     this.frame(0,true);
   }
   span(w,h) { return Math.max(1.045,1.21*h/w); }
   demonstrate() {
+    if (this.puppet && this.moves[this.pattern].solo) {
+      if (this.soloMusic) { this.technique(this.pattern); return; }
+      this.soloMusic={id:'book-'+(++this.recital),world:this.entry.world,time:0};
+      this.root.querySelector('[data-study-solo]').setAttribute('aria-pressed','true');
+      setText(this.root.querySelector('[data-demo]'),'Parar solo');
+      return;
+    }
     if (!this.puppet || this.demo) return;
     const {world,type}=this.entry;
     const duration=world?1.23:type==='weaver'||type==='spore'?1.8:type==='oracle'?1.1:.91;
@@ -187,12 +221,40 @@ export class Bestiary extends Turntable {
     this.sound.play(type==='oracle'?'enemyMend':'enemyCast',{world,entityType:type,champion:!!world});
     this.root.querySelector('[data-demo]').setAttribute('aria-disabled','true');
   }
+  playSolo(dt) {
+    const {world,stage}=this.entry, duration=barTime(world);
+    const song=this.soloMusic, skill=this.moves[this.pattern];
+    if (song && (song.time+=dt)>=duration*4) this.technique(this.pattern);
+    const time=this.soloMusic?.time ?? .57;
+    const pose=soloPose(world,time);
+    const bar=pose.bar;
+    if (this.cue!==bar) {
+      this.cue=bar;
+      setHTML(this.root.querySelector('.study-grid'),patternDiagram({cells:skill.sequence[bar]}));
+      const meter=this.root.querySelector('.study-beats');
+      for(const [j,node] of [...meter.children].entries()) node.classList.toggle('current',j===bar);
+    }
+    this.pivot.scale.setScalar(Math.min(this.fit,1.34/(this.actor?.root.userData.labelHeight || 4)));
+    this.field.group.scale.set(1,1,1);
+    this.game.stage=stage;
+    if (this.actor) {
+      resetGesture(this.actor);
+      this.actor.update(this.soft?0:dt,{solo:pose,reducedMotion:this.soft});
+    }
+    this.waves.frame(this.field,this,this.soloMusic && {
+      solo:{world,bar},source:origin,origin,timer:duration*(bar+1)-time,duration,
+    });
+    this.field.end();
+    this.render.render(this.scene,this.camera);
+  }
   frame(dt,force=false) {
-    if (!this.puppet || !this.begin(dt,force || !!this.demo)) return;
+    if (!this.puppet || !this.begin(dt,force || !!this.demo || !!this.soloMusic)) return;
     const {puppet,actor,entity,field,entry,demo}=this;
     const {type,world}=entry;
     field.begin(this.game);
     this.pivot.rotation.y=this.angle;
+    if (this.moves[this.pattern].solo) { this.playSolo(dt); return; }
+    this.waves.mesh.visible=false;
     if (demo) {
       const prev=demo.timer;
       demo.timer-=dt;

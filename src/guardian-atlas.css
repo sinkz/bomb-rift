@@ -95,6 +95,18 @@
 .mission-shortcuts button { background:none; text-transform:uppercase; font:italic 800 19px var(--impact); padding:0; min-height:40px; display:flex; align-items:center; justify-content:center; gap:6px }
 .mission-shortcuts button img {width:clamp(23px,2vw,32px)}
 .mission-shortcuts [data-action="practice"] {color:var(--honey)}
+.mission-shortcuts [data-action="solo"] {color:#ff9cac}
+.mission-shortcuts [data-action="solo"]:focus {color:var(--aqua); outline:2px solid currentColor; outline-offset:2px}
+.level-meter {display:inline-block; width:4px; height:20px; background:currentColor; margin:0 10px; transform:skew(-7deg)}
+.level-meter::before,.level-meter::after {display:block;content:'';background:currentColor;height:12px;transform:translate(-7px,4px)}
+.level-meter::after {height:9px;transform:translate(7px,-5px)}
+@media(max-width:1090px) {
+  .mission-shortcuts:has([data-action="solo"]) button span {display:none}
+}
+@media(max-width:415px) {
+  .mission-shortcuts:has([data-action="solo"]) [data-action="practice"] img {display:none}
+  .mission-shortcuts .level-meter {scale:.75;margin:0 7px}
+}
 .mission-shortcuts button:hover {color:var(--aqua)}
 @keyframes isle-arrive { from { opacity:.2; transform:translate(-3%,5%) } }
 @keyframes guardian-rise { from { opacity:.25; transform:translate(7%,1%) } }

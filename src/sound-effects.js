@@ -1,6 +1,7 @@
 import { Voices, hz } from './sound-kit.js';
 import { THEMES } from './music.js';
 import { perfectNearby } from './frenzy.js';
+import { SOLOS } from './solo-score.js';
 
 // The same interval and resonator recur in the atlas, the arrival, each attack
 // and the falling guardian. Noise cutoff gives each impact a different material.
@@ -239,8 +240,25 @@ export class Effects {
         this.duck(.4, .49); call(.42, .085, .66);
         sweep('pulse', name === 'bossDesperation' ? 280 : 143, 53, .8, .47, 0, .065); break;
       case 'arenaRite': call(.31, .135, .48, 24); break;
+      case 'soloStart':
+        sweep('sine',87,356,.19,.24);
+        noise(470,4900,.29,.23,0,.045);
+        break;
+      case 'soloImpact': {
+        const note=SOLOS[key]?.key || root;
+        if (event.reflected) {
+          chord('glass',note+24,[0,7,12,19],.056,.47,.42);
+          sweep('pulse',337,84,.31,.36);
+        } else {
+          sweep('sine',155,45,.32,.46);
+          noise(guardian.cutoff,240,.21,.22);
+          chord(guardian.voice,note+12,event.bar<2?[0,7]:[12,7,0],.042,.2,.21);
+          if (event.perfect) chord('glass',note+31,[0,5],.061,.27,.36);
+        }
+        break;
+      }
       case 'warning':
-        if (!event.move || event.signature || event.move === 'throw') break;
+        if (!event.move || event.signature || event.solo || event.move === 'throw') break;
         if (charges.has(event.move)) sweep(guardian.voice, 650, 146, .42, .43);
         else chord(guardian.voice, root + 24, event.combo ? [7,7,12] : rings.has(event.move) ? [7,0] : [0,7], .09, .29, .42);
         break;

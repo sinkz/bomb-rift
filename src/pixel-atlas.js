@@ -92,7 +92,8 @@ export class Atlas {
         <div class="mission-actions">
           <button class="primary-button" data-action="${locked?'atlas':'start'}">${locked?`Voltar à fase ${pad(unlocked)}`:'Entrar na fenda'} <span>›</span></button>
           <div class="mission-shortcuts">
-            <button data-action="practice" title="Enfrentar agora, sem alterar o progresso">${art('ui-Target')} Treino</button>
+            <button data-action="practice" title="${s.miniboss?'Enfrentar agora, sem alterar o progresso':'Treinar o salto do guardião'}">${art('ui-Target')} Treino</button>
+            ${s.miniboss?'':'<button data-action="solo" title="Treinar o solo do guardião" aria-label="Treinar o solo do guardião"><i class="level-meter" aria-hidden="true"></i>Solo</button>'}
             <button data-action="workshop" aria-label="Talentos">${art('ui-Swords')} <span>Talentos</span></button>
           </div>
         </div>

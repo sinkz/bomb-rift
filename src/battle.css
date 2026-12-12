@@ -136,6 +136,19 @@ body.in-run {
 .in-run #boss-health #boss-quote:empty {display:none}
 .in-run #boss-health .boss-cast-track {margin-top:2px; background:none}
 .in-run #boss-health .boss-cast-track>span {background:var(--cue); box-shadow:none}
+.in-run #boss-health[data-solo] .boss-cast-track {
+  background:#ffffff27;
+  mask:repeating-linear-gradient(90deg,#000 0 calc(25% - 3px),transparent calc(25% - 3px) 25%);
+}
+.in-run #boss-health[data-solo] .boss-cast-track>span {
+  background:linear-gradient(90deg,#ff7088,var(--cue) 85%,#fff7cf);
+}
+.in-run #boss-health[data-solo] #boss-attack-name::before {
+  content:'◇◇'; color:var(--aqua); font:900 .87em Barlow; padding-right:.35em;
+}
+.in-run #boss-health[data-solo][data-echo] #boss-attack-name::before {content:'◆◇'}
+.in-run #boss-health[data-solo][data-echo="2"] #boss-attack-name::before {content:'◆◆';text-shadow:0 0 8px var(--aqua)}
+.in-run #boss-health[data-solo] #boss-phase {color:var(--honey)}
 .in-run #boss-health[data-signal=cast] {--cue:#ffc24e}
 .in-run #boss-health:is([data-signal=open],[data-signal=rite],[data-signal=dodge],[data-signal=counter]) {--cue:var(--aqua)}
 .in-run #boss-health[data-kind=hunt] :is(.boss-identity,.boss-act-mark),.in-run #boss-health[data-kind=chase] .boss-act-mark:first-of-type {display:none}
@@ -181,6 +194,8 @@ body.in-run {
  .in-run .loot-token>svg {width:20px; height:20px}
 }
 @media(max-width:700px) {
+ .in-run .hero-hud .hero-heading {gap:2px}
+ .in-run .hud-rail-bl .event-feed {width:max(158px,100%);gap:5px;padding:6px}
  .in-run .hero-hud .combat-lives {height:15px; gap:1px; padding:0 3px}
  .in-run .hero-hud .combat-lives svg {width:17px; height:17px}
  .in-run .hero-hud .hero-portrait {width:36px; height:42px}
@@ -221,6 +236,11 @@ body.in-run {
  .in-run .event-feed {max-width:55vw}
  .in-run .event-feed small {font-size:11px}
  .in-run .event-feed strong {font-size:14px}
+}
+@media(max-width:365px) {
+ .in-run .hero-hud .hero-heading strong {font-size:12px; letter-spacing:0}
+ .in-run .hero-hud .combat-lives {font-size:9px; padding-right:1px}
+ .in-run .hud-rail-bl .event-feed .notice-art {display:none}
 }
 @media(max-height:550px) and (orientation:landscape) {
  .in-run .round-timer {top:4px; left:50%}

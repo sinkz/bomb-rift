@@ -167,9 +167,9 @@ function useGame(next) {
   scene.game = next;
   lastHud = hud.last = hud.buildStamp = '';
 }
-function startPractice(stage = atlas.selected) {
+function startPractice(stage = atlas.selected, solo = game.soloPractice) {
   if (fatal || (!game.practice && game.phase !== 'menu')) return;
-  const next = createPractice(campaign, game.practice ? game.round : stage);
+  const next = createPractice(campaign, game.practice ? game.round : stage, solo);
   if (!next) return;
   useGame(next);
   sound.init(); launch.hide(); atlas.hide(); scene.preview?.clear();
@@ -178,11 +178,11 @@ function startPractice(stage = atlas.selected) {
 }
 function leavePractice() {
   if (!game.practice) return;
-  const stage = game.round;
+  const stage = game.round, solo=game.soloPractice;
   useGame(campaign);
   $('#mobile-controls').classList.remove('running');
   atlas.show(stage); updateHud();
-  atlas.root.querySelector('[data-action="practice"]')?.focus({ preventScroll:true });
+  atlas.root.querySelector(solo?'[data-action="solo"]':'[data-action="practice"]')?.focus({ preventScroll:true });
 }
 function start() {
   if (fatal || game.practice) return;
@@ -375,7 +375,7 @@ function handleEvents() {
 }
 
 const actions = {
-  start, practice:startPractice, 'leave-practice':leavePractice,
+  start, practice:startPractice, solo:()=>startPractice(atlas.selected,true), 'leave-practice':leavePractice,
   'buy-life'() { if (game.buyLife()) { if (modalType === 'meta') showMeta(); else if (modalType === 'intermission') showIntermission(); else if (modalType === 'build') showBuild(); else showPause(); } },
   atlas() { launch.hide(); atlas.show(game.meta.unlockedStage); },
   title() { launch.show(true); },
@@ -550,7 +550,10 @@ document.querySelectorAll('[data-move]').forEach(button => {
   button.addEventListener('pointerdown', event => { event.preventDefault(); touchMove = button.dataset.move.split(',').map(Number); button.setPointerCapture(event.pointerId); });
   for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, () => touchMove = null);
 });
-function updateSound() { sound.update(game, game.phase === 'menu' ? 'refuge' : null); }
+function updateSound() {
+  const studying=modalType==='meta' && refuge.tab==='bestiary' && !intro.active;
+  sound.update(game, game.phase === 'menu' ? 'refuge' : null, studying && bestiary?.soloMusic);
+}
 let pauseAfterEntrance = false;
 function blurPause() {
   intro.close();
@@ -581,7 +584,12 @@ catch (error) { fatal = true; console.error(error); modal('error', `<div class="
 
 let lastTime = performance.now(); let accumulator = 0;
 function frame(now) {
-  const elapsed = Math.max(0, (now-lastTime) / 1000), dt = Math.min(.05,elapsed); lastTime=now;
+  const elapsed = Math.max(0, (now-lastTime) / 1000);
+  lastTime=now;
+  // A song keeps its tempo on slower displays. Allow at most 7–8 fixed
+  // ticks per frame while it plays. Long stalls still freeze the fight.
+  const musical = game.phase==='boss' && game.warnings.some(w=>w.solo);
+  const dt = Math.min(musical ? .125 : .05,elapsed);
   if (!fatal) {
     intro.frame(elapsed);
     // Only the non-interactive entrance beats may run under the portrait.
@@ -599,7 +607,8 @@ function frame(now) {
     updateHud(); updateSound();
     if (!modalType && !document.hidden) launch.frame(now, reducedMotion);
     if (modalType==='meta' && refuge.tab==='outfits') wardrobe?.frame(dt);
-    if (modalType==='meta' && refuge.tab==='bestiary' && !intro.active) bestiary?.frame(dt);
+    if (modalType==='meta' && refuge.tab==='bestiary' && !intro.active)
+      bestiary?.frame(bestiary.soloMusic?Math.min(.125,elapsed):dt);
     const titleMusic = $('.title-tools [data-action="music"]');
     if (titleMusic && titleMusic.getAttribute('aria-pressed') !== String(sound.musicEnabled && !sound.muted))
       titleMusic.setAttribute('aria-pressed', String(sound.musicEnabled && !sound.muted));
@@ -609,6 +618,19 @@ function frame(now) {
   }
   requestAnimationFrame(frame);
 }
+// A link from the visual report selects an existing atlas button. The player
+// still starts the rehearsal, which unlocks audio without touching the run.
+function selectSharedSolo() {
+  const stage=Number(/^#solo-(\d{1,2})$/.exec(location.hash)?.[1]);
+  if (!stage || stage>CAMPAIGN_LENGTH || stageFor(stage).miniboss) return;
+  if (fatal || game.phase!=='menu' || modalType || intro.active) return;
+  launch.hide();
+  atlas.show(stage);
+  atlas.root.querySelector('[data-action="solo"]')?.focus({preventScroll:true});
+  atlas.root.querySelector('[data-world][aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'nearest'});
+}
+window.addEventListener('hashchange', selectSharedSolo);
+selectSharedSolo();
 requestAnimationFrame(frame);
 
 // Read-only diagnostics for browser verification; no gameplay shortcuts are shipped.

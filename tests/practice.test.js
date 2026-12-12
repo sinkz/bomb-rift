@@ -106,7 +106,7 @@ test('the field book describes every rig, with a working stage and translated ta
   }
 });
 
-test('the 38 tactical previews match the available moves, fit the diagram and include two-stage attacks',()=>{
+test('the 44 tactical previews match the moves and fit the diagram, including follow-ups and solos',()=>{
   const moves=fieldBook.slice(8).flatMap(e=>{
     const pages=studyMoves(e);
     assert.equal(pages[0].name,e.move);
@@ -125,7 +125,12 @@ test('the 38 tactical previews match the available moves, fit the diagram and in
     }
     return pages;
   });
-  assert.equal(moves.length,38);
+  assert.equal(moves.length,44);
+  assert.equal(moves.filter(m=>m.solo).length,6);
+  for(const {sequence} of moves.filter(m=>m.solo)) {
+    assert.equal(sequence.length,4);
+    assert(sequence.every(cells=>cells.length && cells.every(c=>c.x>0&&c.x<10&&c.z>0&&c.z<10)));
+  }
   assert.equal(moves.filter(m=>m.after).length,2);
   assert.equal(moves.filter(m=>m.signature).length,6);
 });
@@ -153,7 +158,7 @@ test('practice recaps only completed counters, perfect dashes and the actual fin
   assert(!practiceMenu(g,true).includes('drill-replay'));
   assert(!main.practiceLog);
   const fresh=createPractice(main,6);
-  assert.deepEqual(fresh.practiceLog,{perfect:0,counters:0,hit:null});
+  assert.deepEqual(fresh.practiceLog,{perfect:0,counters:0,reflections:0,hit:null});
   advance(fresh);
   fresh.damageEnemy(fresh.boss,1e5);
   assert(practiceMenu(fresh).includes('drill-perfect'));

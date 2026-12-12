@@ -7,16 +7,17 @@ import { sheet } from './pixel-atlas.js';
 
 // Practice never borrows the campaign's inventory, RNG, expedition or events.
 // A stable layout lets a retry teach the same approach and the same opener.
-export function createPractice(campaign,number) {
+export function createPractice(campaign,number,solo=false) {
   if (!Number.isInteger(number) || number<1 || number>CAMPAIGN_LENGTH) return null;
   const meta=structuredClone(campaign.meta);
   const trial=new Game({meta,random:seededRandom(74149+number*71)});
   trial.practice=true;
-  trial.practiceLog={perfect:0,counters:0,hit:null};
+  trial.practiceLog={perfect:0,counters:0,reflections:0,hit:null};
   trial.difficulty=campaign.difficulty;
   trial.meta.unlockedStage=CAMPAIGN_LENGTH;
   trial.drainEvents();
   trial.start(number);
+  trial.soloPractice=!!solo && !trial.stage.miniboss;
   trial.elapsed=ROUND_SECONDS;
   trial.frenzyPlayed=true;
   trial.miniSpawned=true;
@@ -49,6 +50,7 @@ export function recordPractice(game,event) {
   const log=game.practiceLog;
   if (event.type==='perfectDash') log.perfect++;
   if (event.type==='slamLanded' && event.parry) log.counters++;
+  if (event.type==='soloImpact' && event.reflected) log.reflections++;
   if (event.type==='hurt') log.hit=event;
 }
 
@@ -98,7 +100,7 @@ function practiceResult(game,rival) {
   const time=formatNumber(seconds,{minimumFractionDigits:1,maximumFractionDigits:1})+' s';
   return `<dl class="drill-results">
       <div><dt>Tempo de luta</dt><dd>${time}</dd></div>
-      <div><dt>Saltos anulados</dt><dd>${log.counters}</dd></div>
+      <div><dt>${game.soloPractice?'Solos interrompidos':'Saltos anulados'}</dt><dd>${game.soloPractice?log.reflections:log.counters}</dd></div>
       <div><dt>Esquivas perfeitas</dt><dd>${log.perfect}</dd></div>
       <div><dt>Dano recebido</dt><dd>${game.stats.damageTaken}</dd></div>
     </dl>

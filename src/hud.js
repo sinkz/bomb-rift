@@ -195,12 +195,25 @@ export class GameHud {
       this.notice('Esquiva perfeita','Escudo e esquiva restaurados',event.color,'dash');
     }
     if (event.type === 'frenzyStart') this.notice(event.name,'Escudo ativo · esquiva em dobro',event.color,'ward');
+    if (event.type==='soloStart' || (event.type==='soloImpact' && event.perfect && !event.reflected && event.bar<3)) {
+      const bar=event.type==='soloStart'?0:event.bar+1;
+      const soloClock=()=>{
+        const w=g.warnings.find(w=>w.solo?.bar===bar);
+        return w ? w.timer/w.duration : 0;
+      };
+      if (!bar) this.notice(event.name,'Duas esquivas perfeitas interrompem o solo.',event.color,'dash',soloClock);
+      else this.notice('Eco 1/2','Mais uma esquiva perfeita!','#75ffde','dash',soloClock);
+    }
     if (event.type === 'frenzyEnd') this.notice('Frenesi superado', '',event.color);
     if (event.type === 'synergy') this.notice('DUPLA · '+event.name,event.desc || '',event.color);
     if (event.type==='rimCrack') this.notice('A borda vai cair','Volte para o centro','#ffbf6e',null,()=>g.fracture?.timer/event.duration);
     if (event.type==='slamLanded' && event.parry) this.floating('CONTRA-ATAQUE!',event.target.x,event.target.z,'healing');
-    if (event.type === 'bossStagger' && event.parry) this.notice('Golpe interrompido','2s para atacar','#68f5de',null,()=>g.finale?.stagger/2);
-    if (event.type === 'enemyHit') this.floating(`−${event.damage}`, event.x, event.z, 'damage');
+    if (event.type === 'bossStagger' && event.parry)
+      this.notice(event.solo?'Solo interrompido':'Golpe interrompido','2s para atacar','#68f5de',null,()=>g.finale?.stagger/2);
+    if (event.type === 'enemyHit') {
+      const bonus=(event.entityType==='boss' || event.champion) && event.stagger>0;
+      this.floating(`−${event.damage}`, event.x, event.z, bonus?'damage amplified':'damage', bonus?'+50%':'');
+    }
     if (event.type === 'pickup' && ['heart', 'crystal'].includes(event.entityType)) this.floating(event.entityType === 'heart' ? '+20 ♥' : `+${event.value} ◆`, event.x, event.z, event.entityType === 'heart' ? 'healing' : 'crystal');
     if (event.type === 'pickup' && ['scrap', 'cores'].includes(event.entityType)) this.pop(this.el[`combat-${event.entityType}`].parentElement, 'loot-pop');
     if (event.type === 'blocked') this.floating('BLOQUEADO', event.x, event.z, 'healing');
@@ -277,6 +290,10 @@ export class GameHud {
       const { cast, action, hint, mode, title, act } = signal;
       const active = mode === 'cast' || mode === 'dodge' || mode === 'counter';
       this.bossBar.dataset.signal = mode;
+      this.bossBar.toggleAttribute('data-solo',!!cast?.solo);
+      const echoes = cast?.solo ? cast.solo.echoes + Number(!!cast.perfect) : 0;
+      if (echoes) this.bossBar.dataset.echo=String(echoes);
+      else this.bossBar.removeAttribute('data-echo');
       setText(this.el['boss-title'], title);
       setText(this.el['boss-phase'], act);
       setText(this.el['boss-attack-name'], action);
@@ -314,10 +331,14 @@ export class GameHud {
     }
     for (const [id, el] of this.labels) if (!ids.has(id)) { el.remove(); this.labels.delete(id); }
     for (const f of this.floaters) {
-      f.age += dt; const pos = scene.projectWorld(f.x, f.z, 1.3 + f.age * .8);
+      f.age += dt;
+      // A counter can hit the horde and the much taller guardian together.
+      // Keep the bonus above the crowd so the damage figures stay distinct.
+      const bonus=f.el.classList.contains('amplified');
+      const pos = scene.projectWorld(f.x, f.z, (bonus?3.45:1.3) + f.age * .8);
       const impact=f.el.classList.contains('wound');
-      const x=impact ? Math.min(innerWidth-62,Math.max(62,pos.x)) : pos.x;
-      const y=impact ? Math.max(61,pos.y-(scene.reducedMotion?17:11+Math.min(1,f.age*4)*24)) : pos.y;
+      const x=impact || bonus ? Math.min(innerWidth-62,Math.max(62,pos.x)) : pos.x;
+      const y=bonus ? Math.max(102,pos.y) : impact ? Math.max(61,pos.y-(scene.reducedMotion?17:11+Math.min(1,f.age*4)*24)) : pos.y;
       f.el.style.transform = `translate(${x}px,${y}px) translate(-50%,-100%)`;
       f.el.style.opacity = Math.min(1, (f.life - f.age) * 3);
       if (f.age >= f.life) f.el.remove();

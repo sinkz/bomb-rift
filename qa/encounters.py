@@ -124,10 +124,17 @@ def study(page, all_models=False):
             count++;
           }
         }
-        if(count!==38) throw Error('missing pages');
+        if(count!==44) throw Error('missing pages');
       } finally {book.render.render=draw}
     }""")
     page.locator('button[data-family="2"]').click()
+    page.locator('[data-page-id="19"]').click()
+    page.wait_for_function("d.bestiary().actor?.key==='nivor'")
+    page.locator('[data-study-solo]').click()
+    page.wait_for_function("d.bestiary().actor.instrument?.active && d.sound.solos.voice?.world==='frost'")
+    assert page.evaluate("d.sound.inspect().bpm===128 && d.bestiary().moves[d.bestiary().pattern].solo")
+    page.locator('[data-demo]').click()
+    page.wait_for_function("!d.bestiary().soloMusic && !d.sound.solos.voice")
     page.locator('[data-page-id="19"]').click()
     page.wait_for_function("d.bestiary().actor?.key==='nivor'")
     page.locator('[data-pattern="1"]').click()
@@ -303,11 +310,13 @@ def offline_check(browser, english):
     page.locator('.vs-skip').click()
     page.locator('[data-world="5"]').click()
     page.locator('[data-stage="18"]').click()
-    page.locator('.mission-actions [data-action=practice]').click()
+    page.locator('.mission-actions [data-action=solo]').click()
     page.wait_for_function("played.length===2", timeout=6000)
     assert page.locator('#rival-name').inner_text().upper() == "NIVOR"
     page.locator('.vs-skip').click()
     page.wait_for_function("bombRift.snapshot().phase==='boss' && bombRiftBosses().active.includes('nivor')")
+    page.wait_for_function("played.some(duration=>Math.abs(duration-8.3)<.1) && document.querySelector('#boss-health[data-solo]')",
+                           timeout=12000)
     assert page.evaluate("bombRift.snapshot().practice")
     page.keyboard.press("Escape")
     page.locator('#modal-root [data-action=leave-practice]').click()

@@ -1,4 +1,5 @@
 import { outlineGuardian } from './guardian-outline.js';
+import { StagePerformance } from './stage-performance.js';
 import * as THREE from 'three';
 
 // The imported silhouettes include bells, legs, antlers and capes of very
@@ -53,6 +54,7 @@ export function fitGuardian(actor, hero, duel) {
   actor.root.scale.setScalar(actor.arenaScale);
   actor.root.userData.labelHeight = height + .36;
   outlineGuardian(actor,hero,windowCut);
+  actor.instrument=new StagePerformance(actor,hero,windowCut);
   for (const material of actor.surfaces.values()) {
     if (actor.key==='nivor' && /armor|fur/.test(material.name)) {
       material.color.multiplyScalar(.72);

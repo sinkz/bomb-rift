@@ -103,22 +103,30 @@ function decide(g) {
   if (chosen.dir) g.move(...chosen.dir);
 }
 
+const solos=process.argv.includes('--solo');
 function trial(stage) {
-  const g=createPractice(new Game({campaignMode:true}),stage);
-  let ticks=0;
+  const g=createPractice(new Game({campaignMode:true}),stage,solos);
+  let ticks=0,songs=0,waves=0,returns=0;
   while (ticks<60*144 && g.phase!=='dead' && g.phase!=='intermission') {
     if (ticks%6===0) decide(g);
     g.tick(1/60);
     ticks++;
-    for (const e of g.drainEvents()) recordPractice(g,e);
+    for (const e of g.drainEvents()) {
+      recordPractice(g,e);
+      if (e.type==='soloStart') songs++;
+      if (e.type==='soloImpact') { waves++; if(e.reflected) returns++; }
+    }
     assert.equal(g.tile(g.player.x,g.player.z),0,'Player trapped in stage '+stage);
   }
   const {counters,perfect}=g.practiceLog;
   return {stage,win:g.phase==='intermission',seconds:+(ticks/60).toFixed(1),hp:g.player.hp,
-    bombs:g.stats.bombsPlaced,dashes:g.stats.dashes,counters,perfect,damage:g.stats.damageTaken};
+    bombs:g.stats.bombsPlaced,dashes:g.stats.dashes,counters,perfect,damage:g.stats.damageTaken,songs,waves,returns};
 }
 
-const results=Array.from({length:CAMPAIGN_LENGTH},(_,i)=>trial(i+1));
+const results=Array.from({length:CAMPAIGN_LENGTH},(_,i)=>i+1)
+  .filter(stage=>!solos || stage%3!==1).map(trial);
 console.table(results);
 assert(results.every(r=>r.win), 'Inspect the failed practice encounters above');
-assert(results.some(r=>r.counters>0) && results.some(r=>r.perfect>0));
+assert(results.some(r=>r.perfect>0));
+if (solos) assert(results.every(r=>r.songs>0) && results.some(r=>r.waves>0));
+else assert(results.some(r=>r.counters>0));

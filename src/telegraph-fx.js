@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import { perfectTiming } from './frenzy.js';
 
-const FORM = { strike: 0, signature: 1, web: 2, passage: 3, frenzy: 4, bomb: 5, echo: 6, charge: 7 };
-const TINT = [0xff3b51, 0xff318b, 0x6cc6ff, 0x71e8cf, 0xff503e, 0xff942c, 0xb487ff, 0xff6532].map(hex => new THREE.Color(hex));
+const FORM = { strike: 0, signature: 1, web: 2, passage: 3, frenzy: 4, bomb: 5, echo: 6, charge: 7, solo: 8 };
+const TINT = [0xff3b51, 0xff318b, 0x6cc6ff, 0x71e8cf, 0xff503e, 0xff942c, 0xb487ff, 0xff6532, 0xff2647].map(hex => new THREE.Color(hex));
 const vertex = `
 attribute vec3 tile;
 attribute vec4 signal;
@@ -79,6 +79,11 @@ void main() {
     float side = abs(dot(v, vec2(-dir.y, dir.x)));
     mark = line(forward + side - .33, .086) * (1.0 - step(.53, side));
     alpha *= .78;
+  } else if (form == 8.0) {
+    float meter = 1.0 - step(.52, d.y);
+    mark = line(d.x, .086) * meter + line(d.x-.295, .084) * (1.0-step(.29, d.y));
+    ink = vec3(1., .73, .48);
+    alpha += .09;
   }
   float body = clamp(mark + frame, 0.0, 1.0);
   vec3 color = hue * (.48 + .27 * fill) + hue * glow * body;
@@ -102,7 +107,7 @@ void main() {
 export function telegraphCue(warning, dashCooldown = 0) {
   const { timer, duration } = warning;
   const form = warning.damage === 0 ? FORM.passage : warning.effect === 'snare' ? FORM.web
-    : warning.signature ? FORM.signature : warning.frenzy ? FORM.frenzy : FORM.strike;
+    : warning.solo ? FORM.solo : warning.signature ? FORM.signature : warning.frenzy ? FORM.frenzy : FORM.strike;
   const perfect = dashCooldown <= 0 && perfectTiming(warning);
   return { form, done: duration ? THREE.MathUtils.clamp(1 - timer / duration, 0, 1) : 1, perfect };
 }

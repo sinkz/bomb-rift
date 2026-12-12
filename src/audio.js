@@ -1,6 +1,8 @@
 import { Music, THEMES } from './music.js';
 import { RecordedMusic } from './recorded-music.js';
 import { Effects } from './sound-effects.js';
+import { SoloAudio, liveSolo } from './solo-audio.js';
+import { SOLOS } from './solo-score.js';
 
 const volume = value => Math.min(1, Math.max(0, value));
 const hasOwnSound = new Set(['bomb','dash','sigil','start','pause','resume','taunt','reroll','buy-life','abandon']);
@@ -43,10 +45,12 @@ export class Sound {
     this.master = ctx.createGain(); this.master.gain.value = 0; this.master.connect(limiter);
     this.musicGate = ctx.createGain(); this.musicGate.gain.value = 0; this.musicGate.connect(limiter);
     this.duck = ctx.createGain(); this.duck.connect(this.musicGate);
-    this.music = new Music(ctx, this.duck);
+    const bed=ctx.createGain(); bed.connect(this.duck);
+    this.music = new Music(ctx, bed);
+    this.solos = new SoloAudio(ctx, this.duck, bed);
     this.effects = new Effects(ctx, this.master, (level, hold) => this.dipMusic(level, hold));
     if (this.refugeTracks.length) {
-      this.recorded = new RecordedMusic(ctx, this.duck, this.refugeTracks);
+      this.recorded = new RecordedMusic(ctx, bed, this.refugeTracks);
       this.recorded.select(this.refugeTrack);
     }
     ctx.addEventListener?.('statechange', () => { this.running = ctx.state === 'running'; });
@@ -88,7 +92,7 @@ export class Sound {
     this.recorded?.select(id);
     return true;
   }
-  update(game, sceneKey = null) {
+  update(game, sceneKey = null, preview = null) {
     if (!this.music) return;
     const hidden = this.muted || document.hidden;
     const musicOn = !hidden && this.musicEnabled && this.volume > 0;
@@ -103,6 +107,8 @@ export class Sound {
       this.musicGate.gain.setTargetAtTime(musicOn ? 1.32 : 0, this.ctx.currentTime, .009);
     }
     const stage = game.stage, world = stage.world.id;
+    if (musicOn && game.boss) this.solos.load(world);
+    this.solos.sync(musicOn ? preview || liveSolo(game) : null, musicOn ? this.volume : 0);
     if (fx && this.ready) this.effects.watch(game, world);
     const recorded = sceneKey === 'refuge' && !!this.refugeTrack && !!this.recorded;
     this.recorded?.update(recorded && musicOn, this.volume);
@@ -122,12 +128,13 @@ export class Sound {
     const music = this.music, recorded = music?.key === 'refuge' && this.refugeTrack && this.recorded;
     const theme = THEMES[music?.key || 'menu'];
     const synthetic = !recorded || recorded.failed;
+    const solo = SOLOS[this.solos?.voice?.world];
     return {
       state: this.ctx?.state || 'awaiting-gesture', enabled: this.musicEnabled, muted: this.muted,
       volume: this.volume, effects: this.enabled, effectsVolume: this.effectsVolume,
-      track: synthetic ? music?.battle ? theme.guardian : theme.name : recorded.name,
-      playback: synthetic ? music?.quiet || !this.ready ? 'paused' : 'playing' : recorded.state,
-      boss: music?.boss || false, bpm: synthetic ? music?.bpm : null, intensity: music?.intensity ?? 0,
+      track: solo?.name ?? (synthetic ? music?.battle ? theme.guardian : theme.name : recorded.name),
+      playback: solo ? 'playing' : synthetic ? music?.quiet || !this.ready ? 'paused' : 'playing' : recorded.state,
+      boss: music?.boss || false, bpm: solo?.bpm ?? (synthetic ? music?.bpm : null), intensity: music?.intensity ?? 0,
     };
   }
 }

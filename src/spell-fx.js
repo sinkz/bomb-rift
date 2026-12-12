@@ -2,6 +2,8 @@ import { SpellField } from './spell-field.js';
 import { elementalImpact, elements, prepareStrike, rimSpray } from './elemental-fx.js';
 import { channel, contactBurst, hordeSpell, net } from './horde-spells.js';
 import { encounterCast } from './battle-signals.js';
+import { SoundWaves, releaseWave } from './solo-fx.js';
+import { SOLOS } from './solo-score.js';
 
 const tau=Math.PI*2;
 const {sin,cos}=Math;
@@ -37,6 +39,7 @@ function sparks(f,e,u) {
 export class SpellFX {
   constructor(scene) {
     this.field=new SpellField(scene);
+    this.waves=new SoundWaves(scene);
     this.active=[];
   }
   effect(event,life) {
@@ -48,6 +51,7 @@ export class SpellFX {
     const {type,x,z,cells,source}=event;
     if (type==='arena' || type==='map') {
       this.active.length=0;
+      this.waves.mesh.visible=false;
       this.entering=null;
       this.field.begin(g); this.field.end();
       return;
@@ -56,6 +60,21 @@ export class SpellFX {
       if (g.finale) this.entering={id:g.finale.id,delay:.52};
     }
     if (type==='rimFall' && !soft) this.effect(event,1.37);
+    if (type==='soloStart') {
+      scene.pulse(x,z,SOLOS[event.world].light,3.7,.49);
+      scene.impactLight(x,z,SOLOS[event.world].color,13,5,2.8);
+    }
+    if (type==='soloImpact') {
+      const tint=event.reflected?mint:SOLOS[event.world].light;
+      const at=event.reflected?event:event.origin;
+      scene.pulse(at.x,at.z,tint,event.bar===1?5.68:3.19,.43);
+      scene.impactLight(at.x,at.z,tint,17,5,.72);
+      if (!soft) {
+        this.effect(event,.656);
+        scene.shake=Math.max(scene.shake,event.reflected?.21:.069);
+        if (event.reflected || event.bar===3) scene.hit(.041);
+      }
+    }
     if (type==='slamLanded') {
       const tint=event.parry?mint:event.color;
       const p=event.parry?event.target:event.jump?event:event.target;
@@ -118,7 +137,8 @@ export class SpellFX {
       this.entering=null;
     }
     const cast=encounterCast(g);
-    if (cast?.slam && !g.finale.stagger) prepareStrike(f,scene,cast,element);
+    if ((cast?.slam || cast?.solo) && !g.finale.stagger) prepareStrike(f,scene,cast,element);
+    this.waves.frame(f,scene,cast);
     if (g.player.slow>0) net(f,g.player.x,g.player.z,g.player.slow);
     for (const w of g.warnings) if (w.caster && !w.champion) hordeSpell(f,w,soft);
     for (const e of g.enemies) if (e.mending>0 || e.windup>0 || e.type==='mimic') channel(f,scene,e);
@@ -132,6 +152,8 @@ export class SpellFX {
       this.active[keep++]=slot;
       if (e.type==='rimFall') {
         rimSpray(f,g,e.cells,element,slot.age,quality);
+      } else if (e.type==='soloImpact') {
+        releaseWave(f,e,u,quality);
       } else if (e.type==='barriersBroken') {
         for (const p of e.cells) debris(f,p,u,quality);
       } else if (e.type==='enemyExplosion' || e.type==='arrival') {

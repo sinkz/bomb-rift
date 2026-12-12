@@ -38,6 +38,8 @@ export function bookMarkup() {
       <b class="study-folio" aria-hidden="true"></b>
       <div class="study-portrait"></div>
       <div class="fitting-model" tabindex="0" aria-label="Girar modelo" role="group"></div>
+      <button data-study-solo hidden><i class="level-meter" aria-hidden="true"></i><span></span></button>
+      <div class="study-beats" aria-hidden="true" hidden><i></i><i></i><i></i><i></i></div>
       <div class="fitting-controls">
         <button data-spin="-1" aria-label="Girar para a esquerda">‹</button>
         <button data-spin="0">Girar</button>

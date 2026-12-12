@@ -6,6 +6,7 @@ import { ArenaScenery } from './arena-scenery.js';
 import { TelegraphField } from './telegraph-fx.js';
 import { GuardianSeal } from './guardian-seal.js';
 import { encounterCast } from './battle-signals.js';
+import { ARENA_RITES } from './boss-mechanics.js';
 import { ImpactFX } from './impact-fx.js';
 import { PlatformFX } from './platform-fx.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -21,6 +22,7 @@ import { enamel } from './spark-finish.js';
 import { fitGuardian, arenaFinish } from './encounter-art.js';
 import { SpellFX } from './spell-fx.js';
 import { animateEncounter, poseEvent, resetGesture, retireChampion, fallChampion } from './encounter-motion.js';
+import { soloPose, soloTime } from './solo-score.js';
 import { BiomeAtmosphere, fxFor, deathFx, PICKUP_FX, rarityFx } from './biome-fx.js';
 import { ParticleField, SPRITE, SPRITE_FOR_GEO, rampFor, rampColor } from './particles.js';
 
@@ -120,9 +122,30 @@ export class ArenaScene {
         const next = this.makeEnemy('boss', boss.variant);
         next.position.copy(previous.position); next.quaternion.copy(previous.quaternion);
         this.dynamic.remove(previous); this.dynamic.add(next); this.objects.set(boss.id, next);
+        this.warmGuardian(next);
       }
     }).catch(error => { if (key === bossKeyFor(this.game.biome.id)) this.bossStatus = 'fallback'; console.error('Falha ao carregar os guardiões:', error); });
     return this.bossesReady;
+  }
+  warmGuardian(model) {
+    // Queue the GPU work during the entrance. Waiting for a rune or a wave
+    // to become visible can stall the very downbeat a player needs to dodge.
+    // Match the composer's linear render target and the arena's light count.
+    const { renderer, camera, scene } = this;
+    const target = renderer.getRenderTarget();
+    const anchor = this.makeAnchor(ARENA_RITES[this.game.biome.id].color);
+    // Instruments stay detached from the skeleton outside a performance.
+    const instrument = model.userData.actor?.instrument?.root;
+    try {
+      renderer.setRenderTarget(this.composer.readBuffer);
+      if (instrument) renderer.compile(instrument, camera, scene);
+      for (const piece of [model, anchor, this.spells.waves.mesh, this.seal.mesh,
+        this.telegraphs.mesh, this.impacts.mesh, this.impacts.trail]) {
+        renderer.compile(piece, camera, scene);
+      }
+    } finally {
+      renderer.setRenderTarget(target);
+    }
   }
   at(x, z) { return [x - (this.game.width - 1) / 2, z - (this.game.height - 1) / 2]; }
   resize() {
@@ -850,12 +873,13 @@ export class ArenaScene {
       if (actor) {
         // The warning clock stays aligned to simulation time through hit-stop.
         const warning = cast?.bossId === entity.id ? cast : null;
-        if (warning && !actor.windup && !entity.stagger && actor.shot?.name !== 'Stagger')
+        if (warning && !warning.solo && !actor.windup && !entity.stagger && actor.shot?.name !== 'Stagger')
           actor.prepare(warning.timer, warning.signature);
         resetGesture(actor);
         actor.update(q.combatDt, {
           moving: game.active && moving, slow: entity.slow > 0, reducedMotion: this.reducedMotion,
           casting: !!warning, castTimer: warning?.timer, recovery: entity.recovery || 0,
+          solo: warning?.solo ? soloPose(warning.solo.world,soloTime(warning)) : null,
           hitFlash: entity.hitFlash, exposed: entity.stagger > 0 || entity.exposed > 0,
         });
         obj.scale.setScalar(actor.arenaScale * (1 + (this.reducedMotion ? 0 : entity.hitFlash * .29)));
@@ -877,7 +901,8 @@ export class ArenaScene {
       }
       if (actor && game.active) {
         const target=entity.castTimer>0 && entity.castTarget ? entity.castTarget : game.player;
-        const dir=moving&&entity.facing ? entity.facing : [target.x-entity.x,target.z-entity.z];
+        // Face out from the stage during a solo. The floor locks independently.
+        const dir=cast?.solo ? [10,15] : moving&&entity.facing ? entity.facing : [target.x-entity.x,target.z-entity.z];
         if(dir[0]||dir[1]) {
           const angle=Math.atan2(dir[0],dir[1]);
           const delta=Math.atan2(Math.sin(angle-obj.rotation.y),Math.cos(angle-obj.rotation.y));
@@ -1045,11 +1070,14 @@ export class ArenaScene {
   }
   animateBoss(event) {
     const boss = this.game.boss;
-    if (event.type === 'boss' && boss) this.ensureObject(boss.id, () => this.makeEnemy('boss', boss.variant), boss);
+    if (event.type === 'boss' && boss) {
+      const model=this.ensureObject(boss.id, () => this.makeEnemy('boss', boss.variant), boss);
+      this.warmGuardian(model);
+    }
     const obj = this.objects.get(event.id ?? boss?.id), actor = obj?.userData.actor;
     if (!actor) return;
     if (event.type === 'enemyHit') actor.play('Hit', { priority: 60 });
-    if (event.type === 'warning' && !boss?.stagger) actor.prepare(event.duration, event.signature);
+    if (event.type === 'warning' && !event.solo && !boss?.stagger) actor.prepare(event.duration, event.signature);
     if (event.type === 'bossPhase' && !boss?.castTimer && !boss?.stagger) actor.changePhase();
     if (event.type === 'bossStagger') actor.stagger(boss?.stagger || (event.parry ? 2 : 4));
     if (event.type === 'bossImpact') actor.impact();

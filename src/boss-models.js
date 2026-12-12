@@ -141,7 +141,13 @@ export class BossActor {
     this.play('Enrage', { priority: 70, duration: .84 });
   }
   update(dt, { moving = false, slow = false, casting = false, castTimer, recovery = 0,
-    hitFlash = 0, exposed = false, reducedMotion = false } = {}) {
+    hitFlash = 0, exposed = false, reducedMotion = false, solo = null } = {}) {
+    this.instrument?.restore();
+    if (solo && !this.shot?.hold) {
+      this.windup = this.impactTime = this.walkHold = 0;
+      this.shot = null;
+      moving = false;
+    }
     this.poseTime += dt;
     this.impactTime = Math.max(0, this.impactTime - dt);
     this.walkHold = moving ? .24 : Math.max(0, this.walkHold - dt);
@@ -178,6 +184,7 @@ export class BossActor {
     this.pose.rotation.set(lean * strain + swing * recoil + .061 * rest,
       twist * (strain - .66 * recoil), twist * .25 * rest);
     this.pose.position.y = rise * strain;
+    this.instrument?.perform(solo,reducedMotion);
     const glow = strain * .077 + hit * .164;
     for (const [base, surface] of this.surfaces) {
       surface.emissive.copy(base.emissive);
@@ -190,6 +197,7 @@ export class BossActor {
     }
   }
   reset() {
+    this.instrument?.stop();
     this.poseTime = this.impactTime = this.walkHold = this.windup = this.charge = 0;
     this.signature = false;
     this.pose.position.set(0, 0, 0);
@@ -203,6 +211,7 @@ export class BossActor {
     this.transition('Idle', true, 1, 0); this.mixer.update(0);
   }
   dispose() {
+    this.instrument?.dispose();
     this.mixer.stopAllAction(); this.mixer.uncacheRoot(this.model);
     const skeletons = new Set(); this.model.traverse(o => { if (o.isSkinnedMesh) skeletons.add(o.skeleton); });
     for (const skeleton of skeletons) skeleton.dispose();

@@ -7,6 +7,7 @@ import { BossLibrary } from '../src/boss-models.js';
 import { ArenaScene } from '../src/scene.js';
 import { fitGuardian } from '../src/encounter-art.js';
 import { resetGesture, animateEncounter } from '../src/encounter-motion.js';
+import { SOLOS, barTime, soloPose } from '../src/solo-score.js';
 
 const names = ['morthos', 'vulkar', 'nyxara', 'briarok', 'fulgra', 'nivor'];
 const models = new Map(await Promise.all(names.map(async (name, i) => {
@@ -14,6 +15,52 @@ const models = new Map(await Promise.all(names.map(async (name, i) => {
   return [name, await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '')];
 })));
 const library = new BossLibrary(models);
+
+test('each instrument follows the guardian rig and restores the original pose on interruption',()=>{
+  const shapes=['bell','guitar','harp','tom','deck','keyboard'];
+  for(const [i,world] of Object.keys(SOLOS).entries()) {
+    const a=library.create(world),other=library.create(world);
+    const player=new THREE.Vector3();
+    fitGuardian(a,player,true);
+    fitGuardian(other,player,false);
+    const {root,bones,material}=a.instrument;
+    const before=Object.values(bones).map(b=>b.quaternion.clone());
+    assert(!root.parent);
+    const piece=root.getObjectByName('solo-'+shapes[i]);
+    assert(piece && piece.geometry.attributes.position.count>100);
+    assert.equal(piece.geometry,other.instrument.root.getObjectByName(piece.name).geometry);
+    assert.notEqual(material,other.instrument.material);
+    for(let k=1;k<128;k++) {
+      const pose=soloPose(world,k*barTime(world)/32);
+      a.update(0,{solo:pose});
+      a.root.updateMatrixWorld(true);
+      assert.equal(root.parent,bones.torso);
+      assert(piece.matrixWorld.elements.every(Number.isFinite));
+      assert(!other.instrument.root.parent);
+      for(const b of Object.values(bones)) assert(Math.abs(b.quaternion.length()-1)<.001);
+      if(k%8===0) {
+        const box=new THREE.Box3().setFromObject(root);
+        const size=box.getSize(new THREE.Vector3());
+        assert(size.x>1.3 && size.x<8 && size.z<7 && size.y>1 && size.y<7,world+' '+size.toArray());
+      }
+    }
+    a.update(0);
+    assert(!root.parent);
+    for(const [j,b] of Object.values(bones).entries()) assert(b.quaternion.equals(before[j]),world+' '+b.name);
+    const reduced=t=>{
+      a.update(0,{solo:soloPose(world,t),reducedMotion:true});
+      a.root.updateMatrixWorld(true);
+      return piece.matrixWorld.toArray();
+    };
+    assert.deepEqual(reduced(.6),reduced(1.87));
+    a.reset();
+    assert(!root.parent);
+    let released=0;
+    material.addEventListener('dispose',()=>released++);
+    a.dispose();other.dispose();
+    assert.equal(released,1);
+  }
+});
 
 test('every chase and duel model is taller than Spark, outlined and still bound to its rig',()=>{
   const spark=ArenaScene.prototype.makePlayer();

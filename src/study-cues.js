@@ -55,6 +55,8 @@ const notes = {
     'The ice ring crosses both diagonals. Take one straight step from the center.'],
   pulse: ['O pulso repete as marcas do frenesi. Cruze uma casa vermelha com a esquiva no último instante.',
     'The pulse repeats the frenzy pattern. Dash through a red tile at the last moment.'],
+  solo: ['Duas ondas partem do chefe e duas miram você. Saia da marca ou faça duas esquivas perfeitas para cortar o som.',
+    'Two waves spread from the boss. The next two lock onto your tile. Move when marked or land two perfect dashes to cut the sound.'],
 };
 
 export const studyTip = (world,id) => (notes[world+'.'+id] || notes[id])?.[0];

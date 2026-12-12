@@ -2,6 +2,7 @@ import { CHAMPIONS } from './champions.js';
 import { leapCounter } from './impact-moves.js';
 import { perfectNearby } from './frenzy.js';
 import { PHASE_LABELS } from './boss-mechanics.js';
+import { SOLOS } from './solo-score.js';
 
 // Project into the playable rectangle, leaving room for the arrowhead. A
 // large enemy near the edge remains its own marker until its centre is gone.
@@ -47,7 +48,14 @@ export function encounterSignal(game) {
     leap = leapCounter(game,cast);
     hint = mode === 'rite' ? 'Rito sem dano' : leap==='short' ? 'Pavio curto!' :
       leap==='wait' ? 'Espere o sinal' : leap && leap!=='full' ? 'Bomba no alvo' : 'Saia da marca';
-    if (leap==='armed') {
+    if (cast.solo) {
+      const bar=cast.solo.bar;
+      hint=(bar<2?'Onda ':'Mira ')+(bar+1)+'/4';
+    }
+    if (cast.solo && cast.perfect) {
+      mode='counter';
+      hint=cast.solo.echoes?'Eco 2/2':'Eco 1/2';
+    } else if (leap==='armed') {
       mode='counter';
       hint='Salto bloqueado';
     } else if (leap!=='ready' && perfectNearby(cast, game.player)) {
@@ -62,7 +70,7 @@ export function encounterSignal(game) {
   return {
     action, hint, mode, cast, leap,
     title: champion ? (CHAMPIONS[game.biome.id]?.title || game.stage.name) : game.biome.title,
-    act: champion ? 'Caçada' : PHASE_LABELS[b.phase || 1],
+    act: cast?.solo ? 'Solo · '+SOLOS[cast.solo.world].bpm+' BPM' : champion ? 'Caçada' : PHASE_LABELS[b.phase || 1],
   };
 }
 

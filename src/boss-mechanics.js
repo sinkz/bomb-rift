@@ -213,8 +213,7 @@ export function carveSafeHouse(game, cells, duration) {
   return cells.filter(c => c.x !== refuge.x || c.z !== refuge.z);
 }
 
-export function queueArenaRite(game, { entrance = false, desperation = false } = {}) {
-  if (!game.boss || game.warnings.some(w => w.rite)) return false;
+export function arenaRiteCells(game,entrance=false) {
   const rite = ARENA_RITES[game.biome.id], b = game.boss, candidates = [];
   const cx = Math.floor(game.width / 2), cz = Math.floor(game.height / 2);
   const offset = b.attackIndex % 2 ? 2 : -2;
@@ -238,6 +237,13 @@ export function queueArenaRite(game, { entrance = false, desperation = false } =
       if(x>0&&z>0&&x<game.width-1&&z<game.height-1&&!game.isVoid(x,z))cells.push({x,z});
     }
   }
+  return cells;
+}
+
+export function queueArenaRite(game, { entrance = false, desperation = false } = {}) {
+  if (!game.boss || game.warnings.some(w => w.rite)) return false;
+  const rite = ARENA_RITES[game.biome.id], b = game.boss;
+  let cells=arenaRiteCells(game,entrance);
   if (!cells.length) return false;
   // Act III opens its escape routes immediately, without a damaging rite
   // or a teleport. The only timed mark is the guardian's signature itself.
@@ -263,6 +269,12 @@ export function resolveArenaRite(game, warning) {
   const rite = ARENA_RITES[warning.rite];
   breakBarriers(game, warning.cells);
   const sites = warning.cells.filter(c => game.tile(c.x,c.z) === 0 && Math.abs(c.x-game.player.x)+Math.abs(c.z-game.player.z) > 2 && !game.bombs.some(b => b.x===c.x&&b.z===c.z));
+  // An anchor appearing in an existing fuse's blast would immediately
+  // silence the performance without the player choosing to break it.
+  if (warning.solo && game.bombs.length) {
+    const blasts=new Set(game.bombs.flatMap(b=>game.blastCells(b)).map(c=>c.x+','+c.z));
+    sites.sort((a,b)=>Number(blasts.has(a.x+','+a.z))-Number(blasts.has(b.x+','+b.z)));
+  }
   game.anchors = [];
   for (const cell of sites.filter((_,i) => i % Math.max(1,Math.floor(sites.length/2))===0).slice(0,2)) {
     game.anchors.push({ id: game.nextId++, ...cell, hp: 2, life: 16, color: rite.color });

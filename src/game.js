@@ -18,6 +18,7 @@ import { updateBossAI } from './boss-ai.js';
 import { challengerFor, CHAMPIONS } from './champions.js';
 import { armImpact, breakBarriers, championPattern, landImpact } from './impact-moves.js';
 import { crackRim, settleRim } from './fracture.js';
+import { soloDue, startSolo, resolveSoloBar } from './solo.js';
 import { tickFrenzy, rewardPerfectDash, strikeHorde, pulseCells, FRENZIES } from './frenzy.js';
 export { SKILLS };
 const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]];
@@ -854,7 +855,13 @@ export class Game {
     this.spawnClock = this.spawnInterval;
     this.emit('boss', { line: challengerFor(this.stage).line, bonus });
   }
-  openBossArena() { queueArenaRite(this, { entrance: true }); }
+  openBossArena() {
+    // The atlas offers both openers so players can practise the original
+    // landing counter as well as the musical duel, even on a locked stage.
+    const musical = this.practice ? this.soloPractice : this.stage.kind === 'duel';
+    if (musical && startSolo(this,true)) return;
+    queueArenaRite(this, { entrance: true });
+  }
   bossAttack(delay = 0) {
     if (!this.boss) return null;
     const p = this.player, b = this.boss;
@@ -1166,7 +1173,10 @@ export class Game {
     this.stepHazards(dt);
     this.checkArenaCleared();
     this.hazardClock -= dt;
-    if (this.hazardClock <= 0) { this.hazardClock = Math.max(5, 12 - this.stage.local); if (!this.frenzy) this.environmentAttack(); }
+    if (this.hazardClock <= 0) {
+      this.hazardClock = Math.max(5, 12 - this.stage.local);
+      if (!this.frenzy && !this.warnings.some(w=>w.solo)) this.environmentAttack();
+    }
     this.spawnClock -= dt;
     if (this.spawnClock <= 0) {
       this.spawnClock = this.spawnInterval;
@@ -1246,7 +1256,10 @@ export class Game {
       const b = this.boss, phase = bossPhaseFor(b);
       // Three real acts instead of one fury flip: each threshold wipes the
       // pending marks, reopens the arena (fresh anchors) and resets the rhythm.
-      if (phase > b.phase && (phase === 3 || (!b.stagger && !b.frozen))) {
+      // Finish the current passage before fury. Death, flight, a broken
+      // anchor and the last act always interrupt immediately.
+      if (!b.recovery) b.soloRecovery=false;
+      if (phase > b.phase && (phase === 3 || (!b.stagger && !b.frozen && !b.soloRecovery && !this.warnings.some(w=>w.solo)))) {
         b.phase = phase; b.comboQueue = []; b.cycle = []; b.lastMove = null; b.signatureBeat = 0; b.retreat = 0;
         b.castTimer = 0; b.recovery = 0; b.exposed = 0; b.attackCooldown = phase >= 3 ? 1.1 : 1.6;
         b.riteCounter = 3;
@@ -1266,7 +1279,10 @@ export class Game {
         b.attackCooldown -= dt;
         // The beat is read after the attack, so a pattern that just linked a
         // follow-up gets the fast second half of its combo.
-        if (b.attackCooldown <= 0) { this.bossAttack(); b.attackCooldown = bossRhythm(this, b); }
+        if (b.attackCooldown <= 0) {
+          if (!soloDue(this,b) || !startSolo(this)) this.bossAttack();
+          b.attackCooldown = bossRhythm(this, b);
+        }
       }
     }
     for (const w of [...this.warnings]) {
@@ -1276,7 +1292,10 @@ export class Game {
           Object.assign(this.champion, {castTimer:0, recovery:1.25, exposed:1, intent:'recover'});
           if (w.slam && landImpact(this,this.champion,w)) this.emit('bossStagger',{id:w.champion,x:this.champion.x,z:this.champion.z,parry:true,champion:true});
         }
-        if (w.bossId) {
+        if (w.solo) {
+          if (!this.active || this.boss?.id!==w.bossId) continue;
+          resolveSoloBar(this,w);
+        } else if (w.bossId) {
           if (!this.boss || this.boss.id !== w.bossId) continue;
           // Desperation buys a longer counter-attack window: the bigger the
           // telegraph the player just read, the wider the opening it earns.
@@ -1299,8 +1318,8 @@ export class Game {
         flame.move=w.move;
         flame.name=w.technique || w.name;
         this.flames.push(flame); this.applyFlame(flame);
-        if (w.frenzy && this.active) strikeHorde(this, w.cells);
-        this.emit(w.effect === 'snare' ? 'webBurst' : 'enemyExplosion', { cells:w.cells,source:origin, target:w.target, effect:w.effect, move:w.move });
+        if ((w.frenzy || w.solo) && this.active) strikeHorde(this, w.cells);
+        if (!w.solo) this.emit(w.effect === 'snare' ? 'webBurst' : 'enemyExplosion', { cells:w.cells,source:origin, target:w.target, effect:w.effect, move:w.move });
       }
     }
     this.warnings = this.warnings.filter(w => w.timer > 0);
