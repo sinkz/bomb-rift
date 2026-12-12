@@ -114,7 +114,7 @@ function skirt(rig){
     });
   }
   for(const s of signs){
-    const {a,b,hand}=rig.arm(s,[s*.513,.505,.008],[s*.397,-.359,.018],[s*.32,-.318,.307],.164);
+    const {a,b,hand}=rig.arm(s,[s*.568,.411,.026],[s*.421,-.381,.064],[s*.32,-.318,.307],.164);
     a.ball(mint,[.054*s,.053,0],[.26,.232,.255]);
     hand.ball(snow,[0,-.068,.082],[.171,.164,.165]);
     for(let j=-1;j<2;j++)hand.ball(0xf5bdff,[s*.047+.081*j,-.122,.171],[.055,.096,.08]);
@@ -167,6 +167,8 @@ function laserHarp(rig){
   amulet.cut(brass,[0,0,.082],star(5,.224,.133),.161);
   amulet.cut(sherbet,[0,0,.185],star(5,.144,.077),.078);
   for(const s of signs){
+    const spark=frame.child('Overtone'+tag(s));
+    spark.cut(s<0?light:sherbet,[0,0,0],star(4,.107,.031),.024,undefined,.003);
     const hand=rig.reach(frame,s,[s*.634,1.805,.176],.129,
       ({wave:t})=>[s*(1.045+.06*cos(t)),1.34+.075*sin(t+s),.845],[s*.235,-.045,-.228]);
     hand.ball(mint,[s*.226,-.043,-.209],[.112,.131,.118]);
@@ -178,10 +180,14 @@ function laserHarp(rig){
     }
     hand.pipe(snow,[[s*.19,0,-.166],[s*.138,.118,-.119],[s*.105,.138,-.084]],.039);
     hand.cut(candy,[s*.171,.001,-.069],star(4,.082,.039),.012,undefined,0);
-    rig.animate(({solo,t})=>{
+    rig.animate(({solo,t,phrase})=>{
       if(!solo)return;
       hand.position.set(s*.29,.175*sin(t*(s<0?5:7)+s)+.062*sin(t*16),0);
-      hand.rotation.x=.157*sin(t*16+s);
+      hand.rotation.x=.157*phrase.stroke*s;
+      const u=(phrase.note%2+phrase.progress)*.5;
+      spark.position.set(s*.29,hand.position.y*(1-u)+s*.575*u,.047);
+      spark.scale.setScalar(.055+.95*sin(PI*u));
+      spark.rotation.z=u*PI;
     });
   }
   rig.animate(({solo,t,attack})=>{

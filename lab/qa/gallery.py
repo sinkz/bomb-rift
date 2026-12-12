@@ -72,6 +72,13 @@ with sync_playwright() as pw:
     if not dev:
         ctx.set_offline(True)
     page = ctx.new_page()
+    page.add_init_script("""window.audioChecks=[];
+        const start=AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start=function(...args){
+          const data=this.buffer.getChannelData(0);
+          audioChecks.push({duration:this.buffer.duration,signal:data.some(n=>Math.abs(n)>.06)});
+          return start.apply(this,args);
+        };""")
     if dev:
         page.route_web_socket('**', lambda _: None)
     page.on('pageerror', lambda e: errors.append(str(e)[:320]))
@@ -86,6 +93,13 @@ with sync_playwright() as pw:
         seek(.182)
         if screens:
             capture(f'pair-{key}')
+        previous = page.evaluate("audioChecks.length")
+        page.locator('#sound').click()
+        page.wait_for_function("i=>audioChecks.length>i", arg=previous)
+        audio = page.evaluate("audioChecks.at(-1)")
+        assert audio['signal'] and abs(audio['duration'] - 960/[120,150,132,144,160,128][key]) < .001
+        page.locator('#sound').click()
+        seek(.182)
         page.locator('#hands').click()
         wait()
         assert page.locator('#hands').get_attribute('data-hand') == '1'
@@ -113,8 +127,22 @@ with sync_playwright() as pw:
     page.locator('#pane-b .expand').click()
     wait()
     assert page.locator('#pane-a').is_hidden()
+    for kind in ('cpp','old','js'):
+        page.locator('#pane-b select').select_option(kind)
+        page.wait_for_function("()=>!document.querySelector('#stage[aria-busy=true]')")
+        wait()
     page.keyboard.press('Escape')
     assert page.locator('#pane-a').is_visible()
+    page.locator('#pane-a select').select_option('cpp')
+    page.locator('#pane-b select').select_option('js')
+    seek(0)
+    page.keyboard.press('Shift+ArrowRight')
+    wait()
+    assert abs(float(page.locator('#seek').input_value()) - 2/64) < .0001
+    page.keyboard.press('Shift+ArrowLeft')
+    wait()
+    assert float(page.locator('#seek').input_value()) == 0
+    seek(.55)
     page.keyboard.press('0')
     page.keyboard.press('g')
     assert page.locator('#turn').get_attribute('aria-pressed') == 'true'
@@ -166,7 +194,7 @@ with sync_playwright() as pw:
     for w,h in [(1280,720),(2560,1080),(960,540),(865,768),(768,1024),(844,390),(667,375),(390,844),
                 (360,740),(320,568),(1080,2340),(1536,864)]:
         inspect_size(w,h)
-    print('Checked playback, audio toggle, orbit, zoom, isolation and 12 viewports.')
+    print('Checked six decoded songs, seeking by note, orbit, zoom, isolation and 12 viewports.')
     if not dev:
         assert not requests, requests
         print('No HTTP requests in the offline gallery.')

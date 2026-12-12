@@ -202,7 +202,7 @@ export function createStudio(canvas){
       const pane=panes[i],{scene,camera,plate,dust,viewport}=pane;
       const {x,y,w,h}=viewport;
       if(!actor||!w||!h)continue;
-      if(pane.actor!==actor){
+      if(pane.actor!==actor||actor.root.parent!==scene){
         if(pane.actor)scene.remove(pane.actor.root);
         scene.add(actor.root);
         pane.actor=actor;

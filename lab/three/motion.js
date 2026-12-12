@@ -1,14 +1,16 @@
 import * as T from 'three';
 import { Piece,V,up,PI,TAU,signs,tag,metal,neon,horizontal,ink } from './shapes.js';
 import { soloPose } from '../../src/solo-score.js';
-import { cast } from '../catalog.js';
+import { cast, phrasing } from '../catalog.js';
+import { accents } from './accents.js';
 
 const {sin,cos,pow,max}=Math;
 const ease=(x,a,b)=>T.MathUtils.smootherstep(x,a,b);
 const bump=(x,a,b,c,d)=>ease(x,a,b)*(1-ease(x,c,d));
 function motion(index,id,u){
   const solo=id==='Solo',t=u*TAU;
-  const beat=solo?soloPose(cast[index].world,960/cast[index].bpm*u):null;
+  const beat=solo?soloPose(cast[index].world,960/cast[index].bpm*(u%1)):null;
+  const phrasingAtTime=solo?phrasing(index,u):null;
   const rise=id==='Attack'?bump(u,.03,.317,.365,.578):0;
   const strike=id==='Attack'?bump(u,.357,.506,.58,.969):0;
   const hurt=id==='Hurt'?bump(u,0,.173,.195,.93):0;
@@ -22,7 +24,7 @@ function motion(index,id,u){
   const wave=solo?t*8:t;
   const blink=1-.96*max(hurt,bump(u,.63,.663,.677,.716),stagger*bump(u,.245,.285,.314,.378),
     solo?bump(u,.09,.102,.106,.12):0);
-  return {id,u,t,solo,wave,attack,pulse,beat:beat?.beats??0,rise,strike,hurt,stagger,fall,walk,entrance,land,blink};
+  return {id,u,t,solo,wave,attack,pulse,phrase:phrasingAtTime,rise,strike,hurt,stagger,fall,walk,entrance,land,blink};
 }
 function segment(part,a,b){
   const axis=b.clone().sub(a);
@@ -125,6 +127,7 @@ export class Dancer{
   }
   build(){
     const {root,body,face,stage}=this;
+    accents(this);
     root.seal();
     const bind=[];
     root.traverse(o=>{
@@ -154,6 +157,37 @@ export class Dancer{
       face.rotation.set(.041*sin(t*2+.5)+.57*recoil+.095*attack+.18*stagger,
         .155*sin(t+.67)-.176*step+.133*stagger*sin(3*t),.058*cos(t+.72)+.106*wobble-.179*hurt);
       face.scale.multiplyScalar(1+.022*attack+.061*rise);
+      if(id==='Attack'){
+        const contact=bump(u,.421,.526,.552,.707);
+        root.scale.y*=1-.131*contact;
+        if(this.index===0){
+          root.position.y+=.284*bump(u,.118,.309,.377,.491);
+          body.position.y-=.11*contact;
+          body.rotation.y+=.244*(rise-strike);
+        }
+        if(this.index===1){
+          root.position.z+=.471*strike;
+          body.rotation.y+=.412*rise-.388*strike;
+          body.rotation.z-=.11*(rise-strike);
+        }
+        if(this.index===2){
+          root.position.y+=.249*rise;
+          root.rotation.y=TAU*ease(u,.115,.484);
+        }
+        if(this.index===3){
+          face.scale.multiplyScalar(1+.112*strike);
+          face.rotation.z+=.289*rise-.133*strike;
+        }
+        if(this.index===4){
+          const leap=bump(u,.247,.379,.392,.525);
+          root.position.y+=.456*leap;
+          root.rotation.y=-TAU*ease(u,.224,.583);
+        }
+        if(this.index===5){
+          body.rotation.x-=.303*rise;
+          body.position.y+=.359*rise;
+        }
+      }
       stage.visible=solo;
       for(const part of this.offstage)part.visible=!solo;
       for(const {s,j,a,k,f,thigh,shin,boot} of this.legs){
@@ -166,6 +200,13 @@ export class Dancer{
         knee.x+=s*(.085*land+.12*fall-.097*rise);
         const hip=a.clone();
         hip.y+=body.position.y-baseHeight;
+        if(this.index===5&&j===0&&id==='Attack'){
+          hip.y+=.294*rise;
+          boot.position.y+=.852*rise;
+          boot.position.z+=.431*rise+.169*strike;
+          boot.rotation.x-=.491*rise;
+          knee.y+=.791*rise;knee.z+=.33*rise;
+        }
         segment(thigh,hip,knee);segment(shin,knee,boot.position);
       }
       for(const fn of this.motion)fn(m);

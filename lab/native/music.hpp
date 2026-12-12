@@ -7,7 +7,7 @@ inline int hands(Character& b,int parent,double side,V pole,double length){
     int index=int(side>0);
     string tag=suffix(side);
     V a=b.spec.shoulder;a.x*=side;pole.x*=side;
-    const auto& [name,light,accent,bpm,neck,shoulder,base,trim]=b.spec;
+    const auto& [name,light,accent,neck,shoulder,base,trim]=b.spec;
     const double r=array{.243,.242,.134,.217,.11,.243}[b.id];
     b.bone=b.stage;
     b.orb(base,a,{r*1.54,r*1.33,r*1.47},rz(-side*.12),14,8,.82);
@@ -102,21 +102,30 @@ inline void harp(Character& b){
     }
     for(int j=0;j<4;j++)b.jewel(sea,{1.047,.131+.196*j,.075},{.056,.104,.038});
     b.jewel(sea,{1.024,1.544,0},{.115,.273,.119});
+    array<int,2> overtones{};
     for(double s:sides){
+        overtones[int(s>0)]=b.joint("Harmonic"+suffix(s),frame,{});
+        b.jewel(hot(0xfaf8ac),{},{.058,.106,.023});
+        b.jewel(sea,{},{.109,.031,.021});
         hands(b,frame,s,{1,-.43,-.36},.773);
         pluckingHand(b,s);
     }
-    b.concert=[&b,frame](vector<Pose>& p,const Beat& beat){
+    b.concert=[&b,frame,overtones,top,bottom](vector<Pose>& p,const Beat& beat){
         const double t=beat.phase*tau;
         Frame lyre{{0,1.273+.037*sin(t*4),1.398},rz(-.049+.04*sin(t*4))*ry(.07*cos(t*2))};
         p[frame]={lyre.p,lyre.q};
         for(double s:sides){
             double f=t*(s>0?4:6)+(s>0?0:pi/2);
             double y=(s<0?.094:.248)+.205*sin(f)+.046*sin(t*16+s);
-            Q twist=rx(.04+.156*(.5+.5*sin(t*16+s)));
+            Q twist=rx(.04+.146*(.5+.5*beat.stroke*s));
             V pivot{0,0,-.047};
             Frame palm{V{s*.254,y,0}+pivot-twist*pivot,twist};
             moveArm(b,p,s,lyre,palm,{s*.247,-.048,-.269});
+            const double u=(beat.note%2+beat.progress)*.5;
+            const auto peg=s<0?bottom[6]:top[10];
+            Pose& mark=p[overtones[int(s>0)]];
+            mark.p={s*.254,y+(peg.y-s*.187-y)*ease(u),.047};
+            mark.s=one*(.042+.92*sin(pi*u));
         }
     };
 }

@@ -17,7 +17,7 @@ export async function exportThree(index){
   })));
   const clips=takes.map(({id})=>{
     const length=duration(id,index);
-    const steps=Math.ceil(length*(id==='Solo'?60:36));
+    const steps=id==='Solo'?64*Math.ceil(length*60/64):Math.ceil(length*36);
     const times=Float32Array.from({length:steps+1},(_,k)=>k/steps*length);
     const curves=tracks.map(track=>({...track,samples:[],changed:false}));
     for(let k=0;k<=steps;k++){

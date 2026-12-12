@@ -158,7 +158,7 @@ inline void guitar(Character& b){
         });
     }
     b.concert=[&b,instrument,speakers](vector<Pose>& p,const Beat& beat){
-        double t=beat.phase*tau,stroke=sin(16*t);
+        double t=beat.phase*tau,stroke=beat.stroke;
         Frame body{{-.636,1.894+.038*sin(8*t),1.421},rz(.322+.055*sin(4*t)+.033*beat.attack)*rx(-.041)};
         p[instrument]={body.p,body.q};
         // Guide the elbow above the swept top horn while the pick strums.

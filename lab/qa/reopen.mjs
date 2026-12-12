@@ -28,7 +28,7 @@ for(const side of ['cpp','js'])for(const {key,index} of cast){
   });
   let error=0;
   for(const id of ['Solo','Idle','Attack','Stagger','Entrance','Death','Walk','Hurt','Solo']){
-    const length=duration(id,index),n=Math.ceil(length*(id==='Solo'?60:36));
+    const length=duration(id,index),n=id==='Solo'?64*Math.ceil(length*60/64):Math.ceil(length*36);
     const track=asset.animations.find(c=>c.name===id);
     assert(Math.abs(track.duration-length)<1e-5);
     for(const u of [0,.284,.572,1,.314,.04,.715,0].map(v=>Math.round(v*n)/n)){

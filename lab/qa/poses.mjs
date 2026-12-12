@@ -97,7 +97,8 @@ for(const {key,index} of cast){
   envelopes[key]={};
   for(const {id} of takes){
     if(option('--clip',id)!==id)continue;
-    figure.sample(id,0);
+    // Capture the geometry of the transient strike flourishes at impact.
+    figure.sample(id,id==='Attack'?.56:0);
     const pieces=pointsFor(root);
     const hull=framing?supportPoints():null;
     assert(pieces.length);

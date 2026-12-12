@@ -5,6 +5,7 @@
 #include "briarok.hpp"
 #include "fulgra.hpp"
 #include "nivor.hpp"
+#include "accents.hpp"
 using namespace forge;
 int main(int argc,char** argv)try{
     if(argc<2)throw std::runtime_error("forge <output directory> [guardian...]");
@@ -20,6 +21,7 @@ int main(int argc,char** argv)try{
         else if(i==3){briarok(b);drums(b);}
         else if(i==4){fulgra(b);decks(b);}
         else if(i==5){nivor(b);organ(b);}
+        attackAccents(b);
         b.save(folder);
         ++count;
     }

@@ -182,6 +182,11 @@ function mode(id,replay=true){
   $('message').hidden=true;
   modes.forEach((button,i)=>pressed(button,takes[i].id===id));
   $('beats').hidden=$('song').hidden=id!=='Solo';
+  $('beats').replaceChildren(...cast[index].notes.map(tick=>{
+    const mark=document.createElement('i');
+    mark.style.left=tick/64*100+'%';
+    return mark;
+  }));
   camera.mode(id==='Solo');
   if(replay&&same)playback.playing=true;
   playback.load(index,id==='Solo',duration(id,index));
@@ -210,6 +215,15 @@ function updateTransport(){
   invalidate();
 }
 function step(n){playback.seek(playback.position+n/60,false);updateTransport();}
+function stepNote(direction){
+  const notes=cast[index].notes;
+  const tick=playback.u*64;
+  const dest=direction>0?
+    notes.find(n=>n>tick+.001)??(playback.loop?0:64):
+    notes.findLast(n=>n<tick-.001)??(playback.loop?notes.at(-1):0);
+  playback.seek(playback.length*dest/64,false);
+  updateTransport();
+}
 $('previous').onclick=()=>step(-1);
 $('next').onclick=()=>step(1);
 $('play').onclick=()=>{playback.edit({playing:!playback.playing});updateTransport();};
@@ -221,20 +235,27 @@ $('sound').onclick=()=>{
   if(playback.sound&&!playback.playing)playback.edit({playing:true});
   updateTransport();
 };
-let scrubbing=false,resume=false;
-seek.onpointerdown=()=>{
+let scrubbing=false,resume=false,snap=false;
+seek.onpointerdown=e=>{
+  snap=e.shiftKey&&clip==='Solo';
   scrubbing=true;resume=playback.playing;
   playback.edit({playing:false});updateTransport();
 };
 function finish(){
   if(!scrubbing)return;
   scrubbing=false;
+  snap=false;
   if(resume)playback.edit({playing:true});
   updateTransport();
 }
 window.addEventListener('pointerup',finish);
 window.addEventListener('pointercancel',finish);
-seek.oninput=()=>{playback.seek(+seek.value*playback.length,false);updateTransport();};
+seek.oninput=()=>{
+  const v=Number(seek.value);
+  const closest=(a,b)=>Math.abs(b/64-v)<Math.abs(a/64-v)?b:a;
+  const u=snap?cast[index].notes.reduce(closest)/64:v;
+  playback.seek(u*playback.length,false);updateTransport();
+};
 const dialog=$('manual');
 $('help').onclick=()=>dialog.showModal();
 dialog.onclick=e=>{
@@ -279,6 +300,9 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&enlarged!==-1){layout(enlarged);return;}
   if(e.target.matches('select')&&[' ','Enter','ArrowDown','ArrowUp','ArrowRight','ArrowLeft'].includes(e.key))return;
   const key=e.key.toLowerCase();
+  if(clip==='Solo'&&e.shiftKey&&(key==='arrowleft'||key==='arrowright')){
+    e.preventDefault();stepNote(key==='arrowleft'?-1:1);return;
+  }
   const id={' ':'play',arrowleft:'previous',arrowright:'next',g:'turn',m:'sound',h:'hands',r:'quarter',
     f:'fullscreen',l:'loop','0':'reset','?':'help','+':'closer','=':'closer','-':'further'}[key];
   if(id){e.preventDefault();$(id).click();}

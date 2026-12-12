@@ -1,6 +1,21 @@
 import { asset } from './assets.js';
 import { musicPath } from './catalog.js';
 
+// The recordings include a reverb tail beyond bar four. Let the ringing
+// note decay over the next downbeat without offsetting the animation.
+function loopBuffer(ctx,source,length){
+  const rate=source.sampleRate,frames=Math.round(rate*length);
+  if(frames>=source.length)return source;
+  const clip=ctx.createBuffer(source.numberOfChannels,frames,rate);
+  const fade=Math.min(source.length-frames,Math.round(rate*.18));
+  for(let c=0;c<source.numberOfChannels;c++){
+    const from=source.getChannelData(c),to=clip.getChannelData(c);
+    to.set(from.subarray(0,frames));
+    for(let j=0;j<fade;j++)to[j]+=from[frames+j]*(1-j/fade)**2;
+  }
+  return clip;
+}
+
 // The audio clock is authoritative while a solo is audible. Both rigs and
 // the playhead use the same fractional time, even at 0.25× or after a seek.
 export class Transport {
@@ -42,32 +57,39 @@ export class Transport {
     this.stamp=now;
   }
   silence(){
-    this.source?.stop();
-    this.source?.disconnect();
+    if(!this.source)return;
+    const now=this.audio.currentTime;
+    this.level.gain.cancelScheduledValues(now);
+    this.level.gain.setTargetAtTime(0,now,.005);
+    this.source.stop(now+.028);
     this.source=null;
   }
   sync(){
     this.silence();
     this.stamp=this.now();
     if(!this.audible)return;
-    const i=this.index,ctx=this.audio;
+    const i=this.index,ctx=this.audio,length=this.length;
     if(!this.buffers.has(i)){
       this.buffers.set(i,null);
       fetch(asset(musicPath(i))).then(r=>r.arrayBuffer())
         .then(bytes=>ctx.decodeAudioData(bytes))
         .then(buffer=>{
-          this.buffers.set(i,buffer);
+          this.buffers.set(i,{clip:buffer,repeat:loopBuffer(ctx,buffer,length)});
           if(this.index===i&&this.audible){this.update();this.sync();}
         }).catch(()=>{
           this.buffers.delete(i);
           if(this.index===i){this.sound=false;this.onError();}
         });
     }
-    const buffer=this.buffers.get(i);
-    if(!buffer)return;
+    const track=this.buffers.get(i);
+    if(!track)return;
     const player=this.source=ctx.createBufferSource();
-    player.buffer=buffer;
-    player.connect(this.gain);
+    const gain=this.level=ctx.createGain();
+    player.buffer=this.loop?track.repeat:track.clip;
+    player.connect(gain);gain.connect(ctx.destination);
+    gain.gain.setValueAtTime(0,ctx.currentTime);
+    gain.gain.setTargetAtTime(.56,ctx.currentTime,.004);
+    player.onended=()=>{player.disconnect();gain.disconnect();};
     player.playbackRate.value=this.speed;
     player.loop=this.loop;
     player.loopEnd=this.length;
@@ -77,11 +99,7 @@ export class Transport {
   setSound(value){
     this.update();
     if(value){
-      if(!this.audio){
-        this.audio=new AudioContext();
-        this.gain=this.audio.createGain();this.gain.gain.value=.56;
-        this.gain.connect(this.audio.destination);
-      }
+      this.audio??=new AudioContext();
       this.audio.resume().catch(()=>{this.sound=false;this.silence();this.onError();});
     }
     this.sound=value;

@@ -2,8 +2,9 @@
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { cast } from './catalog.js';
 const here=dirname(fileURLToPath(import.meta.url));
 const cache=join(tmpdir(),'bomb-rift-model-lab');
 mkdirSync(cache,{recursive:true});
@@ -16,6 +17,12 @@ function run(file,args){
   if(error)throw error;
   if(status!==0)process.exit(status??1);
 }
-run(cxx,['-std=c++26',process.env.LAB_FAST?'-O0':'-O2','-Wall','-Wextra','-Wpedantic',
+// The only game data needed by the sculptor is a four-bar rhythm chart.
+// Emit plain numbers, so the forge and the gallery use the very same hits.
+const charts=cast.map(({notes,bpm})=>'    {'+bpm+', {' + notes.join(',')+',64}}').join(',\n');
+writeFileSync(join(cache,'timing.hpp'),
+  '#pragma once\nnamespace forge {\nstruct Chart { int bpm; int notes[65]; };\n'+
+  'constexpr Chart charts[]{\n'+charts+'\n};\n}\n');
+run(cxx,['-std=c++26','-I',cache,process.env.LAB_FAST?'-O0':'-O2','-Wall','-Wextra','-Wpedantic',
   ...(windows?['-static']:[]),'native/main.cpp','-o',exe]);
 run(exe,['models',...process.argv.slice(2)]);

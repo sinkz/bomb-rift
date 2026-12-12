@@ -127,9 +127,9 @@ struct GLB{
     }
     // Emit only changing tracks or constant overrides of the bind pose.
     // Quaternion signs are made continuous across the full circular path.
-    template<class Fn>void clip(string name,double duration,int frequency,Fn sample){
+    template<class Fn>void clip(string name,double duration,int frequency,Fn sample,int grid=1){
         auto bind=brush.rig.bind();
-        int steps=int(std::ceil(frequency*duration));
+        int steps=grid*int(std::ceil(frequency*duration/grid));
         vector<vector<Pose>> frames;
         vector<float> times;
         for(int i=0;i<=steps;i++){

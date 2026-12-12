@@ -11,7 +11,7 @@ root = Path(__file__).resolve().parents[2] / 'shots/cpp26/qa'
 targets = dict(morthos='Bell', vulkar='Phoenix', nyxara='Lyre', briarok='BloomTom',
                fulgra='Vinyl', nivor='Triad')
 props = re.compile(r'^(Bell|Clapper|Phoenix|Amp|Lyre|TideStar|BloomTom|Console|Vinyl|Faders|Resonator|Keys|Triad|Stand)')
-playing = re.compile('^(Grip|PlayingArm|PlayingForearm)')
+playing = re.compile('^(Grip|PlayingArm|PlayingForearm|Finger)')
 mounts = [{'Bell', 'Clapper'}, {'Lyre','TideStar'}, {'Faders', 'Console'}, {'Vinyl', 'Console'},
           {'Keys', 'Triad'}, {'Keys', 'Stand'}, {'Stand', 'Resonator'}]
 
@@ -27,9 +27,14 @@ def wanted(a, b, solo):
     if not solo:
         if 'Wand' in (a,b):
             return 'HandL' not in (a,b)
-        return (a.startswith("Hand") and not b.startswith(('Hand', 'Forearm', 'Arm'))) or (
-            b.startswith("Hand") and not a.startswith(('Hand', 'Forearm', 'Arm')))
+        for part,other in ((a,b),(b,a)):
+            if part.startswith(('Hand','Forearm')):
+                return not (other.startswith(('Hand','Arm','Forearm')) and part[-1]==other[-1])
+        return False
     if props.match(a) and props.match(b) and {props.match(a)[1], props.match(b)[1]} in mounts:
+        return False
+    if (a.startswith('Grip') and b.startswith('Finger'+a[-1]) or
+        b.startswith('Grip') and a.startswith('Finger'+b[-1])):
         return False
     if a.startswith('PlayingArm') and b in ('Torso', 'Recital') or b.startswith('PlayingArm') and a in ('Torso', 'Recital'):
         return False
@@ -51,6 +56,18 @@ def check(path):
     failures = {}
     max_gap = 0
     cache, meshes, clouds, bounds = {}, {}, {}, {}
+    contacts, connections = [], []
+    if solo:
+        for side in ('L','R'):
+            palm='Grip'+side
+            connections.extend([('PlayingArm'+side,'PlayingForearm'+side),('PlayingForearm'+side,palm)])
+            if key=='nivor':
+                for j in range(3):
+                    digit='Finger'+side+str(j)
+                    connections.append((digit,palm))
+                    contacts.append((digit,'Triad'+side+str(j)))
+            else:
+                contacts.append((palm,targets[key]+(side if key not in ('nyxara','vulkar') else '')))
 
     def error(reason, frame, pt=None):
         if reason not in failures:
@@ -78,9 +95,7 @@ def check(path):
                 pt=clouds[a][parts[a]['tri'][pairs[0][0]][0]]
                 error((a,b),frame,pt)
         if solo:
-            for side in ('L','R'):
-                hand='Grip'+side
-                target=targets[key]+(side if key not in ('nyxara','vulkar') else '')
+            for hand,target in contacts:
                 closest=.15
                 for pt in clouds[hand]:
                     distance=meshes[target].find_nearest(pt,closest)[-1]
@@ -102,12 +117,11 @@ def check(path):
                 max_gap=max(max_gap,closest)
                 if closest>.009:
                     error(('gap',hand,target),frame)
-                chain=['PlayingArm'+side,'PlayingForearm'+side,hand]
-                for a,b in zip(chain,chain[1:]):
-                    if not meshes[a].overlap(meshes[b]):
-                        error(('detached',a,b),frame)
+            for a,b in connections:
+                if not meshes[a].overlap(meshes[b]):
+                    error(('detached',a,b),frame)
     if failures or solo:
-        print(key,mode,len(data['frames']),'max gap',round(max_gap,5),'issues',len(failures),flush=True)
+        print(path.stem,len(data['frames']),'max gap',round(max_gap,5),'issues',len(failures),flush=True)
         for rule, info in failures.items():
             print('   ',rule,info,flush=True)
     return len(failures)
@@ -115,6 +129,8 @@ def check(path):
 
 args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 files=sorted(root.glob((args[0] if args else 'cpp-*-Solo')+'.json'))
+if '--costume' in args:
+    files=[p for p in files if not p.stem.endswith('-Solo')]
 assert files
 issues=sum(check(p) for p in files if not p.stem.endswith('-bounds'))
 print("Total issues",issues,flush=True)

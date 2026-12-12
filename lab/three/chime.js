@@ -49,8 +49,8 @@ function cuirass(g){
     a.cut(pink,[s*.013,.183,.493],star(4,.119,.067),.027);
     a.position.set(s*1.098,.289,0);
     g.animate(({rise,strike,walk,wave:t,land,hurt,fall})=>{
-      a.rotation.set(-.106-.841*rise-.825*strike+.347*walk*s*sin(t)-.24*land,
-        s*.075,s*(.19+.048*cos(t)+1.342*rise+.354*strike+.255*hurt+.182*fall));
+      a.rotation.set(-.106-.761*rise-.211*strike+.347*walk*s*sin(t)-.24*land,
+        s*.075,s*(.19+.048*cos(t)+1.624*rise+.119*strike+.255*hurt+.182*fall));
       b.rotation.x+=.131*rise-.115*strike;
     });
   }

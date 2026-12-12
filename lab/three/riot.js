@@ -102,8 +102,8 @@ function rocker(g){
     }
     g.animate(({wave:t,walk,rise,strike,hurt,fall})=>{
       const wind=s<0?rise:strike;
-      a.rotation.set(-.056-.439*wind+.31*s*walk*sin(t)-.475*strike,s*.043,
-        s*(.2+.051*cos(t)+1.19*wind+.185*fall+.222*hurt));
+      a.rotation.set(-.056-.652*wind+.31*s*walk*sin(t)-.282*strike,s*.131,
+        s*(.2+.051*cos(t)+(s<0?1.19:.46)*wind+.185*fall+.222*hurt));
       b.rotation.x-=.161*wind;
     });
   }
@@ -193,11 +193,11 @@ function guitar(g){
       amp.scale.setScalar(1+.071*pulse);
     });
   }
-  g.animate(({solo,t,attack})=>{
+  g.animate(({solo,t,attack,phrase})=>{
     if(!solo)return;
     body.position.set(-.577,1.559+.057*sin(8*t),1.54);
     body.rotation.set(-.066,.073*sin(2*t),.294+.072*sin(4*t)+.038*attack);
-    pick.position.set(-.357+.063*sin(t*4),.081*sin(t*16),0);
+    pick.position.set(-.357+.063*sin(t*4),.081*phrase.stroke,0);
     fret.position.set(1.663+.277*sin(t*3)+.068*cos(t*8),0,0);
   });
 }

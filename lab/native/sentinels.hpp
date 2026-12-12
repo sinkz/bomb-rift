@@ -40,7 +40,7 @@ inline void gauntlets(Character& b,bool fire){
         trim=fire?metal(0xc96c31):metal(0xd4944b),light=lit(b.spec.pulse);
     for(double s:sides){
         V a=b.spec.shoulder;a.x*=s;
-        V e{1.292*s,1.65,.049},w{1.38*s,.92,.259};
+        V e{(fire?1.363:1.292)*s,1.65,.049},w{(fire?1.438:1.38)*s,.92,.259};
         auto arm=b.arm(s,e,w);
         b.bone=arm.upper;
         b.barrel(deep,a,e,.232,.254);
@@ -143,6 +143,10 @@ inline void morthos(Character& b){
     b.ring(gold,{0,1.893,.8},.09,.028);
     b.accents.push_back([=](auto& p,const Motion& m){
         p[bellbone].q=rz(.134*sin(m.t*(m.mode==Mode::Solo?8:2))+.21*m.kick-.126*m.push);
+        if(m.mode==Mode::Attack){
+            p[bellbone].q=rz(-.315*m.push+.422*m.kick*cos(3*m.t));
+            p[bellbone].s=one*(1+.168*m.kick);
+        }
     });
     b.bone=b.head;
     b.orb(shadow,{0,2.686,0},{.619,.427,.501},{},20,9,.68);

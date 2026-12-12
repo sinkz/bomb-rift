@@ -144,9 +144,10 @@ function keys(g){
       manual.box(ice,[x,.124,.007],[.137,.197,.884],[0,0,0],.107);
       icicle(manual,[x,.124,-.399],.104,.457,orchid,.111*side);
     }
-    const notes=manual.child('Triad'+tag(s));
+    const notes=[],digits=[];
     for(let j=-4;j<=4;j++){
-      const p=Math.abs(j)<=1?notes:manual;
+      const p=Math.abs(j)<=1?manual.child('Triad'+tag(s)+(j+1)):manual;
+      if(p!==manual)notes.push(p);
       p.box(snow,[j*.186,.086,.04],[.181,.104,.747],[0,0,0],.064);
       p.box(Math.abs(j)<=1?glow:frost,[j*.186,.084,.417],[.122,.033,.013]);
       if(j===-4||j===-3||j===2||j===3)manual.box(deep,[j*.186+.093,.169,-.182],[.103,.128,.318],[0,0,0],.064);
@@ -158,14 +159,21 @@ function keys(g){
     paw.ball(shade,[0,.224,-.161],[.296,.205,.301]);
     paw.ball(snow,[0,.233,-.121],[.261,.216,.293]);
     for(let j=-1;j<=1;j++){
-      paw.ball(ice,[j*.186,.122,.096],[.114,.118,.181]);
-      paw.rod(denim,[j*.186,.107,.211],[j*.186,.019,.31],.066,.016,8);
+      const digit=paw.child('Finger'+tag(s)+(j+1));
+      digit.ball(ice,[j*.186,.122,.096],[.091,.118,.181]);
+      digit.rod(denim,[j*.186,.107,.211],[j*.186,.019,.31],.066,.016,8);
+      digits.push(digit);
     }
     paw.jewel(orchid,[0,.411,-.141],[.129,.061,.153]);
     g.animate(({wave:t,attack})=>{
-      const press=.054*Math.pow(Math.max(0,s*cos(t)),1.8);
-      notes.position.y=-press;
-      paw.position.set(0,.138-press,.034);
+      const lift=.016*(1-s*cos(t));
+      for(let j=0;j<3;j++){
+        const phrase=.048*Math.pow(Math.max(0,s*cos(t+(j-1)*.733)),3);
+        const press=phrase+(j===1?.011*attack:0);
+        notes[j].position.y=-press;
+        digits[j].position.y=-press-lift;
+      }
+      paw.position.set(0,.138+lift,.034);
       manual.position.y+=.035*attack;
     });
   }

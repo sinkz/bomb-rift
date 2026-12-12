@@ -1,21 +1,21 @@
 #pragma once
 #include "glb.hpp"
+#include "timing.hpp"
 namespace forge {
 struct Profile {
     const char *name;
     Color pulse,edge;
-    int bpm;
     V neck;
     V shoulder;
     Paint base,trim;
 };
 const array<Profile,6> cast{{
-    {"morthos",0xd765ff,0xffed91,120,{0,2.48,.01},{1.05,2.24,0},0x67518f,metal(0xe8b359)},
-    {"vulkar",0xff4816,0xffe272,150,{0,2.63,.04},{1.04,2.31,-.04},metal(0x3a2935),metal(0xf58932)},
-    {"nyxara",0x55fff6,0xffdf9c,132,{0,2.47,.02},{.565,2.194,.015},fabric(0x14667a),metal(0xfcd87f)},
-    {"briarok",0xff5274,0xdbfc63,144,{0,1.77,.56},{1.21,1.59,.19},0x62322b,0x91be38},
-    {"fulgra",0x38dcff,0xffbe28,160,{0,1.46,.645},{.962,1.53,.512},metal(0x304865),metal(0xde873a)},
-    {"nivor",0x41efff,0x9b99ff,128,{0,1.91,.677},{1.226,1.57,.36},0x6193bb,enamel(0xdbfcff)},
+    {"morthos",0xd765ff,0xffed91,{0,2.48,.01},{1.05,2.24,0},0x67518f,metal(0xe8b359)},
+    {"vulkar",0xff4816,0xffe272,{0,2.63,.04},{1.04,2.31,-.04},metal(0x3a2935),metal(0xf58932)},
+    {"nyxara",0x55fff6,0xffdf9c,{0,2.47,.02},{.565,2.194,.015},fabric(0x14667a),metal(0xfcd87f)},
+    {"briarok",0xff5274,0xdbfc63,{0,1.77,.56},{1.21,1.59,.19},0x62322b,0x91be38},
+    {"fulgra",0x38dcff,0xffbe28,{0,1.46,.645},{.962,1.53,.512},metal(0x304865),metal(0xde873a)},
+    {"nivor",0x41efff,0x9b99ff,{0,1.91,.677},{1.226,1.57,.36},0x6193bb,enamel(0xdbfcff)},
 }};
 struct Leg {
     int upper,lower,foot;
@@ -33,8 +33,17 @@ struct Link {
 };
 enum class Mode{Idle,Walk,Entrance,Attack,Hurt,Stagger,Death,Solo};
 struct Beat {
-    double phase,beat,pulse,attack;
-    explicit Beat(double u):phase(u),beat(u*16),pulse(pow(max(0.,1-std::fmod(beat,1.)),3)),attack(pow(max(0.,cos(phase*tau*16)),4)){}
+    double phase,beat,pulse,attack,stroke,progress;
+    int note=0;
+    Beat(double u,int actor):phase(u),beat(u*16),pulse(pow(1-std::fmod(beat,1.),3)){
+        const auto& hits=charts[actor].notes;
+        const double tick=std::fmod(u,1.)*64;
+        while(hits[note+1]<=tick)++note;
+        const double since=tick-hits[note],until=hits[note+1]-tick;
+        attack=pow(max(0.,1-since),2);
+        stroke=(note%2?-1:1)*sin(pi*.5*min({1.,2*since,2*until}));
+        progress=since/(since+until);
+    }
 };
 struct Motion {
     Mode mode;
@@ -107,6 +116,17 @@ struct Character:Brush{
         V lift=Y*(.18*m.walk*pow(max(0.,sin(t)),1.5));
         V target=c+lift-Z*(stride*cos(t));
         V anchor=a+Y*(.042*m.walk*cos(t*2)-.072*m.push-.06*m.kick-.198*m.fall);
+        if(m.mode==Mode::Attack && c.z>.4){
+            if(id==4){
+                const double lunge=.45*m.push;
+                anchor.y+=.44*lunge;
+                target=target+Y*lunge+Z*(.23*m.kick)+X*(a.x*.312*m.push);
+            }
+            if(id==5){
+                anchor=anchor+Y*(.58*m.push)+Z*(.187*m.kick);
+                target=target+Y*(.877*m.push)+Z*(.36*m.push+.246*m.kick);
+            }
+        }
         const V pole=(b-a).reject((c-a).unit()).unit();
         const double l=(a-b).len(),r=(b-c).len();
         const V dir=(target-anchor).unit();
@@ -136,7 +156,7 @@ struct Character:Brush{
             p[base].p.y=.16*sin(m.fall*pi)-.018*k;
         }
         if(id==2)p[base].p.y+=(.184+.016*sin(m.t))*(1-.92*m.fall);
-        Beat song(u);
+        Beat song(u,id);
         if(solo){
             t*=8;breath=.024*sin(t);
             p[stage].s=one;
@@ -151,11 +171,46 @@ struct Character:Brush{
         double yaw=solo?.09*sin(t*.5):.048*sin(t)+.086*sway+.135*m.hit;
         if(id==0)yaw+=.204*(raise-impact);
         if(id==2)yaw+=.327*raise-.45*impact;
-        p[torso].q=ry(yaw)*rx(tilt)*rz(.031*sin(t)+.06*sway+.106*m.hit);
+        double roll=.031*sin(t)+.06*sway+.106*m.hit;
+        if(mode==Mode::Attack){
+            // Compression and follow-through belong to the whole performance,
+            // while the direction of the strike belongs to each silhouette.
+            const double land=sin(pi*clamp((u-.486)/.189));
+            p[base].s={1+.078*land,1-.151*land,1+.078*land};
+            if(id==0){ // Raise the whole bell, then drop straight down.
+                p[base].p.y+=.472*ease((u-.112)/.206)*(1-ease((u-.358)/.166));
+                p[torso].p.y-=.136*land;
+            }
+            if(id==1){ // Torque the heavy furnace before the right hook.
+                yaw+=.532*raise-.494*impact;roll-=.094*raise-.104*impact;
+                p[base].p.z+=.468*impact;
+            }
+            if(id==2){
+                p[base].q=ry(-.44*raise+.376*impact);
+                p[base].p.y+=.218*raise;
+            }
+            if(id==3){ // Open the petals, rotate the bud, snap the jaws.
+                p[head].p.z+=.479*impact-.101*raise;
+                p[head].s=one*(1+.126*raise+.061*land);
+                p[torso].p.z+=.264*impact;
+            }
+            if(id==4){
+                p[base].q=ry(tau*ease((u-.233)/.361));
+                p[base].p.y+=.397*sin(pi*clamp((u-.221)/.313));
+                tilt-=.154*raise;
+            }
+            if(id==5){ // Rear from the hind legs before the ice stomp.
+                p[torso].p.y+=.389*raise;
+                p[head].p.z+=.203*impact;
+                tilt-=.243*raise;
+            }
+        }
+        p[torso].q=ry(yaw)*rx(tilt)*rz(roll);
         p[head].q=ry(-.72*yaw+.102*sin(t))*
-            rx(.046*sin(t*2)-.123*raise-.164*m.hit+.26*m.stun+.23*m.fall+(solo?.11*cos(t*4):0))*
+            rx(.046*sin(t*2)-.123*raise-.164*m.hit+.26*m.stun+.23*m.fall+(solo?.083*cos(t*2)+.056*song.attack:0))*
             rz(.046*cos(t)+.156*m.hit+.062*m.stun*sin(2*t));
         for(auto& l:legs)step(p,l,m);
+        if(id==3)p[head].q=p[head].q*rz(.375*raise-.36*impact);
         for(auto [a,b,c,s]:arms){
             double swing=.365*s*sway-.043*sin(t+s);
             double prep=id==0?(s<0?.47:1.42):id==1?.89:.48;
@@ -164,6 +219,16 @@ struct Character:Brush{
                 rx(swing-sweep-.52*m.spawn-.31*m.hit+.1*m.stun);
             p[b].q=rx(-.107-.062*cos(t)-.376*raise-.23*impact-.215*m.spawn);
             p[c].q=ry(s*.08*sin(2*t))*rx(.072*cos(t)+.18*raise);
+            if(mode==Mode::Attack&&id==0){
+                p[a].q=rz(s*(.084+1.365*raise+.157*impact))*rx(swing-.847*raise-.194*impact);
+                p[b].q=rx(-.136-.251*raise+.062*impact);
+            }
+            if(mode==Mode::Attack&&id==1){
+                const double lead=s>0?impact:raise;
+                p[a].q=rz(s*(.071+.187*lead+.276*raise))*
+                    ry(s*.313*lead)*rx(swing-.142*raise-1.084*lead);
+                p[b].q=rx(-.107-.194*raise-.181*lead);
+            }
             if(id==2 && s<0){
                 // Lead with the crystal, keeping the staff outside the antlers.
                 p[a].q=rz(-.132-.43*raise-.227*m.spawn)*rx(swing-.292*raise-.577*impact-.298*m.spawn);
@@ -176,7 +241,7 @@ struct Character:Brush{
         GLB glb{*this};
         glb.shape(spec.pulse,spec.edge);
         auto animate=[&](string name,Mode mode,double time,int rate=24){
-            glb.clip(name,time,rate,[&](auto& p,double u){pose(p,mode,u);});
+            glb.clip(name,time,rate,[&](auto& p,double u){pose(p,mode,u);},mode==Mode::Solo?64:1);
         };
         animate("Idle",Mode::Idle,2.8,18);
         animate("Walk",Mode::Walk,1.2,30);
@@ -185,7 +250,9 @@ struct Character:Brush{
         animate("Hurt",Mode::Hurt,.82,30);
         animate("Stagger",Mode::Stagger,2.4);
         animate("Death",Mode::Death,1.8,30);
-        animate("Solo",Mode::Solo,960./spec.bpm,48);
+        const int bpm=charts[id].bpm;
+        // Four keyframes per sixteenth at minimum, with exact note times.
+        animate("Solo",Mode::Solo,960./bpm,60);
         glb.write(folder/(string(spec.name)+".glb"),spec.name);
     }
 };

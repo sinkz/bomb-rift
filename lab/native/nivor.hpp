@@ -108,15 +108,16 @@ inline void nivor(Character& b){
 }
 inline void organ(Character& b){
     const Paint ice=enamel(0x95d9ff),deep=0x232152,blue=metal(0x3c699d),opal=lit(0x54eaff);
-    array<int,2> deck{},chord{};
+    array<int,2> deck{};
+    array<array<int,3>,2> keys{},digits{};
     array<array<int,4>,2> pipes{};
     for(double s:sides){
         int k=int(s>0);
         b.joint("Stand"+suffix(s),b.stage,{});
-        b.sweep(blue,{{{s*1.606,.392,2.474},.166},{{s*2.201,.355,2.123},.202},
-            {{s*2.167,.363,.883},.216},{{s*1.961,.408,-1.222},.265}},9);
+        b.sweep(blue,{{{s*1.606,.392,2.474},.166},{{s*2.336,.355,2.123},.202},
+            {{s*2.279,.363,.883},.216},{{s*1.961,.408,-1.222},.265}},9);
         for(int i=0;i<4;i++){
-            V p{s*(1.971+.087*i),.382,-1.28+i*.902};
+            V p{s*(1.971+.137*i),.382,-1.28+i*.902};
             pipes[k][i]=b.joint("Resonator"+suffix(s)+std::to_string(i),b.stage,p);
             double h=3.18-i*.436;
             b.loft(ice,p,{{0,.183},{.23,.24},{h-.26,.158},{h,.217}},10,.99,{},false);
@@ -140,30 +141,38 @@ inline void organ(Character& b){
             b.jewel(j%2?opal:ice,{x,-.094,.517},{.04,.061,.034});
         }
         for(double u:sides)b.jewel(ice,{u*.873,.283,-.442},{.096,.311,.084});
-        chord[k]=b.joint("Triad"+suffix(s),board,{});
         for(int j=-1;j<=1;j++){
+            keys[k][j+1]=b.joint("Triad"+suffix(s)+std::to_string(j+1),board,{});
             b.block(enamel(0xf4ffff),{.194*j,.168,.038},{.094,.051,.381});
             b.jewel(opal,{.194*j,.165,.423},{.047,.041,.018});
         }
-        hands(b,board,s,{1,.396,-.233},1.284);
+        int paw=hands(b,board,s,{1,.396,-.233},1.284);
         b.orb(ice,{0,.227,-.143},{.331,.209,.309},rx(.227),14,7,.854,false);
         for(int j=-1;j<=1;j++){
             V p{j*.194,.139,.061};
-            b.orb(0x698fcc,p,{.101,.126,.155},rx(.241),10,7,.865,false);
+            digits[k][j+1]=b.joint("Finger"+suffix(s)+std::to_string(j+1),paw,{});
+            b.orb(0x698fcc,p,{.094,.126,.155},rx(.241),10,7,.865,false);
             b.sweep(deep,{{p+Z*.068,.065},{p+Z*.168-Y*.061,.052},
                 {p+Z*.204-Y*.134,0}},8,X,false);
         }
     }
-    b.concert=[&b,deck,chord,pipes](vector<Pose>& p,const Beat& beat){
+    b.concert=[&b,deck,keys,digits,pipes](vector<Pose>& p,const Beat& beat){
         double t=beat.phase*tau;
         for(double s:sides){
             int k=int(s>0);
             Frame board{{s*1.103,.675,2.609},rx(.146)*ry(-s*.157)};
             p[deck[k]]={board.p,board.q};
-            double depression=.062*pow(max(0.,cos(8*t+pi*k)),2);
-            p[chord[k]].p.y=-depression;
-            Frame hand{{0,.219-depression,.137},{}};
-            moveArm(b,p,s,board,hand,{0,.374,-.262});
+            // Roll the two triads in opposite directions and keep each
+            // fingertip at the height of its own key, even mid-glissando.
+            const double phase=8*t+pi*k;
+            const double lift=.017*(1-cos(phase));
+            for(int j=0;j<3;j++){
+                const double stroke=.057*pow(max(0.,cos(phase+s*(j-1)*.754)),4);
+                p[keys[k][j]].p.y=-stroke;
+                p[digits[k][j]].p.y=-stroke-lift;
+            }
+            Frame hand{{0,.219+lift,.137},{}};
+            moveArm(b,p,s,board,hand,{0,.389,-.329});
             for(int j=0;j<4;j++){
                 p[pipes[k][j]].s.y=.931+.077*sin(8*t+k*pi+j*1.51)+.082*beat.pulse;
             }
