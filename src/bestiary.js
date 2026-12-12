@@ -88,7 +88,7 @@ export class Bestiary extends Turntable {
     this.actor?.dispose();
     this.skin?.dispose();
     this.puppet?.removeFromParent();
-    this.actor=this.puppet=this.skin=this.demo=null;
+    this.actor=this.puppet=this.skin=this.demo=this.creature=null;
     this.soloMusic=null;
     if (this.waves) this.waves.mesh.visible=false;
     this.objects?.clear();
@@ -145,7 +145,16 @@ export class Bestiary extends Turntable {
       }).catch(()=>{
         if (ticket===this.ticket && root.isConnected) this.fallback(e);
       });
-    } else this.fallback(e);
+    } else {
+      this.ready=this.arena.horde.ready.then(()=>{
+        if (ticket!==this.ticket || !root.isConnected) return;
+        this.creature=this.arena.horde.preview(e.type);
+        if (!this.creature) return this.fallback(e);
+        const puppet=new THREE.Group();
+        puppet.add(this.creature.mesh);
+        this.display(puppet);
+      });
+    }
   }
   fallback(e) {
     const puppet=this.arena.makeEnemy(e.type,e.world);
@@ -196,7 +205,11 @@ export class Bestiary extends Turntable {
     const type=this.entry.type;
     this.entity=this.game.finale={id:1,type,x:0,z:0,champion:type==='sentinel',awake:true};
     this.objects.set(1,puppet);
-    if (!this.actor) {
+    if (this.creature) {
+      puppet.userData.idle=0;
+      this.creature.preview(puppet.userData,this.entity,false,0,true,null);
+    }
+    else if (!this.actor) {
       inkPreview(puppet);
       animateEnemy(puppet,this.entity,false,0,0,true);
     }
@@ -204,7 +217,7 @@ export class Bestiary extends Turntable {
     this.pivot.scale.setScalar(1);
     this.pivot.rotation.y=0;
     this.pivot.updateMatrixWorld(true);
-    const box=new THREE.Box3().setFromObject(puppet,true);
+    const box=this.creature?.idleBounds??new THREE.Box3().setFromObject(puppet,true);
     const size=box.getSize(new THREE.Vector3());
     this.fit=Math.min(1.47/box.max.y,2.08/Math.hypot(size.x,size.z)*1.12);
     this.pivot.scale.setScalar(this.fit);
@@ -349,7 +362,8 @@ export class Bestiary extends Turntable {
       Object.assign(entity,{intent:cast?'cast':'idle', castTimer:timer,
         mending:type==='oracle'?timer:0, windup:type==='ember'?timer:0,
         chargeSteps:type==='ember' && release?1:0,chargeDir:[0,1],awake:!cast});
-      animateEnemy(puppet,entity,!!release,this.time,dt,this.soft);
+      if (this.creature) this.creature.preview(puppet.userData,entity,!!release,dt,this.soft,cast?demo:null);
+      else animateEnemy(puppet,entity,!!release,this.time,dt,this.soft);
     }
     if (world) {
       const move=cast?demo:null;

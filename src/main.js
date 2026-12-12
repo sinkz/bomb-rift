@@ -19,6 +19,7 @@ import { Game, SKILLS, ROUND_SECONDS } from './game.js';
 import { ArenaScene } from './scene.js';
 import { bossSources } from './boss-sources.js';
 import heroSource from './assets/cast/spark.glb?url&no-inline';
+import { hordeSources } from './horde-sources.js';
 import { particleSources } from './particle-sources.js';
 import { finaleFor } from './finale.js';
 import { criarFinaleFX } from './finale-fx.js';
@@ -594,7 +595,7 @@ function warmAudio() { sound.prefetch(); sound.init(); updateSound(); }
 if (document.readyState === 'complete') (window.requestIdleCallback || (fn => setTimeout(fn, 400)))(warmAudio);
 else addEventListener('load', () => (window.requestIdleCallback || (fn => setTimeout(fn, 400)))(warmAudio), { once: true });
 
-try { scene = new ArenaScene($('#scene'), game, { reducedMotion, bossSources, particleSources, heroSource });
+try { scene = new ArenaScene($('#scene'), game, { reducedMotion, bossSources, particleSources, heroSource, hordeSources });
   if (!highQuality) scene.setQuality(false);
   scene.use(criarFinaleFX()).use(criarHazardFX(particleSources)).use(criarRiftFX(particleSources)).use(criarPlayerMark(particleSources)).use(criarHitDirection()).use(criarThrowFX(particleSources)).use(criarMasteryFX()).use(criarSigilFX()); game.drainEvents(); updateHud(); }
 catch (error) { fatal = true; console.error(error); modal('error', `<div class="modal-emblem">${icon('CircleHelp')}</div><h2 id="modal-title">A fenda não conseguiu abrir.</h2><p>Este jogo precisa de WebGL 2. Ative a aceleração de hardware e tente um navegador atualizado, como Chrome ou Edge.</p><p class="small-note">Detalhe: ${String(error.message).replace(/[<>&]/g, '')}</p>`, { closable: false }); }

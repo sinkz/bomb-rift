@@ -6,6 +6,7 @@ import { Vector3,Matrix4 } from 'three';
 import { loadSculpture, nativeFigure } from '../actors.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { CHAMPION_KEYS } from '../../src/champions.js';
+import { ENEMY_NAMES } from '../../src/campaign.js';
 import { cast,takes,duration,arenaOnly } from '../catalog.js';
 
 const argv=process.argv.slice(2);
@@ -91,10 +92,11 @@ function supportPoints(){
 }
 const vector=new Vector3();
 await mkdir(out,{recursive:true});
-const roster=side==='minis'?Object.values(CHAMPION_KEYS).map(key=>({key})):side==='hero'?[{key:'spark'}]:cast;
+const keys={minis:Object.values(CHAMPION_KEYS),hero:['spark'],horde:Object.keys(ENEMY_NAMES).filter(k=>k!=='sentinel')};
+const roster=keys[side]?.map(key=>({key})) ?? cast;
 for(const {key,index} of roster){
   if(option('--key',key)!==key)continue;
-  const asset=side==='minis'||side==='hero'?await new GLTFLoader().parseAsync(await bytes('src/assets/cast/'+key+'.glb'),''):null;
+  const asset=keys[side]?await new GLTFLoader().parseAsync(await bytes('src/assets/cast/'+key+'.glb'),''):null;
   const figure=asset?nativeFigure(asset):side==='js'?(await import('../three/index.js')).makeFigure(index):await loadSculpture(index,side,bytes);
   const root=figure.root;
   // Accessory joints are collapsed in the distributed file. Exercise all

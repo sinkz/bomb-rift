@@ -5,6 +5,10 @@
 #include "spark-motion.hpp"
 #include "spark-insignia.hpp"
 #include "spark-gear.hpp"
+#include "horde-ground.hpp"
+#include "horde-shell.hpp"
+#include "horde-sky.hpp"
+#include "horde-traps.hpp"
 
 using namespace forge;
 int main(int argc,char** argv) try {
@@ -26,6 +30,11 @@ int main(int argc,char** argv) try {
         Spark hero;
         hero.makeHead();hero.jacket();hero.gloves();hero.clothEnds();hero.insignia();hero.outfit();
         hero.save(out);
+        ++count;
+    }
+    for(int i=0;i<int(species.size());i++){
+        if(!selected(species[i].name))continue;
+        Critter(i).save(out);
         ++count;
     }
     if(argc>2&&count!=argc-2)throw std::runtime_error("Unknown or duplicate character");

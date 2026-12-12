@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { setAttr } from './i18n.js';
 import { ArenaBackdrop } from './arena-backdrop.js';
 import { sculptEnemy, animateEnemy } from './arena-monsters.js';
+import { Horde, hordePose } from './horde-model.js';
 import { ArenaScenery } from './arena-scenery.js';
 import { TelegraphField } from './telegraph-fx.js';
 import { GuardianSeal } from './guardian-seal.js';
@@ -59,7 +60,7 @@ function mesh(parent, geometry, material, x, y, z, sx = 1, sy = sx, sz = sx, sha
 
 
 export class ArenaScene {
-  constructor(container, game, { reducedMotion = false, bossSources, particleSources, heroSource } = {}) {
+  constructor(container, game, { reducedMotion = false, bossSources, particleSources, heroSource, hordeSources } = {}) {
     this.container = container; this.game = game; this.reducedMotion = reducedMotion; this.time = 0; this.shake = 0;
     this.objects = new Map(); this.blocks = new Map(); this.pulses = [];
     this.cameraSpan = 10.7; this.targetSpan = 10.7; this.zoom = 1; this.cameraFocus = new THREE.Vector3();
@@ -122,6 +123,7 @@ export class ArenaScene {
       installSpark(this.playerMesh,asset);
       this.heroAsset=asset;
     }).catch(error=>console.warn('Faísca 3D indisponível, usando o modelo local.',error)) : Promise.resolve();
+    this.horde=new Horde(this.dynamic,hordeSources);
     this.addAtmosphere(); this.buildArena();
     this.resizeObserver = new ResizeObserver(() => this.resize()); this.resizeObserver.observe(container); this.resize();
     this.bossesReady = Promise.resolve();
@@ -259,6 +261,7 @@ export class ArenaScene {
     this.staticSlots.clear();
     for (const child of [...this.static.children]) this.static.remove(child);
     this.objects.forEach(o => { o.userData.actor?.dispose(); this.dynamic.remove(o); }); this.objects.clear(); this.blocks.clear();
+    this.horde.begin();
     if (this.retiredBoss) { this.retiredBoss.userData.actor.dispose(); this.retiredBoss = null; }
     if (this.fallenChampion) { this.fallenChampion.model.removeFromParent(); this.fallenChampion=null; }
     for (const pulse of this.pulses) pulse.mesh.material.dispose();
@@ -900,8 +903,13 @@ export class ArenaScene {
       core.scale.setScalar(anchor.hp === 1 ? .82 : 1);
     }
     const cast = encounterCast(game);
+    this.horde.begin();
     for (const entity of [...game.enemies, ...(game.boss ? [game.boss] : [])]) {
-      live.add(entity.id); const obj = this.ensureObject(entity.id, () => this.makeEnemy(entity.type, entity.variant || game.biome.id), entity); const [x, z] = this.at(entity.x, entity.z);
+      live.add(entity.id);
+      const batch=this.horde.batches.get(entity.type);
+      const obj=this.ensureObject(entity.id,()=>batch?new THREE.Group():this.makeEnemy(entity.type,entity.variant || game.biome.id),entity);
+      const [x,z]=this.at(entity.x,entity.z);
+      const spell=batch && game.warnings.find(w=>w.caster===entity.id);
       const moving = !obj.userData.airborne && Math.abs(obj.position.x - x) + Math.abs(obj.position.z - z) > .02;
       const damping = entity.chargeSteps > 0 ? 35 : 13;
       obj.position.x = THREE.MathUtils.damp(obj.position.x, x, damping, dt); obj.position.z = THREE.MathUtils.damp(obj.position.z, z, damping, dt);
@@ -920,6 +928,14 @@ export class ArenaScene {
           hitFlash: entity.hitFlash, exposed: entity.stagger > 0 || entity.exposed > 0,
         });
         obj.scale.setScalar(actor.arenaScale * (1 + (this.reducedMotion ? 0 : entity.hitFlash * .29)));
+      } else if (batch) {
+        // Keep this transform as the anchor for spells and hit effects even
+        // when the fallback was visible while the GLB was loading.
+        if (!obj.userData.native) {
+          obj.clear(); obj.scale.setScalar(1); obj.position.y=0;
+          obj.rotation.set(0,obj.rotation.y,0); obj.userData.native=true;
+        }
+        hordePose(obj.userData,entity,moving,dt,this.reducedMotion,spell);
       } else animateEnemy(obj, entity, moving, t, dt, this.reducedMotion);
       if (entity.slow > 0 && Math.sin(t*15+entity.id) > .94 && dt > 0 && !this.reducedMotion) this.burst(entity.x,entity.z,0x86f5ff,1,.3);
       if (entity.stagger > 0) {
@@ -945,17 +961,21 @@ export class ArenaScene {
           const delta=Math.atan2(Math.sin(angle-obj.rotation.y),Math.cos(angle-obj.rotation.y));
           obj.rotation.y+=delta*(1-Math.exp(-dt*10));
         }
-      } else if (!actor && (moving || entity.champion || entity.intent === 'cast')) {
-        const angle = moving ? Math.atan2(x - obj.position.x, z - obj.position.z)
-          : Math.atan2(p.x - entity.x, p.z - entity.z);
+      } else if (!actor && (moving || entity.champion || entity.intent === 'cast' || spell)) {
+        const target=spell?.target||p;
+        const angle = moving && !spell ? Math.atan2(x - obj.position.x, z - obj.position.z)
+          : Math.atan2(target.x - entity.x, target.z - entity.z);
         const turn = angle - obj.rotation.y;
         obj.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * (this.reducedMotion ? 1 : 1 - Math.exp(-dt * 21));
       }
       if (entity.windup > 0) {
-        obj.scale.set(1.12, .84 + (this.reducedMotion ? 0 : Math.sin(t * 13) * .04), 1.12); obj.rotation.y = Math.atan2(entity.chargeDir[0], entity.chargeDir[1]);
+        if (!batch) obj.scale.set(1.12, .84 + (this.reducedMotion ? 0 : Math.sin(t * 13) * .04), 1.12);
+        obj.rotation.y = Math.atan2(entity.chargeDir[0], entity.chargeDir[1]);
       }
+      batch?.place(obj.userData,obj);
       if (entity === game.finale) animateEncounter(this,obj,entity,cast,q.combatDt);
     }
+    this.horde.end();
     this.seal.update(this, dt, cast);
     for (const bomb of game.bombs) {
       live.add(bomb.id); const obj = this.ensureObject(bomb.id, () => this.makeBomb(), bomb);

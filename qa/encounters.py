@@ -88,7 +88,7 @@ def study(page, all_models=False):
           try {
             for(let i=0;i<20;i++) {
               book.show(i);await book.ready;
-              if(!book.puppet || i>=8 && !book.actor?.native) throw Error('missing rig '+i);
+              if(!book.puppet || (i<8?!book.creature:!book.actor?.native)) throw Error('missing rig '+i);
               book.demonstrate();
               book.render.render=()=>{};
               for(let j=0;j<62;j++){
