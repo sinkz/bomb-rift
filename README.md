@@ -10,7 +10,7 @@ Abra **Jogar → Caldeira Rubra → Fase 06 → Solo**. Duas ondas saem da guita
 
 [![O palco de Vulkar no relatório visual](docs/overdrive/palco.webp)](standalone/RELATORIO-VISUAL.html)
 
-Abra o [relatório visual](standalone/RELATORIO-VISUAL.html) em um navegador para girar os seis modelos, ouvir as faixas e comparar as telas com a versão anterior. Guarde o [jogo offline](standalone/BOMB-RIFT.html) na mesma pasta para usar **Treinar fase** nos vídeos.
+Abra o [relatório visual](standalone/RELATORIO-VISUAL.html) em um navegador para girar os seis modelos, ouvir as faixas e comparar as telas com a versão anterior. Use **Ver mãos** para acompanhar os dedos de [Nyxara na harpa](standalone/RELATORIO-VISUAL.html?chefe=nyxara) ou a palheta de Vulkar. Guarde o [jogo offline](standalone/BOMB-RIFT.html) na mesma pasta para usar **Treinar fase** nos vídeos.
 
 ## Overdrive
 

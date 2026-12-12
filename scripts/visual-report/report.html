@@ -72,12 +72,17 @@
           <div class="foot" aria-hidden="true"></div>
           <div class="stage" id="stage">
             <img id="pose" alt="">
-            <canvas tabindex="0" aria-label="Modelo 3D. Arraste ou use as setas para girar e Início para centralizar."></canvas>
+            <canvas tabindex="0" aria-label="Modelo 3D. Arraste ou use as setas para girar. Use 1 ou 2 para ampliar cada mão e Início para voltar à visão geral."></canvas>
+          </div>
+          <div class="hand-pick" role="group" aria-label="Escolha a mão" hidden>
+            <button data-hand="0" aria-pressed="false"></button>
+            <button data-hand="1" aria-pressed="false"></button>
           </div>
           <div class="spin">
             <button class="tool" data-turn="-1" aria-label="Girar para a esquerda"><svg><use href="#left"/></svg></button>
-            <button data-turn="0" aria-label="Centralizar modelo" title="Centralizar"><svg><use href="#turn"/></svg><span>Arraste para girar</span></button>
+            <button data-turn="0" aria-label="Centralizar modelo" title="Centralizar"><svg><use href="#turn"/></svg><span>Arraste<span> para girar</span></span></button>
             <button class="tool" data-turn="1" aria-label="Girar para a direita"><svg><use href="#right"/></svg></button>
+            <button id="inspect-hands" aria-expanded="false"><svg><use href="#zoom"/></svg><span>Ver mãos</span></button>
           </div>
         </div>
       </div>

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 URL = (ROOT / "standalone/RELATORIO-VISUAL.html").as_uri()
 
 
-def load(browser, errors, width=1366, height=850, fallback=False):
+def load(browser, errors, width=1366, height=850, fallback=False, query=""):
     mobile = width < 600
     page = browser.new_page(offline=True, locale="pt-BR", is_mobile=mobile, has_touch=mobile,
                             viewport={"width": width, "height": height}, device_scale_factor=1,
@@ -24,11 +24,12 @@ def load(browser, errors, width=1366, height=850, fallback=False):
     page.on("console", lambda msg: errors.append(msg.text[:400]) if msg.type == "error" else None)
     if fallback:
         page.add_init_script("window.DecompressionStream=undefined")
-    page.goto(URL, wait_until="load", timeout=60000)
+    page.goto(URL + query, wait_until="load", timeout=60000)
     page.evaluate("document.fonts.ready")
     page.add_style_tag(content=":root{scroll-behavior:auto!important}*{transition:none!important}")
     page.wait_for_selector("#lineup button")
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    assert page.locator("[id]").evaluate_all("items=>items.length===new Set(items.map(i=>i.id)).size")
     assert page.evaluate("document.querySelector('nav').scrollWidth<=document.querySelector('nav').clientWidth+1")
     assert page.locator("#song").evaluate("el=>el.paused")
     if not fallback:
@@ -120,6 +121,26 @@ def instruments(page, frames):
         assert grab("side") != front, name
         canvas.press("Home")
         page.wait_for_timeout(520)
+        page.locator("#inspect-hands").click()
+        assert page.locator('#stage.detail').is_visible()
+        assert page.locator('[data-hand="0"]').get_attribute('aria-pressed') == "true"
+        page.wait_for_timeout(530)
+        left = grab("hand-1")
+        assert left != front
+        page.locator('[data-hand="1"]').click()
+        page.wait_for_timeout(530)
+        assert page.locator('[data-hand="1"]').get_attribute('aria-pressed') == "true"
+        right = grab("hand-2")
+        assert right != left
+        canvas.press("ArrowLeft")
+        page.wait_for_timeout(510)
+        assert grab("hand-angle") != right
+        canvas.press("1")
+        assert page.locator('[data-hand="0"]').get_attribute('aria-pressed') == "true"
+        canvas.press("2")
+        assert page.locator('[data-hand="1"]').get_attribute('aria-pressed') == "true"
+        canvas.press("Home")
+        assert page.locator(".hand-pick").is_hidden()
         page.locator("#listen").click()
         page.wait_for_function("document.querySelector('#song').currentTime>.32")
         assert page.locator("#song").evaluate("el=>!el.paused")
@@ -148,6 +169,9 @@ def gallery(page):
     page.locator('[data-layout="drag"]').click()
     page.locator("#wipe").press("ArrowRight")
     assert page.locator("#compare-box").evaluate("el=>el.style.getPropertyValue('--split')") == "51%"
+    page.locator("#inspect").click()
+    assert decoded(page, "#screen img")
+    close(page)
     page.locator('[data-layout="split"]').click()
     page.locator("#expand-right").click()
     assert decoded(page, "#screen img")
@@ -216,11 +240,13 @@ def main():
         browser = pw.chromium.launch(channel="chrome", headless=True,
                                      args=["--enable-unsafe-swiftshader", "--mute-audio"])
         page = load(browser, errors)
+        assert page.locator("#boss").inner_text().lower() == "vulkar"
         instruments(page, frames)
         gallery(page)
         page.close()
         for w, h in [(390, 844), (320, 568), (768, 1024)]:
-            page = load(browser, errors, w, h, fallback=w == 320)
+            page = load(browser, errors, w, h, fallback=w == 320, query="?chefe=nyxara")
+            assert page.locator("#boss").inner_text().lower() == "nyxara"
             if w == 320:
                 assert page.locator(".spin").is_hidden()
                 assert page.locator("#motion").get_attribute("aria-pressed") == "false"
@@ -229,9 +255,14 @@ def main():
                     assert decoded(page, "#pose")
                 assert page.locator("#pose").is_visible()
             if w == 390:
+                page.locator("#inspect-hands").tap()
+                page.locator('[data-hand="1"]').tap()
+                assert page.locator('[data-hand="1"]').get_attribute("aria-pressed") == "true"
+                page.locator("#inspect-hands").tap()
+                assert page.locator(".hand-pick").is_hidden()
                 page.locator("#listen").tap()
                 page.wait_for_function("document.querySelector('#song').currentTime>.08")
-                video(page, "#fight")
+                video(page, "#fight", 9)
             page.close()
             print(f"{w}x{h} OK", flush=True)
         browser.close()

@@ -8,7 +8,9 @@ const number=n=>String(n).padStart(2,'0');
 const motionQuery=matchMedia('(prefers-reduced-motion: reduce)');
 const film=$('lightbox'),voice=$('voice'),song=$('song');
 const root=document.documentElement;
-let playingMotion=!motionQuery.matches,viewer,choice=1,home=1,episode=2,swap=0,dye=0,side=0;
+const requested=new URLSearchParams(location.search).get('chefe');
+const initial=worlds.findIndex(w=>w.key===requested);
+let playingMotion=!motionQuery.matches,viewer,choice=initial<0?1:initial,home=choice,episode=2,swap=0,dye=0,side=0;
 const sources=new Map();
 
 function url(id) {
@@ -254,6 +256,7 @@ function fallback(error){
   $('stage').classList.remove('rendered');
   $('stage').querySelector('canvas').hidden=true;
   document.querySelector('.spin').hidden=true;
+  document.querySelector('.hand-pick').hidden=true;
   viewer=null;
 }
 try{
