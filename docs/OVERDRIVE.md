@@ -6,14 +6,14 @@ Overdrive é a revisão da campanha Three.js baseada em `7179094`. A perspectiva
 
 ## Como experimentar
 
-1. Abra **Jogar** e toque no guardião. A prévia apresenta a voz musical do mundo, a rota e a condição de vitória.
+1. Abra **Jogar** e toque no retrato do rival para ouvir sua fala. Use **Treino** para ir direto à luta com um perfil temporário. O [guia de Confrontos](CONFRONTOS.md) mostra os saltos, o colapso da arena, o bestiário e o provador.
 2. Entre na primeira fase. Abra as caixas com explosões em cruz, colete cristais e vire a esquina para se proteger das chamas. Use **B** para conferir a build. A forja usa **E**.
 3. Escolha com **1**, **2** ou **3**. A partir do nível 2, o primeiro sorteio extra da fase é grátis com **R**. Os seguintes custam seis cristais. A segunda escolha permite jurar uma habilidade. A carta informa se uma decisão vai romper o juramento.
 4. Aos 54 segundos da primeira fase, o frenesi devolve a esquiva, o selo equipado e uma carga de escudo. A esquiva recarrega duas vezes mais depressa até o fim do evento. Atraia a horda para as marcas.
 5. Quando a indicação ficar turquesa, use **Shift** para cruzar uma marca de dano nos últimos 450 ms. A esquiva perfeita dá escudo e devolve a carga imediatamente. No toque, mantenha o direcional pressionado com um dedo e use o outro na esquiva.
 6. Derrube o campeão, force a fuga do guardião na segunda arena e enfrente o duelo na terceira. O ciclo se repete com padrões próprios em cada mundo.
 
-![Mórthos e sua escolta chegam ao Campanário partido](overdrive/morthos.webp)
+![Mórthos prepara Dobrar dos sinos enquanto Faísca está no alvo dourado](overdrive/morthos.webp)
 
 ## Ler o combate
 
@@ -61,8 +61,11 @@ Para verificar o jogo no Chrome, deixe `npm run dev` aberto. A verificação opc
 
 ```sh
 python qa/overdrive.py --layout --campaign
+python qa/encounters.py
+python qa/encounters.py --offline
+node qa/practice.mjs
 ```
 
-A rotina abre perfis descartáveis, intercepta a API e verifica teclado e toque simultâneo em sete tamanhos. A opção `--layout` mede 13 telas por tamanho. A opção `--campaign` acelera o combate para testar transições, recompensas, carregamento dos guardiões, placar final e desbloqueio da próxima dificuldade após recarregar. A página `/qa/skills.html` usa as cartas de produção para inspecionar todos os poderes nos dois idiomas. Os atalhos de simulação ficam restritos ao ambiente de desenvolvimento.
+A rotina `qa/overdrive.py` abre perfis descartáveis, intercepta a API e verifica teclado e toque simultâneo em sete tamanhos. A opção `--layout` mede 13 telas por tamanho. A opção `--campaign` acelera o combate para testar transições, recompensas, carregamento dos guardiões, placar final e desbloqueio da próxima dificuldade após recarregar. A página `/qa/skills.html` usa as cartas de produção para inspecionar todos os poderes nos dois idiomas. Os atalhos de simulação ficam restritos ao ambiente de desenvolvimento.
 
 As imagens deste guia são capturas no Chrome com um perfil de teste e encontros preparados. Os testes móveis usam emulação. Desempenho, toque e áudio em aparelhos físicos ainda precisam de uma rodada com jogadores.

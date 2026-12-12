@@ -1,8 +1,8 @@
 # Arte de Bomb Rift
 
-O pacote usa seis ilustrações originais geradas com a ferramenta integrada ImageGen (`image_gen`). O jogo carrega cópias em WebP. O logotipo, o retrato e as duas folhas de sprites preservam a transparência. Os seis mundos estão em ordem de campanha, da esquerda para a direita, em duas linhas de três.
+O pacote usa sete ilustrações originais geradas com a ferramenta integrada ImageGen (`image_gen`). O jogo carrega cópias em WebP. O logotipo, o retrato e as três folhas de sprites preservam a transparência. Os seis mundos estão em ordem de campanha, da esquerda para a direita, em duas linhas de três.
 
-A arte entra na abertura, no HUD, no atlas, na árvore de talentos e nas apresentações dos guardiões. Os personagens, os cenários e as animações de combate são renderizados em 3D. Os modelos de guardião existentes foram preservados.
+A arte entra na abertura, no HUD, no atlas, na árvore de talentos e nas apresentações dos minichefes e guardiões. Os personagens, os cenários e as animações de combate são renderizados em 3D. Os modelos de guardião existentes foram preservados.
 
 ## Arquivos do jogo
 
@@ -12,6 +12,7 @@ A arte entra na abertura, no HUD, no atlas, na árvore de talentos e nas apresen
 | Logotipo | 1100 × 668 | [title.webp](../src/assets/overdrive/title.webp) |
 | Retrato de Faísca | 360 × 360 | [spark.webp](../src/assets/overdrive/spark.webp) |
 | Seis guardiões | 1536 × 1024 | [guardians.webp](../src/assets/overdrive/guardians.webp) |
+| Seis minichefes | 1536 × 1024 | [champions.webp](../src/assets/overdrive/champions.webp) |
 | Céu do atlas | 1672 × 941 | [sky.webp](../src/assets/overdrive/sky.webp) |
 | Seis ilhas | 1536 × 1024 | [isles.webp](../src/assets/overdrive/isles.webp) |
 
@@ -71,4 +72,18 @@ Top right: spectral tide, ancient turquoise ghostly shipwreck and grand water te
 Bottom left: lush jungle island, thick old twisted tree with red flowers, moss-covered ruins, thorny vines and oversize carnivorous plants.
 Bottom center: steampunk citadel of thunder, brass clockwork towers with gold mechanisms, magical sparking electric coils.
 Bottom right: icy fortress on an iceberg, ice blue castle spires, snowy pines, icicles.
+```
+
+### Seis minichefes
+
+```text
+Use case: original video game character art. Create ONE production-ready TRANSPARENT sprite sheet in 3:2 landscape aspect ratio, six original vividly painted mini-boss character key illustrations, arranged strictly THREE COLUMNS by TWO ROWS. Each of the six equal square cells contains precisely one independent, complete, fully visible heroic little golem. Perfect even spacing. Leave a small margin on every side inside each cell. ZERO overlap, transparent around and between. No floor, no background, no colored matte, no cast shadows, no panels, borders or dividers, no letters, typography or logos.
+Style: premium arcade action RPG character selection art. Daring low angle foreshortening, dynamic aggressive three-quarter turn to the LEFT looking at viewer, in action with fist cocked, full body, giant hands, boots, tiny legs. Charming but fearsome. Confident ink contours, tiny hatch accents, bold graphic cel-shading, deep indigo near-black shadows, brilliant warm gold specular edges, intense luminous color in crystals, strong polished hand-painted highlights, richly saturated, crisply readable contrast at miniature scale, high fidelity, not a 3D render, NOT pixel art. Treat all SIX as siblings in one polished game. All share a bulky compact squat armored sentinel silhouette, cylindrical helmet with two bright fierce eyes in one dark visor band, broad stone spaulders and a jewel in the chest. Different poses for each. No swords or held weapons. Exactly SIX separate characters, ordered as follows.
+TOP LEFT: massive blocky lavender/purple granite bell sentinel, violet diamond in chest, wide BRASS BELL as a helmet, raised purple fist.
+TOP MIDDLE: charred dark obsidian furnace guard with molten hot red seams, glowing orange slot grille on belly, two short cylindrical foundry smokestacks on the back with small flames. Punching.
+TOP RIGHT: sea-turquoise and navy hooded crystal oracle golem with two floating spectral mint fins, blue-green glowing visor, large faceted sea green crystal in the chest, hovering.
+BOTTOM LEFT: sturdy mossy tree-stump forest golem, timber fists, fern and vine shoulders, a bright red-pink pointed flower crown at the top of its head, emerald chest.
+BOTTOM MIDDLE: storm dynamo sentinel, yellow brass and dark cobalt mechanical plating, two electric coil rods on shoulders, single elegant cyan arc of electricity between them over its head. Bright electric blue core.
+BOTTOM RIGHT: broad ice sentinel with sharp tousled pale icy turquoise crystal crown and big chipped glacial pauldrons, dark blue stone arms, white glowing eyes and snow-colored gemstone.
+Every character fills roughly 88 percent of its own equal-sized cell. Six characters only, each silhouette wholly contained inside its square.
 ```

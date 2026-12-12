@@ -1,6 +1,6 @@
 # Bomb Rift • áudio de Overdrive
 
-A música de combate é composta e tocada no navegador com Web Audio. Cada mundo tem um tema de horda e uma resposta do guardião. O motor monta as vozes em memória, sem baixar faixas adicionais. O mesmo código funciona no HTML independente.
+A música de combate é composta e tocada no navegador com Web Audio. Cada mundo tem um tema de horda e uma resposta do guardião. O motor sintetiza os instrumentos em memória. O mesmo código funciona no HTML independente.
 
 ## Como ouvir
 
@@ -8,7 +8,7 @@ Em **Opções**, ajuste **Volume da música** e **Volume dos efeitos** separadam
 
 O refúgio mantém as duas [gravações originais](../src/assets/music/README.md), à velocidade original. A faixa escolhida pode ser decodificada antes do primeiro gesto. Se o navegador bloquear o início automático, uma tecla ou um toque libera a reprodução. Ao sair para o combate, a gravação pausa. Ao voltar, ela retoma a posição anterior. **O pavio pode esperar** é a terceira opção e também assume quando o download ou a decodificação falha.
 
-No atlas, provoque o guardião para ouvir sua assinatura. Na arena, o mesmo timbre acompanha a entrada e os ataques. O aviso inicial varia conforme o golpe. Os anéis descem de tom, as investidas usam um som contínuo descendente e a assinatura repete o motivo próprio do chefe.
+No atlas, toque no retrato para ver a entrada. As [36 falas de Confrontos](CONFRONTOS.md#vozes) usam o volume dos efeitos. Enquanto o rival fala, a música baixa automaticamente. As legendas também funcionam com o áudio desligado. Na arena, o mesmo timbre acompanha a entrada e os ataques. O aviso inicial varia conforme o golpe. Os anéis descem de tom, as investidas usam um som contínuo descendente e a assinatura repete o motivo próprio do chefe.
 
 | Mundo | Tema da horda | Tema do confronto | BPM da horda nas três fases |
 | --- | --- | --- | --- |

@@ -2,7 +2,7 @@
 
 **Revisão de 11/12/2026** · Overdrive sobre `7179094`
 
-Veja o [guia da versão](OVERDRIVE.md) para a nova interface, o [guia de combate](OVERDRIVE-COMBATE.md) para as regras e os testes de equilíbrio e [áudio](OVERDRIVE-AUDIO.md) para a trilha de cada mundo.
+Veja o [guia de Confrontos](CONFRONTOS.md) para treinar contra os doze rivais, o [guia da versão](OVERDRIVE.md) para a nova interface, o [guia de combate](OVERDRIVE-COMBATE.md) para as regras e os testes de equilíbrio e [áudio](OVERDRIVE-AUDIO.md) para a trilha de cada mundo.
 
 ---
 
@@ -16,6 +16,8 @@ Uma **tentativa** (expedição) vai da fase 1 à 18. Skills, relíquias e crista
 
 A tentativa vive em memória: recarregar a aba começa outra.
 
+O **Treino** cria uma simulação isolada em `src/practice.js` para enfrentar o rival de uma fase, mesmo que ela esteja bloqueada. O legado original, o gerador aleatório e a expedição permanecem separados. A luta de treino não inicia publicação de ranking nem libera recompensas.
+
 ### Números
 
 | | |
@@ -26,7 +28,8 @@ A tentativa vive em memória: recarregar a aba começa outra.
 | Habilidades | **16** em **8 duplas**. Despertar na quinta escolha da habilidade, ou na quarta com juramento mantido |
 | Relíquias | **10** |
 | Tipos de inimigo | **9** |
-| Guardiões | 6, com **5 golpes cada** e **3 atos** |
+| Minichefes de caçada | 6, com técnica própria e pulso por mundo |
+| Guardiões | 6, com **3 atos** e até **5 golpes** por duelo |
 | Metaprogressão | 9 talentos · 6 selos · 9 equipamentos · 5 trajes · 4 contratos · 9 baús |
 | Recursos permanentes | essências (`shards`) · sucata (`scrap`) · núcleos (`cores`) |
 
@@ -34,7 +37,9 @@ A tentativa vive em memória: recarregar a aba começa outra.
 
 No duelo, a vida restante determina o ato. O segundo começa ao chegar a **60%** e o terceiro aos **30%** (`bossPhaseFor`). Cada virada limpa as marcas pendentes, reabre a arena com âncoras novas e reseta o ritmo.
 
-Cada guardião tem um repertório de 5 golpes montados a partir de formas componíveis (quadrado, anel, cruz, linhas, colunas, diagonais, faixa). O seletor evita repetir o golpe anterior e encadeia combos a partir do ato 2. O quinto golpe é o **assinatura**, exclusivo do ato 3, e paga uma janela de contra-ataque maior.
+O guardião abre o repertório com o salto do mundo. Dos cinco golpes definidos por guardião, o jogo oferece três no primeiro duelo, quatro no segundo e no terceiro, e cinco nos demais. O seletor evita repetir o golpe anterior e encadeia combos a partir do ato 2. A **assinatura** é exclusiva do ato 3 e dá uma janela de contra-ataque maior.
+
+Um salto anunciado pode ser interrompido com uma bomba acesa no alvo dourado. A simulação resolve primeiro as bombas e depois a queda. Um empate no mesmo quadro favorece a explosão. A queda pode abrir passagens sem aumentar a área de dano. As fraturas do duelo preservam as rotas existentes, as casas ocupadas e o baú de relíquia. Veja `tests/encounters.test.js`.
 
 Identidade por mundo: Nyxara teleporta para dentro da marca, Fulgra investe em linha, Vulkar deixa o chão queimando num segundo golpe, Mórthos planta uma runa extra.
 
@@ -48,7 +53,7 @@ O ranking global depende da API na Cloudflare; offline o resultado fica no ranki
 
 ### Áudio
 
-Cada mundo tem um tema para a horda e um tema para o confronto. A música acompanha intensidade e atos do guardião. O aviso sonoro, o chão e o botão de esquiva usam a mesma janela de 450 ms para a esquiva perfeita.
+Cada mundo tem um tema para a horda e um tema para o confronto. As 18 entradas têm legendas e falas em português e inglês. A fala usa o volume dos efeitos. A música acompanha intensidade e atos do guardião. O aviso sonoro, o chão e o botão de esquiva usam a mesma janela de 450 ms para a esquiva perfeita.
 
 O grafo de áudio é montado e a trilha do refúgio é **decodificada logo após a primeira pintura**, com o contexto ainda suspenso. Qualquer gesto (`pointerdown`, `pointerup`, `keydown`, `touchend`, `wheel`) retoma o contexto e a música entra na hora, do cache. A política de autoplay do navegador continua exigindo **um** gesto — a diferença é que qualquer um serve e não há espera.
 

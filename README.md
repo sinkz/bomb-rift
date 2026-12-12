@@ -2,13 +2,14 @@
 
 Guie Faísca por 18 arenas, combine poderes e enfrente os seis guardiões da fenda. Jogo de ação em grade com Three.js, em português brasileiro e inglês.
 
-[Guia de Overdrive](docs/OVERDRIVE.md) · [Combate e equilíbrio](docs/OVERDRIVE-COMBATE.md) · [Áudio](docs/OVERDRIVE-AUDIO.md) · [Arte](docs/OVERDRIVE-ARTE.md) · [Invariantes](docs/ESTADO-E-INVARIANTES.md)
+[Guia de Confrontos](docs/CONFRONTOS.md) · [Guia de Overdrive](docs/OVERDRIVE.md) · [Combate e equilíbrio](docs/OVERDRIVE-COMBATE.md) · [Áudio](docs/OVERDRIVE-AUDIO.md) · [Arte](docs/OVERDRIVE-ARTE.md) · [Invariantes](docs/ESTADO-E-INVARIANTES.md)
 
 ## Overdrive
 
-A abertura dá acesso direto ao atlas, à árvore de talentos, ao refúgio explorável, ao ranking e às opções. No atlas, escolha a dificuldade e toque no retrato do guardião para ouvir seu tema. A [versão publicada](https://bomb-rift.pages.dev/) tem um ciclo de publicação separado e pode estar atrás desta branch.
+A abertura dá acesso direto ao atlas, à árvore de talentos, ao refúgio explorável, ao ranking e às opções. No atlas, escolha uma fase e toque no retrato para ouvir a provocação do rival. **Treino** leva direto ao confronto, inclusive nas fases bloqueadas. Em **Talentos**, abra o **Bestiário** para estudar os golpes ou **Visual** para provar tinturas e equipamentos. A [versão publicada](https://bomb-rift.pages.dev/) tem um ciclo de publicação separado e pode estar atrás desta branch.
 
 - Cada mundo tem três fases. Depois de 120 segundos de horda, derrote o campeão, force a fuga do guardião ou enfrente o duelo.
+- Plante uma bomba no alvo dourado do salto e saia do caminho. Se o pavio ainda estiver aceso na queda, você interrompe o golpe e recupera a esquiva.
 - Nos seis frenesis, as marcas também atingem monstros. Ao atravessar uma marca de dano com a esquiva nos últimos 0,45 s, você ganha um escudo e recupera a esquiva.
 - As 16 habilidades formam oito duplas. Um juramento mantido permite despertar a habilidade na quarta escolha dela. O despertar comum exige cinco.
 - O legado inclui nove talentos, seis selos ativos, nove equipamentos, trajes, contratos e nove baús de ranque. Os baús já conquistados por perfis antigos ficam em **Contratos**.

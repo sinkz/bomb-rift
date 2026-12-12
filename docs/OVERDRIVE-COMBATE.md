@@ -21,10 +21,12 @@ Em qualquer fase, atravesse uma marca de dano nos últimos **450 ms** para receb
 
 ## Como enfrentar os chefes
 
-- O campeão alterna uma cruz com o padrão do bioma. Depois do impacto, recebe +1 de dano por golpe durante 1,25 s. Se ele surgir isolado, o jogo procura uma posição acessível e, quando necessário, abre uma rota por caixas comuns. O baú de relíquia é preservado.
-- O guardião abre com um padrão reconhecível e alterna os golpes disponíveis no ato. Os ataques de contato e arremesso também anunciam a casa de destino. A recuperação de um ataque comum concede +1 de dano por golpe.
-- Bloquear uma investida com uma bomba armada interrompe a linha. Bloquear o destino de um salto impede a aterrissagem. Os dois dão 2 s de atordoamento. Quebrar uma âncora interrompe o combo e dá 4 s. Enquanto estiver atordoado, o guardião recebe 50% mais dano.
-- No duelo, o terceiro ato anuncia o golpe característico assim que a vida chega a 30%. O tempo restante de atordoamento ou congelamento entra no aviso. A vida continua vulnerável. Depois do último impacto, inclusive nas assinaturas duplas de Vulkar e Fulgra, há 2,25 s com +2 de dano por golpe.
+Veja as [técnicas dos doze rivais](CONFRONTOS.md), com exemplos das marcas no chão.
+
+- O campeão mostra primeiro a marca em solo. Depois alterna o pulso do frenesi local com o salto característico. Com metade da vida ou menos, ele pode saltar durante o pulso. Depois do impacto, recebe +1 de dano por golpe durante 1,25 s. Se ele surgir isolado, o jogo procura uma posição acessível e, quando necessário, abre uma rota por caixas comuns. O baú de relíquia é preservado.
+- O guardião abre o repertório com o salto do mundo e alterna os golpes disponíveis no ato. Os ataques de contato e arremesso também anunciam a casa de destino. A recuperação de um ataque comum concede +1 de dano por golpe.
+- Bloquear uma investida com uma bomba armada interrompe a linha. Uma bomba ainda acesa no alvo dourado de um salto anula o impacto e restaura a esquiva. As duas interrupções dão 2 s de atordoamento. Quebrar uma âncora interrompe o combo e dá 4 s. Enquanto estiver atordoado, o guardião recebe 50% mais dano.
+- No duelo, as bordas racham por 1,35 s nas mudanças de ato em 60% e 30% de vida. Partes da ilha caem, preservando rotas, objetos e posições ocupadas. O terceiro ato anuncia o golpe característico assim que a vida chega a 30%. O tempo restante de atordoamento ou congelamento entra no aviso. A vida continua vulnerável. Depois do último impacto, inclusive nas assinaturas duplas de Vulkar e Fulgra, há 2,25 s com +2 de dano por golpe.
 - A escolha de abrigo leva em conta obstáculos, lentidão, piso ativo e avisos pendentes. Quando faltar uma saída, o jogo retira uma casa da marca ou suprime o novo ataque. Bombas plantadas depois do aviso, inimigos em movimento e outras mudanças no caminho ainda podem fechar a rota.
 
 ## Escolhas e juramento
