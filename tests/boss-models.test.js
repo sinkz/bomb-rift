@@ -8,6 +8,7 @@ import { ArenaScene } from '../src/scene.js';
 import { fitGuardian } from '../src/encounter-art.js';
 import { resetGesture, animateEncounter } from '../src/encounter-motion.js';
 import { SOLOS, barTime, soloPose } from '../src/solo-score.js';
+import { recitalBounds } from '../src/stage-rig.js';
 
 const names = ['morthos', 'vulkar', 'nyxara', 'briarok', 'fulgra', 'nivor'];
 const models = new Map(await Promise.all(names.map(async (name, i) => {
@@ -15,6 +16,108 @@ const models = new Map(await Promise.all(names.map(async (name, i) => {
   return [name, await new GLTFLoader().parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '')];
 })));
 const library = new BossLibrary(models);
+
+test('the stage costume removes the staff, rigid fists and forefeet from the skin and ink of just the performing clone',()=>{
+  const usedBones=mesh=>{
+    const {index,attributes}=mesh.geometry;
+    const bones=new Set();
+    for (let i=0;i<index.count;i++)
+      bones.add(mesh.skeleton.bones[attributes.skinIndex.getX(index.getX(i))].name);
+    return bones;
+  };
+  for(const world of Object.keys(SOLOS)){
+    const a=library.create(world), idle=library.create(world);
+    for (const actor of [a,idle]) fitGuardian(actor,new THREE.Vector3(),true);
+    const skin=actor=>{
+      const parts=[];
+      actor.model.traverse(m=>{ if(m.isSkinnedMesh) parts.push(m); });
+      return parts;
+    };
+    const parts=skin(a), base=parts.map(m=>m.geometry);
+    const ink=parts.find(m=>m.name==='guardian-ink');
+    const original=usedBones(ink);
+    assert(original.has('armL') || original.has('footL0'));
+    if (world==='abyss') {
+      // The staff extends nearly to the floor and is painted into the
+      // same rigid island as the original left hand.
+      const {skinIndex,position}=ink.geometry.attributes;
+      const left=ink.skeleton.bones.findIndex(b=>b.name==='armL');
+      assert(Array.from({length:position.count},(_,i)=>i).some(i=>skinIndex.getX(i)===left && position.getY(i)<.2));
+    }
+    const solo=soloPose(world,.001);
+    a.update(.01,{solo});
+    assert.equal(a.instrument.arms.length,2);
+    for(const mesh of parts){
+      const inUse=usedBones(mesh);
+      for(const bone of inUse)
+        assert(!/^(arm[LR]|(upper|lower|foot)[LR]0)$/.test(bone),world+' duplicate '+bone);
+    }
+    const performing=parts.map(m=>m.geometry);
+    for(const b of ['head','torso']) assert(usedBones(ink).has(b));
+    const restored=()=>{
+      assert(!a.instrument.root.parent);
+      parts.forEach((m,i)=>assert.equal(m.geometry,base[i]));
+      skin(idle).forEach((m,i)=>assert.equal(m.geometry,base[i]));
+    };
+    a.stagger();a.update(.016);restored();
+    a.update(.001,{solo});
+    parts.forEach((m,i)=>assert.equal(m.geometry,performing[i]));
+    a.reset();restored();
+    a.update(.01,{solo});
+    a.dispose();restored();idle.dispose();
+  }
+});
+
+test('the pedestal fits each instrument at every viewing angle throughout a solo',()=>{
+  const p=new THREE.Vector3();
+  for(const world of Object.keys(SOLOS)){
+    const actor=library.create(world);
+    fitGuardian(actor,new THREE.Vector3(),true);
+    const {depth,radius}=recitalBounds[actor.key];
+    actor.root.scale.setScalar(1/actor.model.scale.x);
+    const dt=barTime(world)/24;
+    let farthest=0;
+    for(let i=0;i<96;i++){
+      actor.update(dt,{solo:soloPose(world,i*dt)});
+      actor.root.updateMatrixWorld(true);
+      actor.instrument.root.traverse(part=>{
+        if(!part.isMesh)return;
+        const {position}=part.geometry.attributes;
+        for(let j=0;j<position.count;j++){
+          p.fromBufferAttribute(position,j).applyMatrix4(part.matrixWorld);
+          farthest=Math.max(farthest,p.x*p.x+(p.z-depth)**2);
+        }
+      });
+    }
+    assert(Math.sqrt(farthest)<radius,actor.key+' exceeds the width reserved for its solo');
+    actor.dispose();
+  }
+});
+
+test('every wrist stays attached to its instrument and both elbow segments keep their length over the whole solo',()=>{
+  const point=(mesh,x,y,z)=>mesh.localToWorld(new THREE.Vector3(x,y,z));
+  for(const world of Object.keys(SOLOS)) {
+    const actor=library.create(world);
+    fitGuardian(actor,new THREE.Vector3(),true);
+    actor.root.rotation.y=.81;
+    actor.root.position.set(-2,1,4);
+    const dt=barTime(world)/48;
+    for(let i=0;i<192;i++){
+      actor.update(dt,{solo:soloPose(world,i*dt)});
+      actor.root.updateMatrixWorld(true);
+      for(const arm of actor.instrument.arms){
+        const {hand,pad,upper,lower,socket}=arm;
+        assert(actor.instrument.parts.includes(hand.parent));
+        assert(point(pad,0,0,0).distanceTo(point(upper,0,0,0))<1e-6,world+' shoulder');
+        assert(point(upper,0,1,0).distanceTo(point(lower,0,0,0))<1e-6,world+' elbow');
+        assert(point(lower,0,1,0).distanceTo(hand.localToWorld(socket.clone()))<1e-6,world+' wrist');
+        assert(Math.abs(upper.scale.y-arm.upperLength)<1e-6);
+        assert(Math.abs(lower.scale.y-arm.lowerLength)<1e-6);
+      }
+    }
+    actor.dispose();
+  }
+});
 
 test('each instrument follows the guardian rig and restores the original pose on interruption',()=>{
   const shapes=['bell','guitar','harp','tom','deck','keyboard'];

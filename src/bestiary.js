@@ -13,6 +13,7 @@ import { SpellField } from './spell-field.js';
 import { setText, setHTML } from './i18n.js';
 import { SOLOS, soloPose, barTime } from './solo-score.js';
 import { SoundWaves } from './solo-fx.js';
+import { recitalBounds } from './stage-rig.js';
 
 const offStage = new THREE.Vector3(100,0,100);
 const origin = {x:0,z:0};
@@ -176,6 +177,7 @@ export class Bestiary extends Turntable {
       inkPreview(puppet);
       animateEnemy(puppet,this.entity,false,0,0,true);
     }
+    this.pivot.position.set(0,0,0);
     this.pivot.scale.setScalar(1);
     this.pivot.rotation.y=0;
     this.pivot.updateMatrixWorld(true);
@@ -234,7 +236,16 @@ export class Bestiary extends Turntable {
       const meter=this.root.querySelector('.study-beats');
       for(const [j,node] of [...meter.children].entries()) node.classList.toggle('current',j===bar);
     }
-    this.pivot.scale.setScalar(Math.min(this.fit,1.34/(this.actor?.root.userData.labelHeight || 4)));
+    const {actor,pivot}=this;
+    let scale=Math.min(this.fit,1.34/(actor?.root.userData.labelHeight || 4));
+    if (actor) {
+      const {depth,radius}=recitalBounds[actor.key];
+      const unit=actor.root.scale.x*actor.model.scale.x;
+      scale=Math.min(scale,(this.camera.right-.035)/(unit*radius));
+      // The front lip of Fulgra's decks sits below her feet in projection.
+      pivot.position.set(-Math.sin(this.angle)*depth*unit*scale,actor.key==='fulgra'?.083:0,0);
+    }
+    pivot.scale.setScalar(scale);
     this.field.group.scale.set(1,1,1);
     this.game.stage=stage;
     if (this.actor) {
@@ -254,6 +265,7 @@ export class Bestiary extends Turntable {
     field.begin(this.game);
     this.pivot.rotation.y=this.angle;
     if (this.moves[this.pattern].solo) { this.playSolo(dt); return; }
+    this.pivot.position.set(0,0,0);
     this.waves.mesh.visible=false;
     if (demo) {
       const prev=demo.timer;
