@@ -2,7 +2,7 @@
 
 Para ver um salto logo de cara, abra **Jogar → Atlas das fendas → Caldeira Rubra → fase 6 → Treino**. Toque no retrato de Vulkar para rever a apresentação. **Pular**, Espaço, Enter ou Esc avançam para a luta.
 
-Ao lado de **Treino**, o botão **Solo** abre o confronto pela guitarra. Veja as [seis apresentações musicais](SOLOS.md), os padrões de cada instrumento e a janela de esquiva.
+Ao lado de **Treino**, o botão **Solo** abre o confronto pela guitarra. Na fase 5, **Golpe** coloca Faísca perto o suficiente para atrair uma varrida da guitarra. Veja as [seis apresentações musicais](SOLOS.md) e o [guia de golpes e fugas](ENCONTROS-CPP.md).
 
 ![Bronzo ergue o punho na apresentação do Vale dos Ecos](overdrive/bronzo.webp)
 
@@ -46,7 +46,7 @@ Ao terminar, compare o tempo de luta, os saltos anulados, as esquivas perfeitas 
 
 ![O piloto anulou três saltos de Sérac e fez duas esquivas perfeitas sem perder vida](overdrive/treino.webp)
 
-Em **Talentos → Bestiário**, arraste um dos 20 modelos ou use as setas para girá-lo. **Ver golpe** demonstra a preparação e o impacto. As setas junto ao nome da técnica percorrem 44 diagramas de minichefes e guardiões. Nas técnicas de duas ondas, vermelho indica o primeiro impacto e laranja marca o segundo. Em **Solo**, o diagrama muda a cada compasso. Os desenhos usam as funções de combate em campo aberto. Na arena, paredes e rotas de fuga podem mudar as marcas.
+Em **Talentos → Bestiário**, arraste um dos 20 modelos ou use as setas para girá-lo. **Ver golpe** demonstra a preparação e o impacto. As setas junto ao nome da técnica percorrem 56 diagramas de minichefes e guardiões. Nas técnicas de duas ondas, vermelho indica o primeiro impacto e laranja marca o segundo. Em **Solo**, o diagrama muda a cada compasso. Os desenhos usam as funções de combate em campo aberto. Na arena, paredes e rotas de fuga podem mudar as marcas.
 
 ![Bestiário de Vulkar com o diagrama em duas ondas de Chão incandescente](overdrive/bestiario.webp)
 
@@ -62,16 +62,17 @@ Toque no núcleo, nas botas ou no talismã para experimentar as nove peças. Gir
 
 ## Vozes
 
-As 18 apresentações têm fala e legenda em português brasileiro e em inglês. As 36 falas sintéticas usam 12 perfis de voz e acompanham o volume dos efeitos. Os MP3 estão em [src/assets/voices](../src/assets/voices/). O jogo pode tocar o áudio localmente, inclusive no HTML independente. As falas têm legenda mesmo com som desligado ou se um arquivo falhar.
+As 18 apresentações e as seis despedidas têm fala e legenda em português brasileiro e em inglês. As 48 falas sintéticas usam 12 perfis de voz e acompanham o volume dos efeitos. Os MP3 estão em [src/assets/voices](../src/assets/voices/). O jogo pode tocar o áudio localmente, inclusive no HTML independente. As falas têm legenda mesmo com som desligado ou se um arquivo falhar.
 
 Para gerar as falas novamente, o [script opcional](../scripts/render-lines.py) lê a campanha e o catálogo de traduções usando Node.js. A gravação foi feita com Python 3.12, FFmpeg e [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) via [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx). Coloque [kokoro-v1.0.onnx e voices-v1.0.bin](https://github.com/thewh1teagle/kokoro-onnx/releases/tag/model-files-v1.0) em `shots/speech/` ou defina `KOKORO_DIR` para a pasta com os dois arquivos. Apenas os MP3 entram no jogo.
 
 ```sh
 python -m pip install kokoro-onnx==0.6.1 scipy==1.18.1 numpy==2.5.0
 python scripts/render-lines.py 1 6 18
+python scripts/render-lines.py --exit
 ```
 
-O exemplo substitui as falas das fases 1, 6 e 18 nos dois idiomas. Omita os números para gerar todas.
+O primeiro comando de geração substitui as falas das fases 1, 6 e 18 nos dois idiomas. Omita os números para gerar todas as apresentações. A opção `--exit` gera as despedidas.
 
 ## Verificação
 
@@ -79,6 +80,8 @@ O exemplo substitui as falas das fases 1, 6 e 18 nos dois idiomas. Omita os núm
 npm test
 node qa/practice.mjs
 node qa/practice.mjs --solo
+node qa/practice.mjs --strike
+node qa/guardian-routes.mjs
 python qa/encounters.py
 python qa/encounters.py --offline
 ```

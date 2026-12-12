@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Guardiões em cena · Bomb Rift</title>
+  <style>/* STYLE */</style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="brand"><img alt="Bomb Rift" src="{{logo}}"><h1>Guardiões em cena</h1></div>
+      <div class="links">
+        <a id="models" class="key" target="_blank" rel="noopener" aria-label="Comparar modelos 3D" title="Comparar modelos 3D">{{icon:Boxes}}<span>Comparar <b>3D</b></span></a>
+        <a id="train" class="key filled" target="_blank" rel="noopener">{{icon:Gamepad2}}<span>Treinar</span>{{icon:ChevronRight}}</a>
+      </div>
+    </header>
+    <nav id="roster" aria-label="Escolher guardião ou habilidades"></nav>
+    <section class="board" aria-label="Reprodutor e seleção de cenas">
+      <div class="viewer">
+        <div class="stage">
+          <video id="film" playsinline preload="metadata" aria-label="Encontro no jogo"></video>
+          <button id="start" type="button">
+            <i class="print"></i><i class="flare"></i><i class="rays"></i>
+            <i class="bars" aria-hidden="true"></i>
+            <img alt="" id="portrait">
+            <i class="loot" hidden aria-hidden="true"><i></i><i></i><i></i></i>
+            <span class="billing">
+              <span id="world"></span>
+              <span id="artist"></span>
+              <span id="subtitle"></span>
+              <span class="set">{{icon:AudioLines}}<span id="instrument"></span></span>
+              <span class="action">{{icon:Play}}<span>Assistir com som</span><time id="duration"></time></span>
+            </span>
+          </button>
+          <div id="fault" role="alert" hidden></div>
+        </div>
+        <div class="transport" role="group" aria-label="Controles de reprodução">
+          <button id="back" aria-label="Quadro anterior" title="Quadro anterior [,]">{{icon:StepBack}}</button>
+          <button id="toggle" aria-label="Assistir" title="Reproduzir ou pausar [Espaço]">{{icon:Play}}{{icon:Pause}}</button>
+          <button id="forward" aria-label="Próximo quadro" title="Próximo quadro [.]">{{icon:StepForward}}</button>
+          <span id="time">0:00</span>
+          <span class="grow"></span>
+          <button id="speed" aria-pressed="false" title="Câmera lenta, metade da velocidade">0,5×</button>
+          <button id="loop" aria-pressed="false" title="Repetir só esta cena">{{icon:Repeat}}<span>Repetir cena</span></button>
+          <button id="cc" aria-label="Legendas das falas" aria-pressed="false" title="Legendas das falas">{{icon:Captions}}</button>
+        </div>
+      </div>
+      <aside>
+        <div class="track-head">
+          <h2>{{icon:Clapperboard}} Cenas</h2>
+          <button id="all" aria-pressed="false" title="Reproduzir os seis guardiões e as habilidades em sequência">{{icon:ListVideo}}Ver tudo <span id="total"></span></button>
+        </div>
+        <div id="chapters" role="group" aria-label="Escolher cena"></div>
+      </aside>
+      <section class="breakdown" aria-label="Detalhes da cena">
+        <div class="quick">
+          <h3>{{icon:ScanLine}} Ir direto</h3>
+          <div id="cues"></div>
+        </div>
+        <div class="tactic">
+          <div id="map"></div>
+          <div>
+            <h3 id="move"></h3>
+            <p id="tip"></p>
+          </div>
+        </div>
+      </section>
+    </section>
+    <footer>
+      <details>
+        <summary>{{icon:CircleHelp}} Sobre as gravações e os controles</summary>
+        <div>
+          <p>São 25 gravações locais com o áudio do jogo. Os guardiões usam os modelos criados em C++26. O Three.js desenha as cenas. Em <b>Comparar 3D</b>, você também pode ver a outra coleção, feita à mão em Three.js.</p>
+          <p>Usamos o modo de treino com posições, vida, ordem dos ataques e cartas preparadas para mostrar os momentos decisivos. As entradas do jogador foram programadas. O jogo calcula o dano, a destruição, o salto e a resposta à bomba.</p>
+          <p>O diagrama mostra o golpe em terreno aberto. As casas vermelhas recebem o impacto, e as alaranjadas, a segunda onda. No jogo, o relevo e as saídas de emergência podem mudar a área.</p>
+          <p>Use <b>espaço</b> para pausar, <b>vírgula</b> para voltar um quadro, <b>ponto</b> para avançar e <b>1 a 4</b> para trocar de cena. Para praticar, clique em <b>Treinar</b> e aperte <b>Enter</b> no mapa. Isso não altera a campanha.</p>
+          <p>Pause durante o solo, o golpe com instrumento ou a fuga. <b>Comparar 3D</b> abre os dois modelos nesse ponto do clipe. No estúdio, pressione <b>H</b> para seguir as mãos durante o solo ou o golpe.</p>
+          <p>Os vídeos estão neste arquivo. Para abrir o jogo e o comparador sem internet, deixe <b>BOMB-RIFT.html</b> e <b>MODELOS-3D.html</b> na mesma pasta.</p>
+        </div>
+      </details>
+      <span>Bomb Rift <i></i> C++26 <i></i> Three.js</span>
+    </footer>
+  </main>
+  <noscript>Ative o JavaScript para assistir às gravações.</noscript>
+  <!-- DATA -->
+  <script>/* PLAYER */</script>
+</body>
+</html>

@@ -10,6 +10,7 @@
     "test": "node --test tests/*.test.js",
     "standalone": "node scripts/standalone.mjs",
     "report": "node scripts/visual-report/build.mjs",
+    "encounters": "node scripts/encounters/build.mjs",
     "build:cloudflare": "node scripts/build-cloudflare.mjs"
   },
   "dependencies": {

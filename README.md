@@ -4,6 +4,12 @@ Guie Faísca por 18 arenas, combine poderes e enfrente os seis guardiões da fen
 
 [Solos dos guardiões](docs/SOLOS.md) · [Guia de Confrontos](docs/CONFRONTOS.md) · [Guia de Overdrive](docs/OVERDRIVE.md) · [Combate e equilíbrio](docs/OVERDRIVE-COMBATE.md) · [Áudio](docs/OVERDRIVE-AUDIO.md) · [Arte](docs/OVERDRIVE-ARTE.md) · [Invariantes](docs/ESTADO-E-INVARIANTES.md)
 
+## Guardiões em combate
+
+Abra [Encontros](standalone/ENCONTROS.html) e escolha **Vulkar → Golpe e fuga**. Pause o golpe e use **Comparar 3D** para conferir as duas versões da animação. Em **Treinar**, pressione Enter para tentar desviar da guitarra e interromper o salto. Mantenha `ENCONTROS.html`, `MODELOS-3D.html` e `BOMB-RIFT.html` na mesma pasta para usar esses atalhos offline.
+
+[Guia dos encontros, vídeos e testes](docs/ENCONTROS-CPP.md) · [Estúdio dos guardiões](lab/README.md)
+
 ## O riff de Vulkar
 
 Abra **Jogar → Caldeira Rubra → Fase 06 → Solo**. Duas ondas saem da guitarra e as duas seguintes miram Faísca. Cruze duas marcas nos últimos 0,45 s com **Shift** para devolver o som. O guardião fica atordoado por 2 s e recebe 50% a mais de dano.
