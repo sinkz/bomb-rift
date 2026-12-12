@@ -39,10 +39,10 @@ def wardrobe(page):
     page.locator('#atlas [data-action=workshop]').click()
     page.locator('button[data-refuge-tab=outfits]').first.click()
     page.wait_for_function("d.wardrobe()?.render && d.wardrobe().host.clientWidth>0")
-    page.wait_for_function("""[...document.querySelectorAll('.dye-detail img')].filter(e=>
+    page.wait_for_function("""[...document.querySelectorAll('[data-details] img')].filter(e=>
         e.dataset.pixelArt?.startsWith('portrait-') && e.src.startsWith('blob:')).length===4""")
     changed = page.evaluate("""async()=>{
-        const entries=[...document.querySelectorAll('.dye-detail img[data-pixel-art^=portrait-]')];
+        const entries=[...document.querySelectorAll('[data-details] img[data-pixel-art^=portrait-]')];
         await Promise.all(entries.map(i=>i.decode()));
         const read=img=>{
           const c=document.createElement('canvas'),w=c.width=img.naturalWidth,h=c.height=img.naturalHeight;

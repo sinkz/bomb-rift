@@ -18,6 +18,7 @@ import { createIcons, Bomb, Flame, Expand, Heart, Wind, Magnet, Timer, Zap, Hear
 import { Game, SKILLS, ROUND_SECONDS } from './game.js';
 import { ArenaScene } from './scene.js';
 import { bossSources } from './boss-sources.js';
+import heroSource from './assets/cast/spark.glb?url&no-inline';
 import { particleSources } from './particle-sources.js';
 import { finaleFor } from './finale.js';
 import { criarFinaleFX } from './finale-fx.js';
@@ -38,6 +39,7 @@ import { skillArt } from './skill-art.js';
 import { Atlas } from './atlas.js';
 import { relicById, CAMPAIGN_LENGTH, STAGES_PER_WORLD, stageFor } from './campaign.js';
 import { normalizeMeta, rewardsReady } from './legacy.js';
+import { crestFor } from './crests.js';
 import { Refuge, resourceCost } from './refuge.js';
 import { LocalRanking } from './ranking.js';
 import { GlobalRanking } from './global-ranking.js';
@@ -133,7 +135,9 @@ function legacyResultCard() {
   const result = game.result?.legacy; if (!result) return '';
   const gained = Object.entries({ shards:game.result.shards, ...result.materials }).filter(([,n]) => n > 0);
   const resources = gained.length ? `<div class="recipe-cost">${resourceCost(Object.fromEntries(gained), '+')}</div>` : '';
-  return `<div class="legacy-result">${resources}<span>+${result.xp} EXP DE EXPLORADOR <b>${result.rankedUp ? 'NOVO RANQUE ' : 'RANQUE '}${result.rank}</b></span><small>Recursos e experiência ficam com você.</small>${rewardsReady(meta) ? '<button class="cache-ready" data-action="contracts">✦ Resgatar recompensas</button>' : ''}</div>`;
+  const crest=crestFor(game.result.newCrest);
+  const notice=crest?`<small class="crest-earned" style="--accent:${crest.color}"><b>Troféu liberado</b> · <span>${crest.name}</span> · <span>Refúgio › Visual</span></small>`:'<small>Recursos e experiência ficam com você.</small>';
+  return `<div class="legacy-result">${resources}<span>+${result.xp} EXP DE EXPLORADOR <b>${result.rankedUp ? 'NOVO RANQUE ' : 'RANQUE '}${result.rank}</b></span>${notice}${rewardsReady(meta) ? '<button class="cache-ready" data-action="contracts">✦ Resgatar recompensas</button>' : ''}</div>`;
 }
 function closeModal() { $('#modal-root').classList.add('hidden'); setHTML($('#modal-root'), ''); modalType = null; document.querySelectorAll('#app > main, #launch, #atlas').forEach(el => el.inert = el.hidden); returnFocus?.focus?.(); }
 function modal(type, content, { wide = false, closable = true } = {}) {
@@ -255,7 +259,7 @@ function showMeta() {
   if (!sameTab) refuge.confirmReset = false;
   const statsOpen = sameTab && previous.querySelector('.carried-stats')?.open;
   const scroll = sameTab ? previous.scrollTop : 0, modalScroll = sameTab ? document.querySelector('.modal-meta')?.scrollTop || 0 : 0;
-  const focused = document.activeElement, key = ['inspect','invest','gift','talent','gear','outfit','contract','refugeTab','refugeSlot'].find(k => focused?.dataset?.[k]);
+  const focused = document.activeElement, key = ['inspect','invest','gift','talent','gear','outfit','rack','contract','refugeTab','refugeSlot'].find(k => focused?.dataset?.[k]);
   const selector = key ? `[data-${key.replace(/[A-Z]/g, c => '-' + c.toLowerCase())}="${focused.dataset[key]}"]` : null;
   modal('meta', refuge.html() + lifeShop(game), { wide: true });
   if (refuge.tab==='outfits') {
@@ -277,7 +281,7 @@ function showMeta() {
   }
   const nextFocus = selector && document.querySelector(`#modal-root ${selector}`);
   if (nextFocus && !nextFocus.disabled) nextFocus.focus({ preventScroll: true });
-  else if (refuge.tab === 'outfits') document.querySelector('[data-dye][aria-pressed=true]')?.focus({preventScroll:true});
+  else if (refuge.tab === 'outfits') document.querySelector('.dye-strip:not([hidden]) [aria-pressed=true]')?.focus({preventScroll:true});
   else if (refuge.tab === 'talents') document.querySelector('.star[aria-pressed="true"]')?.focus({preventScroll:true});
 }
 function showSettings() {
@@ -590,7 +594,7 @@ function warmAudio() { sound.prefetch(); sound.init(); updateSound(); }
 if (document.readyState === 'complete') (window.requestIdleCallback || (fn => setTimeout(fn, 400)))(warmAudio);
 else addEventListener('load', () => (window.requestIdleCallback || (fn => setTimeout(fn, 400)))(warmAudio), { once: true });
 
-try { scene = new ArenaScene($('#scene'), game, { reducedMotion, bossSources, particleSources });
+try { scene = new ArenaScene($('#scene'), game, { reducedMotion, bossSources, particleSources, heroSource });
   if (!highQuality) scene.setQuality(false);
   scene.use(criarFinaleFX()).use(criarHazardFX(particleSources)).use(criarRiftFX(particleSources)).use(criarPlayerMark(particleSources)).use(criarHitDirection()).use(criarThrowFX(particleSources)).use(criarMasteryFX()).use(criarSigilFX()); game.drainEvents(); updateHud(); }
 catch (error) { fatal = true; console.error(error); modal('error', `<div class="modal-emblem">${icon('CircleHelp')}</div><h2 id="modal-title">A fenda não conseguiu abrir.</h2><p>Este jogo precisa de WebGL 2. Ative a aceleração de hardware e tente um navegador atualizado, como Chrome ou Edge.</p><p class="small-note">Detalhe: ${String(error.message).replace(/[<>&]/g, '')}</p>`, { closable: false }); }
@@ -650,7 +654,10 @@ selectSharedPractice();
 requestAnimationFrame(frame);
 
 // Read-only diagnostics for browser verification; no gameplay shortcuts are shipped.
-window.bombRiftBosses = () => ({ status: scene?.bossStatus, preview: atlas.bossPreview?.inspect(), playerOriginal: !scene?.playerMesh.userData.actor, active: scene ? [...scene.objects.values()].filter(o => o.userData.actor).map(o => o.userData.actor.key) : [] });
+window.bombRiftBosses = () => ({ status: scene?.bossStatus, preview: atlas.bossPreview?.inspect(),
+  playerOriginal: !scene?.playerMesh.userData.pose.native,
+  playerModel: scene?.playerMesh.userData.pose.native?'spark':'fallback',
+  active: scene ? [...scene.objects.values()].filter(o => o.userData.actor).map(o => o.userData.actor.key) : [] });
 window.bombRiftAudio = () => sound.inspect();
 window.bombRift = { snapshot: () => ({ phase: game.phase, practice: !!game.practice, difficulty: game.difficulty, lives: game.lives, expeditionScore: game.expeditionScore, expeditionEnded: game.expedition?.ended, round: game.round, stage: game.stage, selectedStage: atlas.selected, intelligence: game.intelligence, relics: [...game.relics], materials: { ...game.materials }, cratesBroken: game.cratesBroken, elapsed: game.elapsed, totalTime: game.totalTime, player: { ...game.player }, kills: game.kills, crystals: game.crystals, level: game.level, bombs: game.bombs.map(b => ({ ...b })), enemyCount: game.enemies.length, enemyIntents: game.enemies.map(e => ({ id: e.id, type: e.type, intent: e.intent, x: e.x, z: e.z })), boss: game.boss ? { ...game.boss } : null, skillLevels: { ...game.skillLevels }, meta: { ...meta }, camera: scene ? { span: scene.cameraSpan, zoom: scene.zoom, targetSpan: scene.targetSpan } : null, renderer: scene ? { calls: scene.renderer.info.render.calls, triangles: scene.renderer.info.render.triangles } : null, fatal }) };
 

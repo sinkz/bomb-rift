@@ -54,10 +54,16 @@ export function navigateMenu(event, modal, launch, atlas) {
     focusNext(document.querySelectorAll('[data-page-id]:not([hidden])'),target,dx,true);
   } else if (modal === 'meta' && target.matches('[data-pattern]') && dx) {
     document.querySelector('[data-pattern="'+dx+'"]')?.click();
-  } else if (modal === 'meta' && target.matches('[data-dye]') && dx) {
-    focusNext(document.querySelectorAll('[data-dye]'),target,dx,true);
-  } else if (modal === 'meta' && target.matches('[data-dye]') && dy>0) {
-    (document.querySelector('[data-details]:not([hidden]) [data-outfit]:enabled') || document.querySelector('[data-try-slot]'))?.focus();
+  } else if (modal === 'meta' && target.matches('[data-rack]') && dx) {
+    document.querySelector('[data-rack][aria-pressed=false]')?.click();
+  } else if (modal === 'meta' && target.matches('[data-rack]') && dy>0) {
+    document.querySelector('.dye-strip:not([hidden]) [aria-pressed=true]')?.focus();
+  } else if (modal === 'meta' && target.matches('[data-dye],[data-crest]') && dx) {
+    focusNext(target.parentNode.querySelectorAll('button'),target,dx,true);
+  } else if (modal === 'meta' && target.matches('[data-dye],[data-crest]') && dy<0) {
+    document.querySelector('[data-rack][aria-pressed=true]')?.focus();
+  } else if (modal === 'meta' && target.matches('[data-dye],[data-crest]') && dy>0) {
+    (document.querySelector('.dye-box>div:not([hidden]) .dye-detail:not([hidden]) button:enabled') || document.querySelector('[data-try-slot]'))?.focus();
   } else if (modal === 'meta' && target.matches('[data-inspect]') && (dx || dy)) {
     const next = neighbor(target,dx,dy);
     if (next) {

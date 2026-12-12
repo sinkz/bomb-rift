@@ -7,6 +7,8 @@ import { skillArt } from './skill-art.js';
 import { SKILLS } from './skills.js';
 import { rpgArt } from './rpg-art.js';
 import { bookMarkup } from './field-book.js';
+import { sheet } from './pixel-atlas.js';
+import { CRESTS, ownsCrest, wearCrest } from './crests.js';
 
 export function resourceCost(cost, prefix = '') {
   return Object.entries(cost).map(([key, value]) => `<span style="--resource-color:${RESOURCES[key].color}" title="${RESOURCES[key].name}">${rpgArt(key)}<b>${prefix}${value}</b><small>${RESOURCES[key].name}</small></span>`).join('');
@@ -34,6 +36,7 @@ export class Refuge {
     this.meta = meta;
     this.icon = icon;
     this.tab = 'talents';
+    this.rack='dyes';
     this.slot = 'core';
   }
 
@@ -142,6 +145,25 @@ export class Refuge {
   }
   outfits() {
     const m=this.meta;
+    const medals=this.rack==='crests';
+    const found=CRESTS.filter(c=>c.index && ownsCrest(m,c.id)).length;
+    const badge=c=>c.index?sheet('guardian-art',c.index-1):portraitArt(m.outfit);
+    const crests=CRESTS.map(c=>`<button data-crest="${c.id}" aria-pressed="${c.id===m.crest}"
+      aria-label="${c.name}" title="${c.name}" style="--dye:${c.color};--dye-light:${c.color}">
+      ${badge(c)}${m.crest===c.id?'<b>✓</b>':ownsCrest(m,c.id)?'':'<i>'+this.icon('LockKeyhole')+'</i>'}
+    </button>`).join('');
+    const crestDetails=CRESTS.map(c=>{
+      const active=m.crest===c.id,owned=ownsCrest(m,c.id);
+      return `<section class="dye-detail" data-crest-info="${c.id}" ${active?'':'hidden'}>
+        <div class="dye-title"><span class="crest-icon">${badge(c)}</span>
+          <div><small>${active?'EM USO':owned?'NA SUA COLEÇÃO':'PRÉVIA'}${c.boss?' · '+c.boss:''}</small>
+            <h3>${c.name}</h3></div></div>
+        <div class="dye-action">
+          <div class="recipe-cost">${owned?'<span>Troca gratuita entre fases</span>':
+            `<span><em>Vença o duelo da fase</em> ${String(c.stage).padStart(2,'0')}</span>`}</div>
+          <button data-wear-crest="${c.id}" ${!owned||active?'disabled':''}>${active?'EM USO':owned?'EQUIPAR':'BLOQUEADO'}</button>
+        </div></section>`;
+    }).join('');
     const tabs=OUTFITS.map(o=>{
       const owned=m.outfits.includes(o.id);
       return `<button data-dye="${o.id}" aria-label="${o.name}" title="${o.name}" aria-pressed="${m.outfit===o.id}"
@@ -172,9 +194,15 @@ export class Refuge {
         <button data-spin="1" aria-label="Girar para a direita">›</button></div>
       </div>
       <div class="dye-box">
-        <div class="dye-heading"><h3>Tinturas</h3><small>${m.outfits.length} / ${OUTFITS.length}</small></div>
-        <div class="dye-strip" role="group" aria-label="Tinturas">${tabs}</div>
-        <div aria-live="polite">${dyes}</div>
+        <div class="dye-heading rack-switch">
+          <button data-rack="dyes" aria-pressed="${!medals}">Tinturas</button>
+          <button data-rack="crests" aria-pressed="${medals}">Troféus</button>
+          <small>${medals?found+' / '+(CRESTS.length-1):m.outfits.length+' / '+OUTFITS.length}</small>
+        </div>
+        <div class="dye-strip" role="group" aria-label="Tinturas" ${medals?'hidden':''}>${tabs}</div>
+        <div aria-live="polite" ${medals?'hidden':''}>${dyes}</div>
+        <div class="dye-strip crest-strip" role="group" aria-label="Troféus" ${medals?'':'hidden'}>${crests}</div>
+        <div aria-live="polite" ${medals?'':'hidden'}>${crestDetails}</div>
         <div class="fitting-tools">
           <div class="dye-heading"><h4>Provar equipamento</h4><button data-fit-reset hidden>Restaurar</button></div>
           <div class="try-row">${pieces}</div>
@@ -197,6 +225,8 @@ export class Refuge {
     if (d.inspect) { this.selection = d.inspect; return { changed:false }; }
     if (d.invest) return this.act({dataset:{[TALENTS.some(t=>t.id===d.invest)?'talent':'sigil']:d.invest}});
     if (d.gift !== undefined) return {changed:claimRankGift(this.meta,Number(d.rank),Number(d.gift)),message:'Recompensa guardada no refúgio.'};
+    if (d.rack) { this.rack=d.rack; return {changed:false}; }
+    if (d.wearCrest) return {changed:wearCrest(this.meta,d.wearCrest),message:'Capacete preparado para a próxima fase.'};
     if (d.fitItem) { this.tab='outfits'; this.fitting=d.fitItem; return {changed:false}; }
     if (d.refugeTab) { this.tab=d.refugeTab; return { changed:false }; }
     if (d.refugeSlot) { if(this.tab !== 'inventory') this.tab='gear';this.slot=d.refugeSlot;return { changed:false }; }

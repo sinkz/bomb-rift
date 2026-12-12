@@ -7,7 +7,7 @@ const materials=new WeakMap();
 // The sculptures use a shared bind pose split into many painted chunks.
 // Inflate by a welded normal, not each flat face's normal. This prevents
 // gaps at the hard edges without changing the artist's original shading.
-function outlineGeometry(parts) {
+function outlineGeometry(parts, thickness) {
   const key=parts[0].geometry;
   if (silhouettes.has(key)) return silhouettes.get(key);
   const geo=mergeGeometries(parts.map(part=>part.geometry),false);
@@ -21,7 +21,7 @@ function outlineGeometry(parts) {
     sum.x+=normal.getX(i); sum.y+=normal.getY(i); sum.z+=normal.getZ(i);
     byIndex.push(sum);
   }
-  for(const v of groups.values()) v.normalize().multiplyScalar(.039);
+  for(const v of groups.values()) v.normalize().multiplyScalar(thickness);
   for(let i=0;i<position.count;i++) {
     const offset=byIndex[i];
     position.setXYZ(i,position.getX(i)+offset.x,position.getY(i)+offset.y,position.getZ(i)+offset.z);
@@ -32,7 +32,7 @@ function outlineGeometry(parts) {
   return geo;
 }
 
-export function outlineGuardian(actor,hero,windowCut) {
+export function outlineGuardian(actor,hero,windowCut,thickness=.039) {
   const parts=[];
   actor.model.traverse(o=>{ if (o.isSkinnedMesh) parts.push(o); });
   const ref=parts[0];
@@ -44,7 +44,7 @@ export function outlineGuardian(actor,hero,windowCut) {
     part.skeleton.bones.every((joint,i)=>joint===ref.skeleton.bones[i] &&
       part.skeleton.boneInverses[i].equals(ref.skeleton.boneInverses[i]));
   if (!parts.every(sharedRig)) return;
-  const geometry=outlineGeometry(parts);
+  const geometry=outlineGeometry(parts,thickness);
   if (!geometry) return;
   for(const part of parts) if (part!==ref) part.bind(ref.skeleton,ref.bindMatrix);
   if (!materials.has(hero)) {

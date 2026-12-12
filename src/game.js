@@ -178,6 +178,8 @@ export class Game {
     if (!this.campaignMode) this.meta.runs = (this.meta.runs || 0) + 1;
     this.meta.bestRound = Math.max(this.meta.bestRound || 0, this.round);
     this.meta.bestKills = Math.max(this.meta.bestKills || 0, this.kills);
+    if (this.result.outcome==='slain' && this.stage.kind==='duel' && this.meta.bestStage<this.round)
+      this.result.newCrest=this.biome.id;
     if (this.result.victory) this.meta.unlockedStage = Math.max(this.meta.unlockedStage || 1, this.round + 1);
     this.meta.bestStage = Math.max(this.meta.bestStage || 0, this.result.victory ? this.round : this.round - 1);
     settleLegacy(this);

@@ -18,6 +18,7 @@ import { makeSpark, animateSpark, mergeParts } from './arena-actors.js';
 import { relicById } from './campaign.js';
 import { skillById } from './skills.js';
 import { loadBossLibrary, rivalKeyFor } from './boss-models.js';
+import { installSpark, loadSpark } from './spark-model.js';
 import { enamel } from './spark-finish.js';
 import { fitGuardian, arenaFinish } from './encounter-art.js';
 import { SpellFX } from './spell-fx.js';
@@ -58,7 +59,7 @@ function mesh(parent, geometry, material, x, y, z, sx = 1, sy = sx, sz = sx, sha
 
 
 export class ArenaScene {
-  constructor(container, game, { reducedMotion = false, bossSources, particleSources } = {}) {
+  constructor(container, game, { reducedMotion = false, bossSources, particleSources, heroSource } = {}) {
     this.container = container; this.game = game; this.reducedMotion = reducedMotion; this.time = 0; this.shake = 0;
     this.objects = new Map(); this.blocks = new Map(); this.pulses = [];
     this.cameraSpan = 10.7; this.targetSpan = 10.7; this.zoom = 1; this.cameraFocus = new THREE.Vector3();
@@ -117,6 +118,10 @@ export class ArenaScene {
       this.ringTexture.minFilter = THREE.LinearFilter;
     }
     this.playerMesh = this.makePlayer(); this.dynamic.add(this.playerMesh);
+    this.heroReady=heroSource ? loadSpark(heroSource).then(asset=>{
+      installSpark(this.playerMesh,asset);
+      this.heroAsset=asset;
+    }).catch(error=>console.warn('Faísca 3D indisponível, usando o modelo local.',error)) : Promise.resolve();
     this.addAtmosphere(); this.buildArena();
     this.resizeObserver = new ResizeObserver(() => this.resize()); this.resizeObserver.observe(container); this.resize();
     this.bossesReady = Promise.resolve();
@@ -352,7 +357,7 @@ export class ArenaScene {
     }
     const glow = new THREE.PointLight(color, 20, 7); glow.position.set(0, .2, .5); group.add(glow); this.static.add(group);
   }
-  makePlayer() { return makeSpark(mesh, mat); }
+  makePlayer() { return makeSpark(mesh,mat,this.heroAsset); }
   makeEnemy(type, variant = 'ruins') {
     const rival=type==='boss'||type==='sentinel' ? rivalKeyFor(variant,type==='sentinel') : null;
     if (rival && this.bossModels?.has(rival)) {

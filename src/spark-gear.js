@@ -1,7 +1,9 @@
 import { Group } from 'three';
 import { OUTFITS } from './legacy.js';
+import { crestFor } from './crests.js';
 
 const dyes = new Map(OUTFITS.map(o=>[o.id,o.color]));
+const original=Object.freeze({});
 
 // Every attachment is a rigid part of a moving joint. Keep its paint separate
 // from the jacket. Changing equipment toggles meshes without rebuilding a rig.
@@ -95,15 +97,28 @@ export function makeGear(body,boots,mesh,mat,merge) {
 
 export function equipSpark(root, player) {
   const {pose}=root.userData;
-  const equipment=player.equipment || {};
+  const equipment=player.equipment || original;
   if (root.userData.outfit !== player.outfit) {
     pose.suit.color.set(dyes.get(player.outfit) || dyes.get('ember'));
     root.userData.outfit=player.outfit;
   }
-  if (pose.loadout===equipment) return;
+  const changeBadge=pose.crests && pose.crest!==player.crest;
+  if (changeBadge) {
+    pose.crest=player.crest;
+    const index=crestFor(player.crest)?.index || 0;
+    for(const [i,bone] of pose.crests.entries()) bone.scale.setScalar(i+1===index ? 1 : 0);
+  }
+  if (pose.loadout===equipment) {
+    if (changeBadge) pose.dress();
+    return;
+  }
   pose.loadout=equipment;
   for (const [slot,parts] of Object.entries(pose.gear)) {
     const id=equipment[slot] || parts[0].name;
-    for (const part of parts) part.visible=part.name===id;
+    for (const part of parts) {
+      part.visible=part.name===id;
+      if(part.joints) for(const joint of part.joints) joint.scale.setScalar(part.visible?1:0);
+    }
   }
+  pose.dress?.();
 }

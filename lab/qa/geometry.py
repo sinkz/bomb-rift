@@ -25,6 +25,12 @@ def wanted(a, b, solo):
     # Include contacts between opposite arms and with the shoulders, face,
     # boots, chest, fins and all articulated parts of the headpiece.
     for part, other in ((a,b),(b,a)):
+        if part.startswith('Crest') and other.startswith(('Scarf','Antenna','Sleeve')):
+            return True
+        if part.startswith('Pack') and other=='Helmet':
+            return True
+        if part.startswith(('Glove','Cuff')):
+            return not (other.startswith(('Glove','Sleeve','Cuff')) and part[-1]==other[-1])
         if part.startswith(('Fist','Elbow','Rotor')):
             return not (other.startswith(('Fist','Elbow','Shoulder','Clapper','Rotor')) and part[-1]==other[-1])
     # The colored facets on the drums are fixed to their own shells.
@@ -63,6 +69,18 @@ def check(path):
     max_gap = 0
     cache, meshes, clouds, bounds = {}, {}, {}, {}
     contacts, connections = [], []
+    if key=='spark':
+        for side in ('L','R'):
+            connections.extend([('Jacket','Sleeve'+side),('Sleeve'+side,'Cuff'+side),('Cuff'+side,'Glove'+side),
+                                ('Leg'+side,'Boot'+side)])
+        connections.append(('Helmet','Antenna'))
+        for part in parts:
+            if part.startswith('Crest'):
+                connections.append(('Helmet',part))
+            elif part.startswith(('Charm','Pack')):
+                connections.append(('Jacket',part))
+            elif part.startswith('Sole'):
+                connections.append(('Boot'+part[-1],part))
     if 'FistL' in parts:
         for side in ('L','R'):
             connections.extend([('Shoulder'+side,'Elbow'+side),('Elbow'+side,'Fist'+side)])

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { enamel, ribbon } from './spark-finish.js';
 import { makeGear, equipSpark } from './spark-gear.js';
+import { installSpark, sampleSpark } from './spark-model.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const paint = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .71, flatShading: true });
@@ -66,7 +67,7 @@ function ward() {
   return mesh;
 }
 
-export function makeSpark(mesh, mat) {
+export function makeSpark(mesh, mat, asset) {
   const root = new THREE.Group();
   const group = (parent, x = 0, y = 0, z = 0) => {
     const piece = new THREE.Group();
@@ -74,14 +75,21 @@ export function makeSpark(mesh, mat) {
     parent.add(piece);
     return piece;
   };
+  const ring = mesh(root, 'ring', mat(0xffc180, 0xff9441, 1.65).clone(), 0, .04, 0, .44, .44, .44, false);
+  ring.rotation.x = Math.PI / 2;
+  const body = group(root);
+  const shield = ward();
+  root.add(shield);
+  if (asset) {
+    root.userData.pose={body,ring,shield};
+    installSpark(root,asset);
+    return root;
+  }
   const ivory = mat(0xe0cfb2), dark = mat(0x190e28), red = mat(0xf03115);
   const gold = mat(0xff9e21), leather = mat(0x5a2d26), white = mat(0xffffff);
   const lacquer=enamel(paint.clone());
   const suit=enamel(paint.clone());
   suit.color.set(0xf67f2e);
-  const ring = mesh(root, 'ring', mat(0xffc180, 0xff9441, 1.65).clone(), 0, .04, 0, .44, .44, .44, false);
-  ring.rotation.x = Math.PI / 2;
-  const body = group(root);
   const jacket = group(body, 0, .45);
   mesh(jacket, 'shell', white, 0, 0, 0, .52, .49, .49);
   const belt = group(body, 0, .33);
@@ -145,8 +153,6 @@ export function makeSpark(mesh, mat) {
   mesh(knot,'shell',red,0,0,-.048,.179,.146,.234);
   mergeParts(knot);
   const tails=[ribbon(knot,-1),ribbon(knot,1)];
-  const shield = ward();
-  root.add(shield);
   lacquer.fog=suit.fog=false;
   const gear=makeGear(body,boots,mesh,mat,mergeParts);
   body.traverse(part=>{ if (part.material===paint) part.material=lacquer; });
@@ -178,16 +184,24 @@ export function animateSpark(root, game, action, time, dt, reduced) {
   root.rotation.y = reduced ? turn : root.rotation.y + Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-dt * 27));
   const { body, head, eyes, antenna, knot, tails } = pose;
   const lean = speed * .108 + dash * .52 + bomb * .26 - hurt * .23;
-  body.rotation.z = reduced ? 0 : damp(body.rotation.z, dead ? -1.24 : stride * .055 - hurt * .23, 15, dt);
-  body.rotation.x = lean;
   // Displace only the visual joint. Hitbox, walking and dash all stay grid-true.
   const dx=action?.dx || 0,dz=action?.dz || 0;
   const recoil=(hurt*.24 + block*.10)/Math.max(1,Math.hypot(dx,dz));
   const cos=Math.cos(root.rotation.y),sin=Math.sin(root.rotation.y);
   body.position.x=(dx*cos-dz*sin)*recoil;
   body.position.z=(dx*sin+dz*cos)*recoil;
-  body.position.y=(dead ? -.12 : .01)+walkLift*.061+level*(action?.lift ?? .21)+breath*.009+hurt*.105;
   pose.suit.emissive.setRGB(hurt*1.12,block*.64+hurt*.078,block*.94+hurt*.087);
+  pose.ring.scale.setScalar(.446 + (p.invincible > 0 && !reduced ? Math.sin(time * 8) * .047 : 0));
+  pose.shield.visible = !!p.ward;
+  pose.shield.rotation.y = -root.rotation.y + (reduced ? 0 : time * .57);
+  if (pose.native) {
+    body.position.y=level*((action?.lift ?? .196)-.196);
+    sampleSpark(pose,reduced ? 0 : time,reduced ? null : action,dt,dead && !reduced);
+    return;
+  }
+  body.rotation.z = reduced ? 0 : damp(body.rotation.z, dead ? -1.24 : stride * .055 - hurt * .23, 15, dt);
+  body.rotation.x = lean;
+  body.position.y=(dead ? -.12 : .01)+walkLift*.061+level*(action?.lift ?? .21)+breath*.009+hurt*.105;
   body.scale.set(1 + .085 * kick, 1 - .108 * kick + level * .14, 1 + .085 * kick);
   head.rotation.x = -.34 - lean * .58 + breath * .023 + walkLift * .052;
   head.rotation.z = -stride * .043 + hurt * .15;
@@ -213,7 +227,4 @@ export function animateSpark(root, game, action, time, dt, reduced) {
     hand.rotation.z = sign * (kick * .48 + Math.abs(stride) * .17);
     hand.rotation.x = -sign * stride * .5 - bomb * .48 + dash * .52;
   });
-  pose.ring.scale.setScalar(.446 + (p.invincible > 0 && !reduced ? Math.sin(time * 8) * .047 : 0));
-  pose.shield.visible = !!p.ward;
-  pose.shield.rotation.y = -root.rotation.y + (reduced ? 0 : time * .57);
 }

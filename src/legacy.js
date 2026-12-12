@@ -1,4 +1,5 @@
 import { SELOS, seloPorId } from './sigils.js';
+import { ownsCrest } from './crests.js';
 
 export const RESOURCES = {
   shards: { name: 'Essências', color: '#b4dfb0', tip: 'Abates, minichefes e vitórias. Usadas nos talentos.' },
@@ -82,6 +83,7 @@ export function normalizeMeta(value = {}) {
   meta.loadout = Object.fromEntries(Object.keys(SLOTS).map(slot => [slot, GEAR.find(g => g.id === v.loadout?.[slot] && g.slot === slot && meta.gear.includes(g.id))?.id || GEAR.find(g => g.slot === slot).id]));
   meta.outfits = [...new Set(['ember', ...(Array.isArray(v.outfits) ? v.outfits.filter(id => OUTFITS.some(o => o.id === id)) : [])])];
   meta.outfit = meta.outfits.includes(v.outfit) ? v.outfit : 'ember';
+  meta.crest=ownsCrest(meta,v.crest)?v.crest:'classic';
   // Os selos sao a unica coisa da arvore que muda o seu VERBO, entao seguem a
   // mesma disciplina do equipamento: so vale o que foi comprado, e so um entra
   // na expedicao. Comecar sem nenhum e legitimo -- ate o primeiro, o jogo e o
@@ -193,7 +195,7 @@ export function startingStats(meta) {
   if (equipped.includes('bastion-boots')) { p.maxHp += 15; p.armor += .08; }
   if (equipped.includes('salvager')) { p.magnet++; p.salvageBonus = .25; }
   if (equipped.includes('guardian-charm')) { p.ward = 1; p.vampire++; }
-  return { ...p, hp: p.maxHp, sigilRecharge: sigilRecharge(meta, seloPorId(meta.sigil)) };
+  return { ...p, crest:meta.crest || 'classic', hp: p.maxHp, sigilRecharge: sigilRecharge(meta, seloPorId(meta.sigil)) };
 }
 // Called only by Game.claimResult, whose existing guard prevents duplicate credit.
 export function settleLegacy(game) {

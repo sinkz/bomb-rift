@@ -1,6 +1,8 @@
 import { Turntable } from './turntable.js';
 import { inkPreview } from './spark-finish.js';
 import { animateSpark } from './arena-actors.js';
+import { installSpark } from './spark-model.js';
+import { crestFor } from './crests.js';
 import { GEAR, OUTFITS } from './legacy.js';
 import { rpgArt } from './rpg-art.js';
 import { setAttr, setHTML, setText } from './i18n.js';
@@ -13,23 +15,32 @@ export class Wardrobe extends Turntable {
     super.createModel();
     this.hero=this.arena.makePlayer();
     this.scene.add(this.hero);
-    const {body,eyes}=this.hero.userData.pose;
-    inkPreview(body,eyes);
+    const {body,eyes,native}=this.hero.userData.pose;
+    if(!native) {
+      this.arena.heroReady?.then(()=>{
+        if (!this.arena.heroAsset) { inkPreview(body,eyes);return; }
+        installSpark(this.hero,this.arena.heroAsset);
+        this.dirty=true;
+        this.frame(0,true);
+      });
+    }
   }
   mount(root,meta,tryId,soft,highQuality) {
     if (!root) return;
     this.attach(root,root.querySelector('.fitting-model'),soft,highQuality);
     this.meta=meta;
     this.model={active:false, player:{
-      outfit:meta.outfit, equipment:{...meta.loadout}, step:.19, facing:[0,1],
+      outfit:meta.outfit, crest:meta.crest, equipment:{...meta.loadout}, step:.19, facing:[0,1],
     }};
     this.dye(meta.outfit);
+    if (root.querySelector('[data-rack="crests"][aria-pressed=true]')) this.crest(meta.crest,true);
     if (tryId) this.tryOn(tryId,true);
     root.onclick=event=>{
       const button=event.target.closest('button');
       if (!button) return;
       const d=button.dataset;
       if (d.dye) this.dye(d.dye);
+      if (d.crest) this.crest(d.crest);
       if (d.spin!==undefined) this.turn(Number(d.spin));
       if (d.trySlot) {
         const list=GEAR.filter(g=>g.slot===d.trySlot);
@@ -43,6 +54,20 @@ export class Wardrobe extends Turntable {
       this.frame(0,true);
     };
     this.frame(0,true);
+  }
+  crest(id,initial=false) {
+    const c=crestFor(id);
+    if (!c) return;
+    this.model.player.crest=id;
+    this.root.style.setProperty('--swatch',c.color);
+    this.root.style.setProperty('--tint',c.color);
+    for (const b of this.root.querySelectorAll('[data-crest]')) b.setAttribute('aria-pressed',String(b.dataset.crest===id));
+    for (const b of this.root.querySelectorAll('[data-crest-info]')) b.hidden=b.dataset.crestInfo!==id;
+    if (!initial) {
+      this.goal=-.73;
+      this.action={kind:'salute',age:0,duration:1.22};
+    }
+    this.dirty=true;
   }
   dye(id) {
     const o=OUTFITS.find(entry=>entry.id===id);

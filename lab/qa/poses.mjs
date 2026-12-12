@@ -91,12 +91,18 @@ function supportPoints(){
 }
 const vector=new Vector3();
 await mkdir(out,{recursive:true});
-const roster=side==='minis'?Object.values(CHAMPION_KEYS).map(key=>({key})):cast;
+const roster=side==='minis'?Object.values(CHAMPION_KEYS).map(key=>({key})):side==='hero'?[{key:'spark'}]:cast;
 for(const {key,index} of roster){
   if(option('--key',key)!==key)continue;
-  const asset=side==='minis'?await new GLTFLoader().parseAsync(await bytes('src/assets/cast/'+key+'.glb'),''):null;
+  const asset=side==='minis'||side==='hero'?await new GLTFLoader().parseAsync(await bytes('src/assets/cast/'+key+'.glb'),''):null;
   const figure=asset?nativeFigure(asset):side==='js'?(await import('../three/index.js')).makeFigure(index):await loadSculpture(index,side,bytes);
   const root=figure.root;
+  // Accessory joints are collapsed in the distributed file. Exercise all
+  // alternatives in one pass. The BVH tests compare them to moving limbs,
+  // never to a mutually exclusive item occupying the same socket.
+  if(side==='hero' && argv.includes('--wearables')) root.traverse(o=>{
+    if(o.isBone && /^(Crest|Pack|Sole|Charm)/.test(o.name)) o.scale.setScalar(1);
+  });
   const group=spec[key]={};
   envelopes[key]={};
   const clips=asset?asset.animations.map(a=>({id:a.name,time:a.duration})):takes;
