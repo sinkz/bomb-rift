@@ -9,6 +9,10 @@ const pages = new Set(['BOMB-RIFT', 'MODELOS-3D', 'ELENCO-3D', 'ENCONTROS', 'REL
   .map(name => '/standalone/' + name + '.html'));
 
 export default defineConfig({
+  // Scan the source entry points only. Portable HTMLs hold hundreds of MB
+  // of embedded media. They have no dependencies for Vite to discover.
+  optimizeDeps: { entries: ['*.html', 'qa/*.html'] },
+  server: { watch: { ignored: ['**/shots/**', '**/standalone/**', '**/dist-cloudflare/**'] } },
   plugins: [{
     name: 'bomb-rift-offline-preview',
     apply: 'serve',
