@@ -32,8 +32,12 @@ inline void fulgra(Character& b){
         }
         b.ball(cu,mount+Y*1.449,.158);
         b.ball(aqua,mount+Y*1.562,.095);
+        // Feed each cable through a socket in the side of the housing,
+        // clear of the blades over the full sweep of the fan.
+        V socket{s*.529,1.646,-1.373};
         b.wire(cu,{mount+V{0,.044,-.231},mount+V{s*.146,.058,-.627},
-            mount+V{-.275*s,-.023,-.762},{s*.263,1.541,-1.499}},.068);
+            {s*.798,1.734,-1.443},{s*.657,1.668,-1.416},socket},.068);
+        b.barrel(plate,socket+X*(s*.066),socket-X*(s*.063),.096,.094);
         b.barrel(steel,{s*.377,1.962,.267},{s*.788,1.978,.662},.221,.267);
         b.block(cu,{s*.773,1.903,.78},{.203,.122,.154},rz(s*.294));
         b.bolt(steel,{s*.773,1.903,.931},.117);
@@ -43,11 +47,11 @@ inline void fulgra(Character& b){
     b.ring(cu,{0,1.583,-1.491},.457,.054);
     int rotor=b.joint("Rotor",b.torso,{0,1.583,-1.491});
     for(int j=0;j<8;j++){
-        Q q=rz(tau*j/8);V ctr{0,1.583,-1.531};
+        Q q=rz(tau*j/8);V ctr{0,1.583,-1.548};
         b.plate(plate,{ctr+q*V{.012,.101,0},ctr+q*V{.161,.156,0},
-            ctr+q*V{.212,.33,0},ctr+q*V{.073,.394,0}},.036,.133,-Z);
+            ctr+q*V{.212,.326,0},ctr+q*V{.073,.383,0}},.036,.133,-Z);
     }
-    b.orb(aqua,{0,1.583,-1.548},{.156,.156,.068});
+    b.orb(aqua,{0,1.583,-1.566},{.156,.156,.068});
     b.accents.push_back([=](auto& p,const Motion& m){
         p[rotor].q=rz(m.t*(m.mode==Mode::Solo?9:2));
     });

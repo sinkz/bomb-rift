@@ -69,6 +69,10 @@ def check(path):
     max_gap = 0
     cache, meshes, clouds, bounds = {}, {}, {}, {}
     contacts, connections = [], []
+    # Fulgra's rear turbine must clear the cable runs and still sit
+    # against the housing. RotorL/R are Vóltis's independent wrist coils.
+    if key=='fulgra' and 'Rotor' in parts:
+        contacts.append(('Rotor','Torso'))
     if key=='spark':
         for side in ('L','R'):
             connections.extend([('Jacket','Sleeve'+side),('Sleeve'+side,'Cuff'+side),('Cuff'+side,'Glove'+side),
@@ -123,7 +127,7 @@ def check(path):
             if pairs:
                 pt=clouds[a][parts[a]['tri'][pairs[0][0]][0]]
                 error((a,b),frame,pt)
-        if solo:
+        if contacts:
             for hand,target in contacts:
                 closest=.15
                 for pt in clouds[hand]:
