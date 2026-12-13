@@ -297,6 +297,11 @@ export class Effects {
       case 'bossThrow': sweep('reed', 240, 692, .51, .36, 0, .046); break;
       case 'instrumentHit': call(.54,.043,.56); break;
       case 'bossImpact':
+        if (event.recorded) {
+          thump(.51,.23);
+          noise(3100,265,.19,.22);
+          break;
+        }
         if (event.strike) {
           this.duck(.62,.142);
           thump(.48,.25); noise(guardian.cutoff,168,.14,.31);

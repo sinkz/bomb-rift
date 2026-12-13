@@ -1,0 +1,111 @@
+#soundcheck {
+  --flame:#ffcc54;--ivory:#fff6e3;--glow:#79eeec;
+  width:100%;max-width:none;height:100%;max-height:none;padding:0;margin:0;
+  color:var(--ivory);border:none;background:#090f27;overflow:auto;
+  font-family:Barlow,sans-serif;line-height:1.2;
+}
+#soundcheck::backdrop {background:#060817}
+#soundcheck [hidden] {display:none!important}
+#soundcheck * {box-sizing:border-box}
+#soundcheck :is(h1,h2,h3,p,em,blockquote) {margin:0;padding:0;text-align:left;letter-spacing:normal}
+#soundcheck button {
+  display:flex;align-items:center;justify-content:flex-start;gap:.6em;text-align:left;
+  font:italic 800 clamp(18px,min(2vw,2.8dvh),30px)/1.03 'Barlow Condensed',sans-serif;
+  text-transform:uppercase;color:var(--ivory);border:0;border-bottom:1px solid #8fe6ff4d;border-radius:0;
+  padding:.4em .8em .42em;background:linear-gradient(98deg,#172745,#0b132cd9);
+  clip-path:polygon(.42em 0,100% 0,calc(100% - .42em) 100%,0 100%);
+  min-height:44px;transition:filter .16s,translate .16s;
+}
+#soundcheck button b {color:var(--glow);font:800 .67em/1 Oxanium,sans-serif}
+#soundcheck button:is(:hover,:focus-visible,[aria-pressed=true]),#review-menu button[data-play=opening],#soundcheck #check-again {
+  background:linear-gradient(118deg,#ffe88a,#ffbf3d 77%,#ee8430);
+  border-bottom:3px solid #cb6526;color:#11152a
+}
+#soundcheck button:is(:hover,:focus-visible,[aria-pressed=true]) b,#review-menu button[data-play=opening] b {color:inherit}
+#soundcheck button:is(:hover,:focus-visible) {filter:brightness(1.15);translate:4px 0}
+.check-hall {position:relative;isolation:isolate;min-height:100%;overflow:hidden}
+.check-hall::before,.check-hall::after {position:absolute;content:"";inset:0;z-index:-1;pointer-events:none}
+.check-hall::before {left:12%;width:112%;background:var(--cover) 44% center/cover no-repeat}
+.check-hall::after {background:linear-gradient(95deg,#060a1c 0%,#070e23f5 18%,#0b1128b0 35%,transparent 54%),linear-gradient(0deg,#040719ed,transparent 22%,transparent 81%,#07092259)}
+#review-menu {min-height:100dvh;padding:4.7dvh 6.6vw 3.6dvh;display:flex;flex-direction:column;justify-content:space-between;gap:3.2dvh}
+.check-mark {width:clamp(100px,min(18vw,24dvh),270px);height:auto;align-self:flex-start}
+.check-panel {width:clamp(480px,36vw,680px)}
+.check-panel small {display:flex;align-items:center;gap:.68em;color:var(--glow);font:800 clamp(12px,1.1vw,19px)/1 Oxanium,sans-serif;letter-spacing:.21em;text-transform:uppercase}
+.check-panel small::before {content:"";width:1.95em;height:2px;background:currentColor}
+#soundcheck #review-title {
+  margin:1.4dvh 0 2dvh -.046em;font:italic 900 clamp(64px,min(8.75vw,13.4dvh),178px)/.826 'Barlow Condensed',Impact,sans-serif;
+  color:var(--ivory);text-shadow:0 .042em 0 #562334,0 8px 20px #070d24;text-transform:uppercase;letter-spacing:-.025em;
+}
+#soundcheck #review-title em {color:var(--flame);letter-spacing:-.015em}
+#soundcheck .check-panel p {font:600 clamp(17px,min(1.7vw,2.65dvh),28px)/1.18 Barlow,sans-serif;text-shadow:0 2px 5px #03051a}
+#review-menu nav {display:grid;grid-template-columns:1fr 1fr;gap:clamp(5px,1dvh,10px) 6px;margin-top:3.5dvh}
+#review-menu button[data-play=opening] {grid-column:1/-1;min-height:clamp(54px,7.2dvh,86px);justify-content:center;font-size:clamp(22px,min(2.25vw,3.5dvh),42px)}
+#review-menu footer {color:#c1cee9;font:600 clamp(13px,1.1vw,19px)/1.4 Barlow,sans-serif}
+#review-menu footer span {color:var(--ivory)}
+#review-voices {min-height:100dvh;background:radial-gradient(ellipse at 66% 38%,#193258e6,#090f23f9 60%);padding:4dvh 6vw;display:flex;flex-direction:column;gap:3.2dvh}
+#review-voices header {display:flex;align-items:center;justify-content:space-between;gap:10px}
+#review-voices header h2,#review-voices h3 {font:italic 900 clamp(31px,5.3dvh,75px)/1 'Barlow Condensed',Impact,sans-serif;text-transform:uppercase}
+#review-voices .check-band {display:grid;flex:1;grid-template-columns:clamp(185px,22vw,315px) 1fr;gap:5vw;align-items:center}
+#check-cast {display:grid;gap:2px}
+#soundcheck #check-cast button {min-height:clamp(35px,5.4dvh,69px);font-size:clamp(16px,2.53dvh,29px)}
+.check-turn {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.8dvh}
+#check-character {width:min(45vw,43dvh);position:relative;aspect-ratio:1;--world-color:#aa7ffe}
+#check-character .check-zero {display:block;position:absolute;inset:0;background:var(--portrait) 49% 30% / 160% auto;mask-image:radial-gradient(closest-side,#000 60%,transparent)}
+#check-character>span {animation:sound-rise .3s ease-out}
+@keyframes sound-rise {from{transform:scale(.86) translateY(7%);opacity:.4}to{transform:none;opacity:1}}
+#review-voices h3 {color:var(--flame)}
+#soundcheck blockquote {font:italic 800 clamp(21px,2.25vw,40px)/1.12 'Barlow Condensed',sans-serif;text-align:center;max-width:30em;min-height:2.25em}
+#check-clips {display:flex;justify-content:center;flex-wrap:wrap;gap:.4em}
+#soundcheck #check-clips button {font-size:clamp(15px,1.44vw,24px)}
+#soundcheck #check-again {padding-inline:1.95em}
+@media(max-aspect-ratio:13/10) {
+  .check-hall::before {inset:0 0 auto 0;width:100%;height:65dvh;background-position:50% 46%}
+  .check-hall::after {background:linear-gradient(0deg,#040719 0%,#070c1f 35%,#080d25b0 44%,transparent 65%)}
+  #review-menu {justify-content:flex-end;gap:2dvh;padding:4dvh 6vw 3.2dvh}
+  .check-panel {width:min(100%,610px);margin:0 auto}
+  .check-mark {position:absolute;top:3.1dvh;left:5vw;width:24vw}
+  #review-menu footer {text-align:center}
+}
+@media (max-width:660px) {
+  #review-menu {padding:3dvh 4vw 2.4dvh}
+  .check-hall::before {height:max(330px,50dvh)}
+  .check-hall::after {background:linear-gradient(0deg,#060a1e 50%,#07092330 68%,transparent)}
+  #soundcheck #review-title {font-size:clamp(53px,min(17.4vw,8dvh),80px);margin:1.5dvh 0}
+  #soundcheck #review-title br {display:none}
+  #soundcheck #review-title em {display:block}
+  #review-menu nav {margin-top:2dvh;gap:6px 3px}
+  #soundcheck button {padding:.36em .6em;font-size:clamp(15px,4.4vw,20px);gap:.42em}
+  #review-menu button[data-play=opening] {min-height:48px;font-size:21px}
+  #review-menu footer span {display:block}
+  #review-voices {padding:2dvh 4vw;gap:1.7dvh}
+  #review-voices header h2 {font-size:6vw}
+  #review-voices .check-band {display:flex;flex-direction:column;gap:2dvh;justify-content:space-around}
+  #check-cast {grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+  #soundcheck #check-cast button {font-size:clamp(13px,3.8vw,19px);min-height:36px}
+  #check-cast button:last-child {grid-column:1/-1;justify-content:center}
+  #check-character {width:min(56vw,24dvh)}
+  #check-clips {display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #check-clips button {justify-content:center}
+}
+@media(max-height:640px) and (min-aspect-ratio:13/10) {
+  #review-menu {padding:4dvh 5vw;gap:1.6dvh}
+  .check-panel {width:47vw}
+  #soundcheck #review-title {font-size:clamp(35px,9.75dvh,64px)}
+  #soundcheck #review-title br {display:none}
+  #soundcheck #review-title em {margin-left:.17em}
+  #review-menu .check-mark {width:16vw}
+  #review-menu nav {margin-top:2.7dvh;gap:4px}
+  #soundcheck .check-panel p {display:none}
+  #soundcheck button {font-size:16px;min-height:34px}
+  #soundcheck #review-menu button[data-play=opening] {font-size:20px;min-height:41px}
+  #soundcheck #check-cast {grid-template-columns:1fr 1fr}
+  #review-voices {padding:3dvh 4vw;gap:2dvh}
+  #review-voices .check-band {grid-template-columns:35vw 1fr;gap:3vw}
+  #soundcheck #check-cast button {min-height:34px;font-size:15px}
+  #check-cast button:last-child {grid-column:1/-1;justify-content:center}
+  #check-character {width:28dvh}
+  .check-turn {gap:1dvh}
+  #soundcheck #review-voices button {font-size:14px}
+  #soundcheck blockquote {font-size:18px}
+}
+@media(prefers-reduced-motion:reduce) {#soundcheck *{animation:none!important;transition:none!important}}

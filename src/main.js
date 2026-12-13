@@ -75,6 +75,12 @@ import './wardrobe.css';
 import { Bestiary } from './bestiary.js';
 import { fieldBook } from './field-book.js';
 import './bestiary.css';
+import { SongMemory } from './story/memory.js';
+import { SongDirector } from './story/director.js';
+import { local as L } from './story/assets.js';
+import { ZeroGame } from './story/zero-game.js';
+import { MirrorFX } from './story/mirror-scene.js';
+import { voiceEffect, voiceName } from './story/archive.js';
 
 const ICONS = { Bomb, Flame, Expand, Heart, Wind, Magnet, Timer, Zap, HeartPulse, Droplets, ArrowUpRight, ArrowRight, ChevronRight, Gem, Skull, Trophy, Swords, Shield, LockKeyhole, Plus, Volume2, VolumeX, Maximize, Minimize, Settings2, Pause, Play, X, RotateCcw, BookOpen, Sparkles, CircleHelp, MoveUp, MoveDown, MoveLeft, MoveRight, Check, Target, Infinity: InfinityIcon, Crosshair, Sprout };
 const icon = pixelIcon;
@@ -90,7 +96,7 @@ const ranking = new LocalRanking(rankingStorage); let lastRunScore = null;
 // Stage-only records remain stored under the old key; campaign scores have their own season.
 ranking.records = ranking.records.filter(row => row.version === SCORE_VERSION && row.report?.kind === 'campaign');
 const crazyGames = import.meta.env.MODE === 'crazygames';
-const localOnly = crazyGames || import.meta.env.MODE === 'itch';
+const localOnly = crazyGames || import.meta.env.MODE === 'itch' || location.protocol==='file:';
 // Static uploads run on portal-owned origins without our authenticated /api.
 const globalRanking = localOnly
   ? { config: { available: false, localOnly: true }, topFive: async () => [] }
@@ -126,7 +132,16 @@ const intro = new EncounterIntro(sound);
 const refuge = new Refuge(meta, { icon });
 const hud = new GameHud(game, { icon, icons });
 const atlas = new Atlas(game, { icon, icons, bossSources });
-const launch = new LaunchScreen(game, atlas, globalRanking); launch.show();
+const memory = new SongMemory(rankingStorage,meta.bestStage,()=>toast('O navegador não permitiu salvar a evolução. Ela continuará disponível nesta sessão.'));
+const story = new SongDirector(memory,sound,{
+  arena:()=>scene,
+  releaseInput() {
+    keys.clear(); touchMove=null; landing=null;
+    if (stickPointer!==null) joystick.releasePointerCapture(stickPointer);
+  },
+  launchZero:encore=>startZero(encore),
+});
+const launch = new LaunchScreen(game, atlas, globalRanking, memory); launch.show();
 if (!localOnly) globalRanking.init().then(()=>launch.refreshLeaders());
 const reportGameplay = crazyGames ? connectCrazyGames(setLocale) : null;
 document.addEventListener('menu-move', () => sound.play('uiMove'));
@@ -139,7 +154,13 @@ icons();
 function saveMeta() { try { localStorage.setItem('bomb-rift-v1', JSON.stringify(meta)); } catch { toast('O navegador não permitiu salvar a evolução. Ela continuará disponível nesta sessão.'); } }
 function toast(text) { setText($('#toast'), text); $('#toast').classList.add('visible'); clearTimeout(toast.timer); toast.timer = setTimeout(() => $('#toast').classList.remove('visible'), 3300); }
 function announce(text, kind = '') { hud.notice(text, '', kind === 'danger' ? '#ff8e9c' : '#ffd39b'); }
-function claimRun() { if (!game.practice && game.claimResult()) { lastRunScore = ranking.record(game); if (lastRunScore && !localOnly) globalRanking.finish(lastRunScore); saveMeta(); } }
+function claimRun() {
+  if (game.practice || !game.claimResult()) return;
+  lastRunScore = ranking.record(game);
+  if (lastRunScore && !localOnly) globalRanking.finish(lastRunScore);
+  saveMeta();
+  return memory.settle(game);
+}
 // A scored row only exists once the whole expedition is closed: a death, or stage 18 cleared.
 function runEnded() { return !game.practice && !!lastRunScore?.report; }
 function legacyResultCard() {
@@ -194,6 +215,24 @@ function useGame(next) {
   scene.game = next;
   lastHud = hud.last = hud.buildStamp = '';
 }
+function startZero(encore) {
+  if (!memory.complete || fatal || game!==campaign || game.active) return;
+  const mirror=new ZeroGame(campaign,memory,encore);
+  useGame(mirror);
+  launch.hide(); atlas.hide(); scene.preview?.clear();
+  document.body.classList.add('in-mirror');
+  $('#mobile-controls').classList.add('running');
+  handleEvents(); updateHud(); scene.resize();
+}
+function exitZero(won=null) {
+  if (!game.zero) return;
+  useGame(campaign);
+  document.body.classList.remove('in-mirror');
+  $('#mobile-controls').classList.remove('running');
+  scene.handle({type:'arena'});
+  updateHud();
+  story.returnFromZero(won);
+}
 function startPractice(stage = atlas.selected, solo = game.soloPractice, strike = game.strikePractice, echo = game.echoPractice) {
   if (fatal || (!game.practice && game.phase !== 'menu')) return;
   const member=game.frenzyPractice || (typeof stage==='string' ? stage : null);
@@ -221,7 +260,11 @@ function leavePractice() {
   atlas.root.querySelector('[data-action="'+drill+'"]')?.focus({ preventScroll:true });
 }
 function start() {
-  if (fatal || game.practice) return;
+  if (fatal || game.practice || story.active) return;
+  if (!game.expedition || game.expedition.ended) return story.prologue(startCampaignStage);
+  startCampaignStage();
+}
+function startCampaignStage() {
   const fresh = !game.expedition || game.expedition.ended;
   if (!game.start(fresh ? 1 : atlas.selected)) return;
   clearCelebration();
@@ -247,6 +290,17 @@ function pauseForModal() {
   if (game.active) game.pause();
 }
 function showPause() {
+  if (game.zero) {
+    const skills=game.imprints.map(({id,level})=>`${t(SKILLS.find(s=>s.id===id).name)} ×${level}`).join(' · ');
+    return modal('pause',`<span translate="no" class="eyebrow orange">${game.stage.name} · ${L('Fora do ranking','Unranked')}</span>
+      <h2 translate="no" id="modal-title">${game.biome.boss}</h2>
+      <p translate="no">${L('Habilidades copiadas','Copied skills')} · ${skills}</p>
+      <p translate="no"><b>${voiceName(game.voice)}</b> · ${voiceEffect(game.voice)}</p>
+      <p translate="no">${L('Esquive no último instante para devolver a nota. Depois, ataque.','Dash at the last moment to return the note. Then strike.')}</p>
+      <button class="primary-button full-width" data-action="resume">${L('Voltar ao duelo','Resume duel')} ${icon('Play')}</button>
+      <button class="text-button" data-action="settings">Opções</button>
+      <button translate="no" class="text-button" data-action="leave-zero">${L('Voltar à caixa de música','Back to the music box')}</button>`);
+  }
   if (game.practice) return modal('pause', practiceMenu(game, true));
   modal('pause', `<div class="modal-emblem">${icon('Pause')}</div><span class="eyebrow orange">RESPIRE. O CAOS PODE ESPERAR.</span><h2 id="modal-title">Pavio em pausa.</h2><p>A sua expedição está exatamente onde você deixou.</p><button class="primary-button full-width" data-action="resume">Continuar expedição ${icon('Play')}</button>${lifeShop(game)}<div class="pause-links"><button class="text-button" data-action="guide">Como jogar</button><button class="text-button" data-action="settings">Opções</button></div><button class="text-button" data-action="abandon">Encerrar tentativa e ver pontuação</button>`, { closable: true });
 }
@@ -262,6 +316,10 @@ function showUpgrade() {
   sound.play('upgrade', {rank, order: ranks.indexOf(rank)});
 }
 function showBuild() {
+  if (game.zero) {
+    if (game.active) {game.pause();showPause();}
+    return;
+  }
   pauseForModal();
   const entries = SKILLS.filter(s => game.skillLevels[s.id]);
   modal('build', `<span class="eyebrow orange">ARSENAL DA FASE ${game.round} · NÍVEL ${game.level}</span><h2 id="modal-title">Seu tipo de caos.</h2>${lifeShop(game)}<div class="build-summary"><span>${icon('Flame')} ${game.player.damage} DANO</span><span>${icon('Expand')} ${game.player.range} ALCANCE</span><span>${icon('Bomb')} ${game.player.capacity} BOMBAS</span></div>${synergyList(game.synergies)}<div class="relic-codex">${game.relics.map(id => { const r = relicById(id); return `<div class="relic-entry" style="--skill-color:${r.color}">${skillArt('relic-' + r.id)}<div><h3>${r.name}${id === 'phoenix' && !game.player.revive ? ' · consumida' : ''}</h3><p>${r.desc}</p></div></div>`; }).join('')}</div><div class="equipped-skills">${entries.length ? entries.map(s => `<div class="equipped-skill" style="--skill-color:${s.color}">${skillArt(s.id)}<div><small>${s.branch} · NV. ${game.skillLevels[s.id]}</small><h3>${s.name}</h3><p>${s.desc}</p>${masteryProgress(game,s.id)}</div></div>`).join('') : '<p>Suba de nível ou colete cristais para forjar habilidades. Destrua o baú dourado e vença minichefes para encontrar relíquias.</p>'}</div><p class="small-note">Esta build dura só esta fase. Suas melhorias permanentes continuam na próxima.</p><button class="primary-button full-width" data-action="close-modal">Voltar ao combate ${icon('Swords')}</button>`, { wide: true });
@@ -322,7 +380,7 @@ function showSettings() {
   const row = document.createElement('div'); row.className = 'music-settings';
   setHTML(row, `<div class="setting-row"><div><h3>Trilha musical</h3><p>Temas próprios para cada mundo e seus guardiões.</p></div><button class="toggle ${sound.musicEnabled ? 'on' : ''}" data-setting="music" role="switch" aria-checked="${sound.musicEnabled}" aria-label="Trilha musical"><span></span></button></div><div class="setting-row"><div><h3>Volume da música</h3><p>Deixe as explosões em primeiro plano.</p></div><label><input class="music-volume" type="range" min="0" max="100" value="${Math.round(sound.volume * 100)}" aria-label="Volume da música"><output class="setting-volume-value">${Math.round(sound.volume * 100)}%</output></label></div>`);
   $('#modal-root .setting-row').after(row);
-  insertHTML(row, 'beforeend', `<div class="setting-row track-setting"><div><h3>Trilha do refúgio</h3><p>Escolha a companhia para sua próxima pausa.</p></div><select id="refuge-track" aria-label="Trilha do refúgio">${REFUGE_TRACKS.map(track => `<option value="${track.id}" ${sound.refugeTrack === track.id ? 'selected' : ''}>${track.name}</option>`).join('')}<option value="" ${!sound.refugeTrack ? 'selected' : ''}>O pavio pode esperar</option></select></div>`);
+  insertHTML(row, 'beforeend', `<div class="setting-row track-setting"><div><h3>Trilha do refúgio</h3><p>Escolha a companhia para sua próxima pausa.</p></div><select id="refuge-track" aria-label="Trilha do refúgio"><option translate="no" value="song" ${sound.songCamp?'selected':''}>${L('A Última Canção','The Last Song')}</option>${REFUGE_TRACKS.map(track => `<option value="${track.id}" ${!sound.songCamp && sound.refugeTrack === track.id ? 'selected' : ''}>${track.name}</option>`).join('')}<option value="" ${!sound.songCamp && !sound.refugeTrack ? 'selected' : ''}>O pavio pode esperar</option></select></div>`);
   const effects = Math.round(sound.effectsVolume * 100);
   insertHTML($('[data-setting="sound"]').closest('.setting-row'), 'afterend',
     `<div class="setting-row"><h3>Volume dos efeitos</h3><label><input id="effects-volume" class="music-volume" type="range" min="0" max="100" value="${effects}" aria-label="Volume dos efeitos"><output class="setting-volume-value">${effects}%</output></label></div>`);
@@ -362,15 +420,15 @@ function clearCelebration() {
 function handleEvents() {
   let venceuFase = false;
   for (const event of game.drainEvents()) {
-    if (game.practice) recordPractice(game,event);
+    if (game.practice && !game.zero) recordPractice(game,event);
     if (['arena','map','stageCleared','dead','bossFlee','upgrade'].includes(event.type)) intro.close();
-    if (event.type === 'arena' && !game.frenzyPractice) intro.prepare(game.stage);
+    if (event.type === 'arena' && !game.frenzyPractice && !game.zero) intro.prepare(game.stage,game.practice?null:memory.rival(game.stage));
     scene?.handle(event); hud.handle(event);
     if (event.type !== 'upgrade') sound.play(event.type, event);
-    if (isIntroduction(event,game.stage)) {
+    if (!game.zero && isIntroduction(event,game.stage)) {
       keys.clear(); touchMove=null; landing=null;
       if (stickPointer!==null) joystick.releasePointerCapture(stickPointer);
-      intro.show(game.stage);
+      intro.show(game.stage,false,null,game.practice?null:memory.rival(game.stage,true));
     }
     if (event.type === 'upgrade') showUpgrade();
     if (event.type === 'skill') { closeModal(); }
@@ -392,7 +450,7 @@ function handleEvents() {
     }
     if (event.type === 'bossRouted') announce('ELE ESPERA NA PRÓXIMA FENDA');
     if (event.type === 'arenaReshape') hud.cinematic('A ARENA SE PARTE', game.biome.tag, { color: event.color, kind: 'duel', hold: 1100 });
-    if (event.type === 'bossDefeated') {
+    if (event.type === 'bossDefeated' && !game.zero) {
       // Atrasado de proposito: primeiro a fenda abre e o corpo afunda, e so
       // entao o nome sobe. Juntos, os dois disputam o centro da tela.
       const q = finaleFor('slain', game.biome);
@@ -405,7 +463,10 @@ function handleEvents() {
     if (event.type === 'bossEntranceBeat') sound.play('entrance' + event.kind[0].toUpperCase() + event.kind.slice(1));
     // Act two already speaks through 'bossEnraged'; only the desperation turn
     // needs its own voice, or the same threshold would announce itself twice.
-    if (event.type === 'bossPhase' && event.phase >= 3) { sound.play('bossDesperation'); announce(`${game.biome.boss} · ${event.label}`, 'danger'); }
+    if (event.type === 'bossPhase' && event.phase >= 3) {
+      sound.play('bossDesperation');
+      if (!game.zero) announce(`${game.biome.boss} · ${event.label}`, 'danger');
+    }
     if (event.type === 'miniDefeated' && !event.champion) announce('SENTINELA DERROTADO · COLETE A RELÍQUIA');
     if (event.type === 'relic') { showRelic(event.id); sound.play('skill'); }
     if (event.type === 'extraLife') { announce('VIDA EXTRA · MAIS UMA CHANCE'); sound.play('skill'); }
@@ -415,16 +476,42 @@ function handleEvents() {
       showDead();
     }
     if (event.type === 'nextRound') announce(`RODADA ${game.round} · ${game.biome.name.toUpperCase()}`);
+    if (event.type === 'mirrorStart') {
+      const ward=voiceName(game.voice);
+      const help=event.assist ? ` · +${15*event.assist} HP` : '';
+      hud.notice(`${game.biome.boss} · ${ward}${help}`,
+        L('Esquive no último instante para devolver a nota.','Dash at the last moment to return the note.'),game.biome.color);
+    }
+    if (event.type === 'echoReturn') hud.notice(L('Nota devolvida','Note returned'),L('Ataque agora!','Strike now!'),'#79fff5');
+    if (event.type === 'mirrorEnd') {
+      // A reload during the closing burst must not lose the win or the
+      // rematch. Only the visual handoff waits for the last effects.
+      memory.resolveZero(event.won,game.encore,game.fatalSource,game.stats.dashes);
+      if (!event.won) sound.play('dead');
+      clearTimeout(celebracao);
+      celebracao=setTimeout(()=>exitZero(event.won),event.won?1760:1040);
+    }
   }
   if (venceuFase) {
-    claimRun();
+    const seal=claimRun() || memory.unseen(game);
     const { espera } = finaleFor(game.result?.outcome, game.biome);
     clearTimeout(celebracao);
-    celebracao = setTimeout(showIntermission, espera * 1000);
+    celebracao = setTimeout(()=>story.afterStage(seal,showIntermission), espera * 1000);
   }
 }
 
+function playByFire(chapter) {
+  if (!memory.restored || game.phase!=='menu' || intro.active || modalType || story.active) return;
+  if (chapter==='third' && !memory.state.encoreWins) return;
+  story.begin(()=>{
+    launch.render();
+    launch.root.querySelector(`[data-action="${chapter}"]`)?.focus({preventScroll:true});
+  });
+  story.play(chapter,()=>story.close());
+}
+
 const actions = {
+  'leave-zero':()=>exitZero(),
   start, practice:startPractice, solo:()=>startPractice(atlas.selected,true),
   echo:()=>startPractice(atlas.selected,false,false,true),
   strike:()=>startPractice(atlas.selected,false,true), 'leave-practice':leavePractice,
@@ -432,6 +519,15 @@ const actions = {
   atlas() { launch.hide(); atlas.show(game.meta.unlockedStage); },
   title() { launch.show(true); },
   refuge() { launch.show(false); },
+  coffee:()=>playByFire('coffee'),
+  third:()=>playByFire('third'),
+  song() {
+    if (game.phase!=='menu' || game.practice || intro.active || modalType) return;
+    story.openBook(()=>{
+      if (launch.root.hidden) launch.show(launch.title); else launch.render();
+      launch.root.querySelector('[data-action="song"]')?.focus({preventScroll:true});
+    });
+  },
   contracts() { refuge.tab = 'contracts'; showMeta(); },
   workshop() { refuge.tab = 'talents'; showMeta(); },
   outfits() { refuge.tab = 'outfits'; showMeta(); },
@@ -486,7 +582,7 @@ const actions = {
     }
   },
   sigil() { game.useSigil(); },
-  forge() { if (!game.openUpgrade(true) && game.active) toast(`Colete ${game.forgeCost} cristais para forjar uma habilidade.`); },
+  forge() { if (!game.zero && !game.openUpgrade(true) && game.active) toast(`Colete ${game.forgeCost} cristais para forjar uma habilidade.`); },
   reroll() { game.reroll(); },
   'next-round': returnToMap,
   async fullscreen() { try { if (!document.fullscreenElement) await document.documentElement.requestFullscreen(); else await document.exitFullscreen(); } catch { toast('Tela cheia indisponível neste navegador. Abra o jogo em uma aba própria.'); } },
@@ -498,6 +594,7 @@ document.addEventListener('bomb-rift:language', () => {
   const languageControlId = document.activeElement?.matches('[data-language]') ? document.activeElement.id : null;
   keys.clear(); touchMove = null;
   lastHud = ''; hud.last = ''; hud.buildStamp = '';
+  if(game.zero) game.localize();
   updateHud();
   if (!launch.root.hidden) launch.render();
   else if (!atlas.root.hidden) atlas.render();
@@ -565,6 +662,7 @@ function walkHeldDirection() {
   if (direction) game.move(...direction);
 }
 document.addEventListener('keydown', event => {
+  if (story.key(event)) return;
   if (intro.key(event)) return;
   if (['Enter', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(event.code) && !event.target.closest('[data-action="music"]')) sound.init();
   if (event.code === 'Tab' && modalType) {
@@ -590,7 +688,7 @@ document.addEventListener('keydown', event => {
   if (game.phase === 'menu') {
     if (event.ctrlKey || event.altKey || event.metaKey) return;
     const campKeys = !launch.root.hidden && !launch.title ? { KeyC:'contracts', KeyH:'bestiary' } : {};
-    const shortcut = { ...campKeys, KeyM: 'atlas', KeyB: 'workshop', KeyL: 'shop', KeyI: 'inventory', KeyR: 'ranking' }[event.code];
+    const shortcut = { ...campKeys, KeyN: !launch.root.hidden && 'song', KeyM: 'atlas', KeyB: 'workshop', KeyL: 'shop', KeyI: 'inventory', KeyR: 'ranking' }[event.code];
     if (shortcut) { event.preventDefault(); actions[shortcut](); return; }
     if (event.code === 'Enter' && !event.target.closest('button,a[href]')) { event.preventDefault(); if (launch.root.hidden) atlas.root.querySelector('.mission-actions button')?.click(); else actions.atlas(); return; }
     return;
@@ -622,10 +720,17 @@ document.querySelectorAll('[data-move]').forEach(button => {
 });
 function updateSound() {
   const studying=modalType==='meta' && refuge.tab==='bestiary' && !intro.active;
-  sound.update(game, game.phase === 'menu' ? 'refuge' : null, studying && bestiary?.soloMusic);
+  const camp=game.phase==='menu' && !launch.title && !launch.root.hidden && sound.songCamp;
+  const score=story.arrangement || (game.zero ? game.arrangement : camp ? {mode:'camp',seals:memory.state.seals} : null);
+  sound.update(game, game.phase === 'menu' ? 'refuge' : null, studying && bestiary?.soloMusic, score);
 }
 let pauseAfterEntrance = false;
 function blurPause() {
+  if (story.active) {
+    story.film?.pause(true);
+    updateSound();
+    return;
+  }
   intro.close();
   keys.clear();
   touchMove = null;
@@ -649,20 +754,28 @@ else addEventListener('load', () => (window.requestIdleCallback || (fn => setTim
 
 try { scene = new ArenaScene($('#scene'), game, { reducedMotion, bossSources, particleSources, heroSource, hordeSources });
   launch.arena=scene;
+  scene.use(new MirrorFX(memory));
   if (!highQuality) scene.setQuality(false);
   scene.use(criarFinaleFX()).use(criarHazardFX(particleSources)).use(criarRiftFX(particleSources)).use(criarPlayerMark(particleSources)).use(criarHitDirection()).use(criarThrowFX(particleSources)).use(criarMasteryFX()).use(criarSigilFX()); game.drainEvents(); updateHud(); }
 catch (error) { fatal = true; console.error(error); modal('error', `<div class="modal-emblem">${icon('CircleHelp')}</div><h2 id="modal-title">A fenda não conseguiu abrir.</h2><p>Este jogo precisa de WebGL 2. Ative a aceleração de hardware e tente um navegador atualizado, como Chrome ou Edge.</p><p class="small-note">Detalhe: ${String(error.message).replace(/[<>&]/g, '')}</p>`, { closable: false }); }
 
 let lastTime = performance.now(); let accumulator = 0;
 function frame(now) {
-  reportGameplay?.(!fatal && game.active && !intro.active && !modalType && !document.hidden);
+  reportGameplay?.(!fatal && game.active && !intro.active && !story.active && !modalType && !document.hidden);
   const elapsed = Math.max(0, (now-lastTime) / 1000);
   lastTime=now;
   // A song keeps its tempo on slower displays. Allow at most 7–8 fixed
   // ticks per frame while it plays. Long stalls still freeze the fight.
-  const musical = game.phase==='boss' && game.warnings.some(w=>w.solo);
+  const musical = game.phase==='boss' && (game.zero || game.warnings.some(w=>w.solo));
   const dt = Math.min(musical ? .125 : .05,elapsed);
   if (!fatal) {
+    if (story.active) {
+      accumulator=0;
+      story.frame(elapsed);
+      updateSound();
+      requestAnimationFrame(frame);
+      return;
+    }
     intro.frame(elapsed);
     // Portrait, subtitle and voice own this interval. Even the entrance
     // effects start after the spoken line, so no impact plays behind it.
@@ -672,7 +785,7 @@ function frame(now) {
       if (game.active) walkHeldDirection();
       game.tick(1 / 60); handleEvents(); accumulator -= 1 / 60;
       if (pauseAfterEntrance && game.phase !== 'transition') blurPause();
-      if (intro.active) { accumulator=0; break; }
+      if (intro.active || story.active) { accumulator=0; break; }
     }
     if (game.phase !== 'menu' && !intro.active) { scene.update(dt); hud.frame(dt, scene); }
     updateHud(); updateSound();
@@ -695,7 +808,7 @@ function showHordePage(member,focus) {
   if (focus) $('.field-book [data-study-trial]').focus();
 }
 function selectSharedPractice() {
-  if (fatal || game.phase!=='menu' || modalType || intro.active) return;
+  if (fatal || game.phase!=='menu' || modalType || intro.active || story.active) return;
   const page=/^#(bestiario|frenesi)-([a-z]+)$/.exec(location.hash);
   const member=page ? fieldBook.findIndex(e=>e.family===0 && page[2]===e.type) : -1;
   if (member>=0) {
@@ -730,6 +843,7 @@ window.bombRift = { snapshot: () => ({ phase: game.phase, practice: !!game.pract
 // Dev-only QA harness. Vite strips this branch from production builds.
 if (import.meta.env?.DEV) {
   window.bombRiftDev = {
+    story, memory,
     get game() { return game; }, scene: () => scene, wardrobe: () => wardrobe, bestiary: () => bestiary, sound, actions, intro, hud, atlas, launch, ranking, globalRanking,
     pump() { handleEvents(); updateHud(); },
     skipToBoss() { game.elapsed = ROUND_SECONDS - .05; this.pump(); },

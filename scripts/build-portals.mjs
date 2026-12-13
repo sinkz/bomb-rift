@@ -1,6 +1,7 @@
 import { build } from 'vite';
 import { fileURLToPath } from 'node:url';
-import { resolve, relative } from 'node:path';
+import { basename, resolve, relative } from 'node:path';
+import { gzipSync } from 'node:zlib';
 import { readdirSync, readFileSync, statSync, copyFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
@@ -15,6 +16,21 @@ for (const mode of ['itch','crazygames']) {
   await build({
     root, mode, base:'./', publicDir:false, logLevel:'error',
     plugins:[{
+      // The portal counts unzipped assets. Pack the twelve self-contained
+      // C++ rigs losslessly, and give their compressed bytes their own hash.
+      name:'portal-rivals', enforce:'pre',
+      load(id) {
+        const [path, query] = id.split('?');
+        if (!query?.includes('url') || !path.endsWith('.glb') ||
+            !/\/(lab\/models|src\/assets\/cast)\//.test(path) ||
+            !/^(morthos|vulkar|nyxara|briarok|fulgra|nivor|bronzo|fusel|nacar|urze|voltis|serac)\.glb$/.test(basename(path))) return;
+        const ref = this.emitFile({
+          type:'asset',name:basename(path,'.glb')+'.rig',
+          source:gzipSync(readFileSync(path),{level:9}),
+        });
+        return `export default import.meta.ROLLUP_FILE_URL_${ref};`;
+      },
+    },{
       name:'portal-html',
       transformIndexHtml: {
         order:'pre',

@@ -11,6 +11,8 @@ import { CHAMPIONS } from './champions.js';
 import { perfectNearby } from './frenzy.js';
 import { encounterSignal, rivalBeacon } from './battle-signals.js';
 import { CaptionLanes, hordeCaption } from './combat-captions.js';
+import { local as L } from './story/assets.js';
+import { BEAT } from './story/score.js';
 
 const escapeText = v => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -69,10 +71,12 @@ export class GameHud {
     document.body.classList.toggle('low-health', fighting && p.hp > 0 && p.hp / p.maxHp <= .3);
     document.body.classList.toggle('boss-desperation', act >= 3 && !!g.boss && fighting);
     const state = [clock.mode, g.sigil, Math.ceil(g.sigilCooldown * 10), g.champion?.id, g.frenzy?.wave, Math.ceil(g.elapsed), g.lives, g.difficulty, g.phase, p.hp, p.maxHp, g.xp, g.level, g.crystals, g.kills, g.round, g.relics.join(','), g.bombs.length, Math.ceil(p.dashCooldown * 10), g.forgeCost, g.combo, Math.ceil(g.comboTimer * 10), g.boss?.enraged, act, g.boss?.intent, g.materials.scrap, g.materials.cores, p.ward, p.slow > 0, p.outfit, JSON.stringify(p.equipment)].join(':');
-    if (state === this.last) return; this.last = state;
+    const stamp=g.zero?state+':'+Math.floor(g.totalTime/BEAT):state;
+    if (stamp === this.last) return; this.last = stamp;
     const e = this.el, ratio = Math.max(0, p.hp / p.maxHp);
-    setText(e['combat-lives'], g.practice ? 'TREINO' : `${g.lives} ${g.lives === 1 ? 'VIDA' : 'VIDAS'}`); setText(e['combat-difficulty'], g.challenge.label);
-    setText(e['combat-level'], g.level); setText(e['combat-hp'], p.hp); setText(e['combat-maxhp'], `/ ${p.maxHp}`);
+    setText(e['combat-lives'], g.zero ? (g.encore?L('BIS','ENCORE'):'ZERO') : g.practice ? 'TREINO' : `${g.lives} ${g.lives === 1 ? 'VIDA' : 'VIDAS'}`);
+    setText(e['combat-difficulty'],g.zero ? '124 BPM' : g.challenge.label);
+    setText(e['combat-level'], g.zero?'♪':g.level); setText(e['combat-hp'], p.hp); setText(e['combat-maxhp'], `/ ${p.maxHp}`);
     setText(e['combat-hp-state'], ratio <= .3 ? 'VIDA CRÍTICA!' : 'VITALIDADE');
     // The ghost only trails a loss: healing has to read as instant, or the pale
     // bar would sit ahead of the real one and lie about how much life is there.
@@ -81,7 +85,16 @@ export class GameHud {
     e['combat-life-ghost'].style.width = `${ratio * 100}%`; this.lifeRatio = ratio;
     e['combat-life-gauge'].setAttribute('aria-valuenow', p.hp); e['combat-life-gauge'].setAttribute('aria-valuemax', p.maxHp);
     e['combat-life-gauge'].style.setProperty('--life-color', ratio <= .3 ? '#ff576c' : ratio <= .55 ? '#ffbe6a' : '#7feab5');
-    e['combat-xp-fill'].style.width = `${g.xp / g.nextXp * 100}%`; setText(e['combat-xp-text'], `${g.xp} / ${g.nextXp} XP`);
+    if(g.zero) {
+      const ward=g.voice==='lume',open=g.boss?.recovery>0;
+      const beats=Math.max(0,g.nextWard-Math.floor(g.totalTime/BEAT));
+      const meter=ward?1-beats/16:open?1:0;
+      e['combat-xp-fill'].style.width=meter*100+'%';
+      const pulse=p.ward?L('ESCUDO ATIVO','SHIELD ACTIVE'):L('ESCUDO EM ','SHIELD IN ')+beats+' ♪';
+      setText(e['combat-xp-text'],ward?('LUME · '+pulse):open?L('FAÍSCA · DANO ×2','SPARK · DAMAGE ×2'):L('FAÍSCA · ESPERE O SOLO','SPARK · WAIT FOR THE SOLO'));
+    } else {
+      e['combat-xp-fill'].style.width = `${g.xp / g.nextXp * 100}%`; setText(e['combat-xp-text'], `${g.xp} / ${g.nextXp} XP`);
+    }
     e['player-tag-life'].style.width = `${ratio * 100}%`;
     const outfit = OUTFITS.find(o => o.id === p.outfit) || OUTFITS[0];
     this.root.style.setProperty('--hero-outfit', outfit.color); this.root.style.setProperty('--hero-outfit-light', outfit.light);
@@ -89,7 +102,7 @@ export class GameHud {
     setText(e['combat-scrap'], g.materials.scrap); setText(e['combat-cores'], g.materials.cores);
     e['combat-ward'].hidden = !p.ward; e['combat-slow'].hidden = !p.slow;
     setText(e['combat-crystals'], g.crystals); setText(e['combat-kills'], g.kills);
-    setText(e['combat-round'], String(g.round).padStart(2, '0'));
+    setText(e['combat-round'],g.zero ? 'Ø' : String(g.round).padStart(2, '0'));
     setText(e['combat-objective'], g.finale && clock.mode !== 'cinematic' ? g.champion ? 'Vença o campeão' : g.stage.kind === 'chase' ? 'Perseguição' : 'Duelo' : clock.detail);
     setText(document.querySelector('#timer-caption'), clock.title);
     document.querySelector('.round-timer').dataset.mode = clock.mode;
@@ -232,7 +245,7 @@ export class GameHud {
     if (event.type === 'skill') { const s = SKILLS.find(s => s.id === event.id); this.gained = s.id; this.notice(s.name, `NV. ${g.skillLevels[s.id]} · ${s.desc}`, s.color, s.id); }
     if (event.type === 'pickup' && event.entityType === 'crystal') this.pop(this.el['combat-crystals'].parentElement, 'loot-pop');
     if (event.type === 'boss') {
-      setText(this.el['boss-quote'], `“${event.line}”`);
+      setText(this.el['boss-quote'],event.line?`“${event.line}”`:'');
       this.bossBar.dataset.act = 1;
       this.pop(this.bossBar, 'boss-awakens');
       if (event.bonus) this.notice(`${g.biome.boss} · RANCOR`, `+${event.bonus}% de vida para o guardião`, g.biome.color);
@@ -252,8 +265,14 @@ export class GameHud {
     }
     if (event.type === 'bossDash') this.floating('⇒ INVESTIDA',event.x,event.z,'guardian','',true);
     if (event.type === 'bossDodge') this.floating('↯ DESVIOU',event.x,event.z,'guardian','',true);
-    if (event.type === 'bossEnraged') { setText(this.el['boss-quote'], 'A fenda responde à sua fúria.'); this.notice(`${g.biome.boss} · FÚRIA`, 'Ataques mais rápidos. Observe a preparação.', '#ff8b91'); }
-    if (event.type === 'bossEnraged') this.floating('FÚRIA!',event.x,event.z,'player-damage','',true);
+    if (event.type === 'bossEnraged' && g.zero) {
+      this.notice(g.act,event.phase===2?L('Seu último movimento volta do outro lado.','Your last move echoes across the arena.'):L('Dois solos ao mesmo tempo!','Two solos at once!'),'#ff8bca');
+      this.floating(g.act,event.x,event.z,'player-damage','',true);
+    } else if (event.type === 'bossEnraged') {
+      setText(this.el['boss-quote'], 'A fenda responde à sua fúria.');
+      this.notice(`${g.biome.boss} · FÚRIA`, 'Ataques mais rápidos. Observe a preparação.', '#ff8b91');
+      this.floating('FÚRIA!',event.x,event.z,'player-damage','',true);
+    }
     if (event.type === 'kill' && g.combo > 1) this.pop(this.el['combo-hud'], 'combo-pop');
   }
   frame(dt, scene) {
@@ -272,10 +291,11 @@ export class GameHud {
       const b=this.game.finale, obj=scene.objects.get(b.id);
       const pos=obj?scene.projectMesh(obj,1.1-obj.position.y):scene.projectWorld(b.x,b.z,1.1);
       beacon=rivalBeacon(pos,scene.container.clientWidth,scene.container.clientHeight,scene.safeArea);
-      if (beacon && badge.dataset.stage!==String(this.game.round)) {
-        badge.dataset.stage=this.game.round;
+      const stage=this.game.zero?'zero':String(this.game.round);
+      if (beacon && badge.dataset.stage!==stage) {
+        badge.dataset.stage=stage;
         badge.style.setProperty('--world-color',this.game.biome.color);
-        setHTML(badge,sheet('guardian-art'+(b.champion?' champion-art':''),this.game.stage.worldIndex));
+        setHTML(badge,this.game.zero?'<i class="zero-portrait"></i>':sheet('guardian-art'+(b.champion?' champion-art':''),this.game.stage.worldIndex));
       }
     }
     if (badge.hidden===!!beacon) badge.hidden=!beacon;

@@ -1,0 +1,85 @@
+#launch .title-foot .title-song {
+  margin-inline:auto;padding:.3em 1.25em .32em .8em;gap:.5em;
+  color:#ffedbf;background:linear-gradient(106deg,#050a1d81,#081124e8 32%,#101630ed,#090e2280);
+  clip-path:polygon(.44em 0,100% 0,calc(100% - .44em) 100%,0 100%);min-height:46px;
+  border-block:1px solid #f7c77a75;
+}
+#launch .song-link .music-key {width:1.76em;height:auto;filter:drop-shadow(0 0 7px #ffad4366);flex-shrink:0}
+#launch .song-link.is-whole .music-key {animation:song-key 2.8s ease-in-out infinite}
+#launch .song-link i {display:flex;gap:3px;margin-top:4px;transform:skewX(-15deg)}
+#launch .song-link u {height:3px;flex:1;background:#a5c0db55}
+#launch .song-link u.lit {background:#68f9ec;box-shadow:0 0 8px #65dbf5}
+#launch .song-link em {font:800 .64em/1 Oxanium,sans-serif;color:#89feff}
+#launch .title-foot .title-song:is(:hover,:focus-visible) {color:white;background:#22374e;border-color:#72e8ed}
+#hub .haven-sign.song-link {left:46%;top:25%;--accent:#ffd07b}
+#hub .haven-sign.song-link .music-key {width:1.42em}
+#hub .haven-sign.song-link:is(:hover,:focus-visible) u.lit {background:#0b777e}
+.camp-memories {position:absolute;inset:0;pointer-events:none}
+.camp-memories>* {display:block;position:absolute;filter:drop-shadow(0 3px 4px #050519ad);height:auto}
+.camp-memories .song-prop {aspect-ratio:1;background:url('../assets/song/camp.webp') 0 0 / 200% 200% no-repeat}
+.song-seat {width:7.6%;left:39.2%;top:39.8%}
+.camp-memories .song-mugs {width:6.1%;left:31.45%;top:44.2%;background-position:100% 0}
+#hub #song-table {
+  position:absolute;left:31.45%;top:44.2%;width:6.1%;aspect-ratio:1;z-index:1;
+  padding:0;border:0;filter:drop-shadow(0 3px 4px #050519ad);
+  background:url('../assets/song/mugs.webp') center / contain no-repeat;
+}
+#hub #song-table:is(:hover,:focus-visible) {filter:brightness(1.14) drop-shadow(0 0 6px #77ecfc)}
+#hub #song-table span {
+  position:absolute;left:36%;top:-15%;font:bold clamp(15px,1.45vw,30px)/1 Georgia,serif;
+  color:#9bffff;text-shadow:0 2px 3px #141233,0 0 10px #12ceec;animation:song-key 2s ease-in-out infinite;
+}
+.camp-memories .song-case {width:5.2%;left:40.9%;top:48.8%;background-position:100% 100%}
+.camp-memories .song-picture {width:4.1%;left:28.9%;top:46.7%;background-position:0 100%}
+.whole .song-case {animation:song-chime 3.3s ease-in-out infinite}
+.song-bud {
+  width:.65%;aspect-ratio:1.15;filter:drop-shadow(0 0 3px #65f9ecaa);border-radius:50%;animation:song-bud 2.7s ease-in-out infinite;
+  background:radial-gradient(#fffdbb 12%,transparent 23%),radial-gradient(ellipse 23% 50%,#63fbff 95%,transparent),radial-gradient(ellipse 50% 23%,#90fffb 95%,transparent);
+}
+.song-bud:nth-child(3n) {background:radial-gradient(#ffb400 20%,transparent 26%),radial-gradient(ellipse 26% 50%,#ffec6c 95%,transparent),radial-gradient(ellipse 50% 26%,#ffd05f 95%,transparent)}
+#hub #lume {
+  position:absolute;left:49.9%;top:55%;width:clamp(58px,8.7%,180px);aspect-ratio:1;
+  padding:0;border:0;background:none;transform:translate(-50%,-84.375%);border-radius:50%;
+}
+#hub #lume .hero-shadow {width:74%;height:22%}
+#lume-model {position:absolute;inset:-41.5% auto auto -72%;width:244%;height:157%;pointer-events:none;filter:drop-shadow(0 2px 2px #0a081b75)}
+#hub #lume:is(:focus-visible,:hover) #lume-model {filter:drop-shadow(0 0 6px #ffc949)}
+#hub #lume.spectral {pointer-events:none;opacity:.44;mix-blend-mode:screen;filter:hue-rotate(52deg);animation:song-echo 8.3s ease-in-out infinite}
+#lume span {
+  position:absolute;left:8%;top:-11%;font:bold clamp(20px,2.1vw,38px)/1 Georgia,serif;
+  color:#fff4ad;text-shadow:0 2px 3px #141233,0 0 10px #ff8c24;animation:song-key 1.7s ease-in-out infinite;
+}
+.song-sunrise {
+  inset:0;mix-blend-mode:screen;filter:none;
+  background:radial-gradient(ellipse 28% 52% at 33% 34%,#ffa84152,transparent),linear-gradient(129deg,transparent 28%,#ffdca31f 31%,transparent 35%,#ffc97b22 39%,transparent 51%);
+}
+@keyframes song-key {0%,100%{transform:rotate(-6deg)}50%{transform:rotate(7deg) translateY(-3px);filter:drop-shadow(0 0 9px #00e8ff)}}
+@keyframes song-bud {0%,100%{transform:translateY(8%) scale(.81)}50%{transform:translateY(-12%)}}
+@keyframes song-echo {0%,100%{opacity:.15}45%,58%{opacity:.64;translate:0 -5%}}
+@keyframes song-chime {0%,100%{filter:drop-shadow(0 2px 3px #070621ab)}50%{filter:drop-shadow(0 0 8px #1befe9)}}
+@media(max-width:850px) {
+  #hub .haven-sign.song-link {left:46%;top:22%;font-size:16px;gap:4px;padding:3px 7px}
+  #launch .title-foot .title-song {font-size:16px}
+}
+@media(max-width:590px) {
+  #hub .haven-sign.song-link {top:10%;left:47%}
+  #hub .haven-sign.song-link::after {display:none}
+  #hub #lume {width:10.6%;left:48.6%}
+  #launch .title-foot .title-song {padding:.35em .68em;font-size:14px;gap:.16em}
+  #launch .title-foot .title-song .music-key {width:1.5em}
+  #launch .title-foot .title-song em {display:none}
+  #launch .title-foot .title-song span {line-height:1}
+  #launch .title-foot .title-tools {gap:5px}
+}
+@media(max-width:390px) {
+  #launch .title-foot .title-song {max-width:116px}
+  #launch .title-foot .title-song .music-key {width:1.12em}
+}
+@media(max-height:510px) {
+  #hub #lume {width:8.2%;left:49.2%;top:57.2%}
+  #hub #lume~#hero #hero-thought {left:calc(50% - 14% * var(--walk,1));max-width:20vw}
+  #hub #lume~#hero #hero-thought::after {left:calc(45% + 12% * var(--walk,1))}
+  #hub .haven-sign.song-link {top:26.5%;left:46%;min-height:33px;font-size:15px;gap:4px;padding:2px 8px}
+  #hub .haven-sign.song-link .music-key {width:1.22em}
+  #launch .title-foot .title-song {min-height:36px;font-size:15px}
+}

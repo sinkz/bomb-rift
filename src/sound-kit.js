@@ -8,6 +8,14 @@ export const hz = midi => 440 * 2 ** ((midi - 69) / 12);
 // Integer partials in Hz make one-second loops seamless. Slightly detuned pairs
 // give the sustained voices movement, while the mallets lose their overtones first.
 const instruments = {
+  piano: [220, (s,t) => .47*s(220)+.11*s(221)+.18*s(441)+.085*s(662)
+    + (.16*s(884)+.11*s(1110)+.06*s(1557))*Math.exp(-9*t)],
+  pluck: [220, (s,t) => .5*s(220)+.19*s(440)+.04*s(659)
+    + (.24*s(660)+.11*s(1099)+.21*s(1760))*Math.exp(-14*t)],
+  drive: [110, (s,t) => .68*Math.tanh(3.7*(.46*s(110)+.13*s(111)+.22*s(220)+.13*s(328)
+    +.14*s(440)+.08*s(552)+.11*s(660)+.068*s(990)+.045*s(1321)+.036*s(1650)))
+    + (.14*s(1870)+.087*s(2313)+.067*s(2750))*Math.exp(-24*t)],
+  pipe: [220, s => .45*s(220)+.15*s(219)+.21*s(440)+.08*s(659)+.06*s(1100)+.05*s(881)],
   strings: [220, s => .34*s(220) + .2*s(219) + .18*s(221) + .14*s(439) + .12*s(441)
     + .12*s(663) + .1*s(657) + .08*s(880) + .06*s(1096) + .05*s(1324) + .04*s(1540)],
   brass: [110, s => .28*s(110) + .22*s(220) + .15*s(329) + .14*s(330) + .19*s(441)

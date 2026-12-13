@@ -1,0 +1,39 @@
+<dialog id="soundcheck" aria-labelledby="review-title" translate="no">
+  <div class="check-hall">
+    <section id="review-menu">
+      <img class="check-mark" src="GAME_MARK" alt="Bomb Rift">
+      <div class="check-panel">
+        <small>Ensaio jogável</small>
+        <h1 id="review-title">A última<br><em>canção</em></h1>
+        <p>Duas batidas pra chamar.<br>Uma nota longa pra responder.</p>
+        <nav aria-label="Escolha um trecho do jogo">
+          <button data-play="opening" autofocus><b>▶</b>Começar pelo prólogo</button>
+          <button data-play="memories"><b>01</b>Caixa de música</button>
+          <button id="check-voices"><b>02</b>Provocações</button>
+          <button data-play="duel"><b>03</b>Duelo secreto</button>
+          <button data-play="rematch"><b>04</b>Revanche</button>
+          <button data-play="key"><b>05</b>Escolha final</button>
+          <button data-play="home"><b>06</b>Epílogo</button>
+        </nav>
+      </div>
+      <footer><span>O ensaio não altera seu progresso.</span> Recarregue a página para voltar aqui.</footer>
+    </section>
+    <section id="review-voices" hidden>
+      <header>
+        <button id="check-exit">‹ Voltar</button>
+        <h2>Provocações</h2>
+        <button id="check-lang" aria-label="Trocar idioma do áudio">PT-BR ⇄ EN</button>
+      </header>
+      <div class="check-band">
+        <nav id="check-cast" aria-label="Escolha um rival"></nav>
+        <div class="check-turn">
+          <div id="check-character"></div>
+          <h3 id="check-actor"></h3>
+          <blockquote aria-live="polite"></blockquote>
+          <nav id="check-clips" aria-label="Escolha uma fala"></nav>
+          <button id="check-again">▶ Ouvir de novo</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</dialog>

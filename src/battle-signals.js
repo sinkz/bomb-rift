@@ -3,6 +3,7 @@ import { leapCounter } from './impact-moves.js';
 import { perfectNearby } from './frenzy.js';
 import { PHASE_LABELS } from './boss-mechanics.js';
 import { SOLOS } from './solo-score.js';
+import { local as L } from './story/assets.js';
 
 // Project into the playable rectangle, leaving room for the arrowhead. A
 // large enemy near the edge remains its own marker until its centre is gone.
@@ -71,6 +72,18 @@ export function encounterSignal(game) {
     mode = 'open';
     action = b.stagger > 0 ? 'Atordoado' : 'Contra-ataque!';
     hint = b.stagger > 0 ? '+50% de dano' : `+${b.exposed} de dano`;
+  }
+  if (game.zero) {
+    if (cast?.perfect) {mode='counter';hint=L('Nota devolvida','Note returned');}
+    else if (cast?.mirrorSkill && mode==='cast') hint=L('Cópia · saia da marca','Copy · get clear');
+    else if (!cast && b.recovery>0) {
+      mode='open';action=L('Ataque agora!','Strike now!');
+      hint=game.voice==='spark'?L('Dano em dobro','Double damage'):L('Solo encerrado','Solo ended');
+    } else if(!cast) {
+      action=L('Siga o ritmo','Follow the beat');
+      hint=game.voice==='lume'?L('Lume · Escudo','Lume · Shield'):L('Faísca · Ataque','Spark · Attack');
+    }
+    return {action,hint,mode,cast,leap,title:game.biome.title,act:game.act};
   }
   return {
     action, hint, mode, cast, leap,

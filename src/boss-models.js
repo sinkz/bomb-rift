@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gunzipSync } from 'three/addons/libs/fflate.module.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { CHAMPION_KEYS, CHAMPIONS } from './champions.js';
 
@@ -32,6 +33,13 @@ for (const [world,key] of Object.entries(CHAMPION_KEYS)) {
   definitions[key]={height:2.28,width:2.35,movement:'Walk',attack:'Attack',champion:true};
   gestures[key]={...gestures[bossKeyFor(world)],tint:CHAMPIONS[world].core};
 }
+async function readRival(loader,url) {
+  if (!url.endsWith('.rig')) return loader.loadAsync(url);
+  const response=await fetch(url);
+  if (!response.ok) throw Error(response.statusText);
+  const data=gunzipSync(new Uint8Array(await response.arrayBuffer()));
+  return loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'');
+}
 export function loadBossLibrary(sources, keys = Object.keys(sources)) {
   if (!loading.has(sources)) {
     loading.set(sources, { library: new BossLibrary(new Map()), pending: new Map(), loader: new GLTFLoader() });
@@ -40,7 +48,7 @@ export function loadBossLibrary(sources, keys = Object.keys(sources)) {
   return Promise.all(keys.map(key => {
     if (state.library.models.has(key)) return;
     if (!state.pending.has(key)) {
-      const promise = state.loader.loadAsync(sources[key]).then(model => state.library.models.set(key, model))
+      const promise = readRival(state.loader,sources[key]).then(model => state.library.models.set(key, model))
         .catch(error => { state.pending.delete(key); throw error; });
       state.pending.set(key, promise);
     }

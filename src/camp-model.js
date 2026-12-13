@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Turntable } from './turntable.js';
 import { animateSpark } from './arena-actors.js';
 import { CampProps } from './camp-props.js';
+import { dressTwin, lumeFlower } from './story/cast.js';
 
 const smooth=THREE.MathUtils.smoothstep;
 const mix=THREE.MathUtils.lerp;
@@ -150,17 +151,54 @@ export class CampModel extends Turntable {
     this.rig=new CampRig(this.hero,this.scene);
   }
   span() { return 1.32; }
-  dress(meta,portraitHost) {
+  dress(meta,portraitHost,memory) {
     this.meta=meta;
     this.portraitHost=portraitHost;
+    this.glow=!!memory?.state.glow;
+    this.companion=portraitHost?.closest('#hub')?.querySelector('#lume-model');
+    this.lastTwin=null;
     this.changed=true;
+  }
+  // The siblings need separate skeletons but can share a renderer. Snapshot
+  // Lume first and finish on Spark, whose WebGL canvas stays in the refuge.
+  drawTwin({time,reduced}) {
+    const host=this.companion;
+    if (!host?.isConnected) return;
+    if (!this.twin) {
+      this.twin=this.arena.makePlayer();
+      dressTwin(this.twin,'lume');
+      this.duet=new THREE.Scene();
+      for (const light of this.scene.children) if(light.isLight) this.duet.add(light.clone());
+      this.duet.add(this.twin);
+      this.twinGame={active:false,player:{outfit:'ember',step:.23,moveCooldown:0,invincible:0,ward:0,facing:[.55,1]}};
+    }
+    const dt=this.lastTwin==null?.2:time-this.lastTwin;
+    if (this.lastTwin!=null && (reduced || dt>=0 && dt<1/20)) return;
+    this.lastTwin=time;
+    const wave=(time+1.22)%9.4;
+    const gesture=wave<1.83 ? {kind:'salute',age:wave,duration:1.83}:null;
+    this.twinGame.player.facing[0]=reduced?.6:.53+.27*Math.cos(time*1.16);
+    animateSpark(this.twin,this.twinGame,gesture,time+.73,Math.max(.01,dt),reduced);
+    const {pose}=this.twin.userData;
+    pose.ring.visible=false;
+    pose.suit.color.set(0x148794);
+    this.render.render(this.duet,this.camera);
+    const source=this.render.domElement;
+    if (host.width!==source.width || host.height!==source.height) {
+      host.width=source.width;
+      host.height=source.height;
+    }
+    const ctx=host.getContext('2d');
+    if (!ctx) return;
+    ctx.clearRect(0,0,host.width,host.height);
+    ctx.drawImage(source,0,0);
   }
   // Photograph the same dressed rig once per look. A 2D copy keeps the
   // badge on screen when the shared WebGL canvas moves into the wardrobe.
   updatePortrait() {
     const {hero,meta,render,rig,portraitHost}=this, pose=hero.userData.pose;
     if (!pose.native) return;
-    const key=JSON.stringify([meta.outfit,meta.crest,meta.loadout]);
+    const key=JSON.stringify([meta.outfit,meta.crest,meta.loadout,this.glow]);
     if (key!==this.portraitKey) {
       const {width:w,height:h}=render.domElement;
       const camera=this.camera.clone(), span=meta.crest==='classic' ? .746 : .826;
@@ -214,9 +252,15 @@ export class CampModel extends Turntable {
     if (this.changed) {
       this.changed=false;
       this.rig.dress(this.meta);
+      if (this.glow && !this.flower && this.hero.userData.pose.native) {
+        this.flower=lumeFlower();
+        this.hero.userData.pose.head.add(this.flower);
+      }
+      if (this.flower) this.flower.visible=this.glow;
       this.updatePortrait();
     }
     this.pose=state.pose;
+    this.drawTwin(state);
     this.rig.sample(state);
     this.render.render(this.scene,this.camera);
   }

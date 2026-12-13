@@ -11,6 +11,7 @@ import { drawLeaders, handleLeaders } from './podium.js';
 import { titleScreen, mark } from './title-screen.js';
 import { sheet } from './pixel-atlas.js';
 import { difficultyName } from './expedition-ui.js';
+import { musicKey, campMemories } from './story/camp.js';
 
 const stations = [
   ['workshop','ui-Swords','Talentos','B'], ['inventory','skill-capacity','Mochila','I'],
@@ -72,8 +73,8 @@ function campDock(game) {
 }
 
 export class LaunchScreen {
-  constructor(game, atlas, ranking) {
-    Object.assign(this, { game, atlas, ranking });
+  constructor(game, atlas, ranking, memory=null) {
+    Object.assign(this, { game, atlas, ranking, memory });
     insertHTML(document.querySelector('#app'), 'beforeend', '<section id="launch" class="refuge-home" aria-label="Refúgio de Faísca" hidden></section>');
     this.root = document.querySelector('#launch');
     this.title = true;
@@ -111,7 +112,7 @@ export class LaunchScreen {
   render() {
     if (this.title) {
       this.life = null;
-      titleScreen(this.root, this.game);
+      titleScreen(this.root, this.game, this.memory);
       this.refreshLeaders();
       return;
     }
@@ -121,6 +122,8 @@ export class LaunchScreen {
     setHTML(this.root, `<div id="hub">
       ${campHud(meta)}
       <div class="haven-scene">
+        ${campMemories(this.memory)}
+        ${musicKey(this.memory,true)}
         <div class="haven-lights" aria-hidden="true">
           <i class="haven-fire"></i><i class="haven-portal"></i>
           ${Array.from({length:26}, (_,i) =>
@@ -143,7 +146,7 @@ export class LaunchScreen {
       this.campModel ??= new CampModel(this.arena);
       this.life = refugeLife(this.root, this.campModel);
     }
-    this.campModel.dress(meta,this.root.querySelector('.haven-portrait'));
+    this.campModel.dress(meta,this.root.querySelector('.haven-portrait'),this.memory);
     this.refreshLeaders();
   }
 }

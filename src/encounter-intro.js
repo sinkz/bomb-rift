@@ -1,6 +1,7 @@
 import { challengerFor } from './champions.js';
 import { sheet } from './pixel-atlas.js';
 import { getLocale, setHTML, t } from './i18n.js';
+import { lang, local as L, readVoice, voiceId } from './story/assets.js';
 
 const rounds = { hunt:'Minichefe', chase:'Perseguição', duel:'Duelo final' };
 const pad = n => String(n).padStart(2,'0');
@@ -24,9 +25,11 @@ export function isIntroduction(event, stage) {
     event.type === 'boss' && stage.kind === 'chase';
 }
 
-export function introMarkup(stage) {
+export function introMarkup(stage, memory=null) {
   const {name,title,line}=challengerFor(stage);
   const mark=stage.kind==='hunt'?' champion-art':'';
+  const stamp=memory?.streak ? `<span translate="no">${L('Revanche','Rematch')} ×${memory.streak}</span>`
+    : `<span>${stage.world.name}</span>`;
   const sparks=Array.from({length:19},(_,i)=>
     `<i style="--y:${5+(i*37)%90}%;--w:${4+i%6}%;--d:-${(i*7%23)/10}s;--t:${1+(i*19%9)*.13}s"></i>`).join('');
   return `<div class="vs-streaks" aria-hidden="true"><div></div></div>
@@ -35,10 +38,10 @@ export function introMarkup(stage) {
       <div class="vs-orbit" aria-hidden="true"></div>
       <div class="vs-portrait">${sheet('guardian-art'+mark,stage.worldIndex)}</div>
       <div class="vs-type">
-        <div class="vs-chapter"><strong>${rounds[stage.kind]}</strong> <span>${stage.world.name}</span></div>
+        <div class="vs-chapter"><strong>${rounds[stage.kind]}</strong> ${stamp}</div>
         <h2 id="rival-name">${name}</h2>
         <div class="vs-title">${title}</div>
-        <p id="rival-line">“${t(line)}”</p>
+        <p id="rival-line" translate="no">“${memory ? memory[lang()] : t(line)}”</p>
         <canvas class="vs-voice" aria-hidden="true" height="44" width="672"></canvas>
       </div>
     </div>
@@ -68,17 +71,20 @@ export class EncounterIntro {
     if (!response.ok) throw new Error(response.statusText);
     return this.sound.ctx.decodeAudioData(await response.arrayBuffer());
   }
-  prepare(stage) {
-    const {sound}=this, file=voiceFile(stage);
+  prepare(stage,memory=null) {
+    const {sound}=this, file=memory ? voiceId(memory) : voiceFile(stage);
     if (!sound.ctx) return;
     if (this.loading===file) return this.ready;
     this.loading=file;
+    this.stageFile=voiceFile(stage);
     this.buffer=null;
+    this.bars=null;
     this.farewell=null;
     if (stage.kind==='chase') this.loadVoice(voiceFile(stage,true)).then(buffer=>{
       if (this.loading===file) this.farewell=buffer;
     }).catch(()=>{ /* The signed caption still plays if the asset is unavailable. */ });
-    this.ready=this.loadVoice(file).then(buffer=>{
+    const speech=memory ? readVoice(sound.ctx,file) : this.loadVoice(file);
+    this.ready=speech.then(buffer=>{
       if (this.loading===file) {
         this.buffer=buffer;
         this.bars=envelope(buffer);
@@ -91,7 +97,7 @@ export class EncounterIntro {
   }
   flee(stage) {
     const {sound,farewell}=this;
-    if (!farewell || this.loading!==voiceFile(stage) || !sound.ready || !sound.enabled ||
+    if (!farewell || this.stageFile!==voiceFile(stage) || !sound.ready || !sound.enabled ||
         !sound.effectsVolume || sound.muted || document.hidden) return;
     this.stopFarewell();
     const ctx=sound.ctx, source=ctx.createBufferSource(), volume=ctx.createGain();
@@ -116,7 +122,7 @@ export class EncounterIntro {
     this.leaving=null;
     this.sound.dialogue(false);
   }
-  show(stage, preview=false, under=null) {
+  show(stage, preview=false, under=null, memory=null) {
     this.close();
     const {root,sound}=this;
     this.preview=preview;
@@ -126,11 +132,11 @@ export class EncounterIntro {
     this.time=0;
     this.end=3.6;
     this.color=stage.world.color;
-    this.prepare(stage);
+    this.prepare(stage,memory);
     root.style.setProperty('--world-color',stage.world.color);
     root.dataset.world=stage.world.id;
     root.dataset.kind=stage.kind;
-    setHTML(root,introMarkup(stage));
+    setHTML(root,introMarkup(stage,memory));
     root.hidden=false;
     this.wave=root.querySelector('canvas').getContext('2d');
     root.querySelector('button').focus({preventScroll:true});

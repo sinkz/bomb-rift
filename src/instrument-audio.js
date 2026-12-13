@@ -24,14 +24,14 @@ export class InstrumentAudio {
     }
     return this.loads.get(world);
   }
-  play({world,musicTime=0}) {
+  play({world,musicTime=0,semitones,gain=1.41}) {
     const buffer=this.buffers.get(world);
     if (!buffer || this.ctx.state!=='running') return false;
     this.stop();
     const source=this.ctx.createBufferSource(), mix=this.ctx.createGain();
     source.buffer=buffer;
-    source.playbackRate.value=2**(battleShift(world,musicTime)/12);
-    mix.gain.value=1.41;
+    source.playbackRate.value=2**((semitones??battleShift(world,musicTime))/12);
+    mix.gain.value=gain;
     source.connect(mix); mix.connect(this.out);
     this.voice={source,mix};
     source.onended=()=>{

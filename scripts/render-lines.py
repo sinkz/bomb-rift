@@ -11,7 +11,8 @@ from scipy import signal
 
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = Path(os.environ.get("KOKORO_DIR", ROOT / "shots" / "speech"))
-OUTPUT = ROOT / "src" / "assets" / "voices"
+song = '--song' in sys.argv
+OUTPUT = ROOT / "src" / "assets" / ("song-voices" if song else "voices")
 OUTPUT.mkdir(exist_ok=True)
 os.environ.setdefault("OMP_NUM_THREADS", "4")
 voices = Kokoro(str(CACHE / "kokoro-v1.0.onnx"), str(CACHE / "voices-v1.0.bin"))
@@ -30,8 +31,14 @@ profiles = [
     ('pf_dora', 'pm_alex',  .21, 'af_kore',    .95,  74, .26, .18,  .96),
     ('pm_santa','pm_alex',  .34, 'bm_lewis',   .98,  64, .17, .19,  .97),
     ('pm_santa','pm_alex',  .23, 'am_michael', .80,  16, .20, .29, 1.06),
+    ('pf_dora', 'pm_alex',  .02, 'af_heart',   .99,   5, .01, .06,  .96),  # Lume
+    ('pm_alex', 'pf_dora',  .09, 'am_adam',   1.04,   6, .01, .05,  .95),  # Spark
+    ('pm_alex', 'pm_santa', .22, 'am_adam',    .88,  35, .09, .23,  .99),  # Zero
 ]
 manifest = subprocess.check_output(["node", "--input-type=module", "-e", """
+import {VOICE_LINES} from './src/story/script.js';
+console.log(JSON.stringify(VOICE_LINES));
+""" if song else """
 import {stageFor, CAMPAIGN_LENGTH} from './src/campaign.js';
 import {EN} from './src/i18n-catalog.js';
 import {challengerFor} from './src/champions.js';
@@ -85,7 +92,11 @@ def shape(raw, sr, role):
 
 def render(entry, lang, exit_line=False):
     num = entry['id']
-    role = 2*((num-1)//3) + int((num-1)%3 != 0)
+    role = entry['role'] if song else 2*((num-1)//3) + int((num-1)%3 != 0)
+    suffix = "exit-" if exit_line else ""
+    path = OUTPUT / (f"{lang}-{num}.mp3" if song else f"{lang}-{suffix}{num:02}.mp3")
+    if song and path.exists() and '--force' not in sys.argv:
+        return
     v1, v2, mix, english, pitch, *_, tempo = profiles[role]
     voice = english if lang == 'en' else voices.get_voice_style(v1)*(1-mix) + voices.get_voice_style(v2)*mix
     def say(speed):
@@ -97,17 +108,19 @@ def render(entry, lang, exit_line=False):
     if exit_line:
         if duration > 2.43:
             raw, sr = say(min(1.33, tempo*duration/2.37))
+    elif song and 'seconds' in entry:
+        limit = entry['seconds'] - .58
+        if duration > limit:
+            raw, sr = say(min(1.14, tempo*duration/limit))
     elif duration > 3.21:
         raw, sr = say(min(1.31, tempo*duration/3.1))
     out = shape(raw, sr, role)
-    suffix = "exit-" if exit_line else ""
-    path = OUTPUT / f"{lang}-{suffix}{num:02}.mp3"
     filters = []
     if exit_line and len(out) / sr > 2.96:
         filters = ['-filter:a', f'atempo={len(out) / sr / 2.95:.4f}']
     subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-f', 'f32le',
                     '-ar', str(sr), '-ac', '1', '-i', 'pipe:0', '-map_metadata', '-1',
-                    *filters, '-codec:a', 'libmp3lame', '-b:a', '80k', str(path)], input=out.tobytes(), check=True)
+                    *filters, '-codec:a', 'libmp3lame', '-b:a', '48k' if song else '80k', str(path)], input=out.tobytes(), check=True)
     print(f"{path.name} {len(out)/sr:.2f}s  {entry[lang]}", flush=True)
 
 
@@ -116,5 +129,5 @@ for lang in ('pt','en'):
         if '--exit' in sys.argv:
             if entry['id'] % 3 == 2:
                 render(entry['exit'], lang, True)
-        elif not sys.argv[1:] or str(entry['id']) in sys.argv[1:]:
+        elif (song and (len(sys.argv)==2 or set(sys.argv[1:]) <= {'--song','--force'})) or not sys.argv[1:] or str(entry['id']) in sys.argv[1:]:
             render(entry, lang)

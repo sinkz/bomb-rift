@@ -187,6 +187,14 @@ export const SELOS = [
     usar(game) {
       const p = game.player;
       const apagadas = [];
+      // In the mirror arena the dangerous tiles are musical warnings.
+      if (game.zero) for (const w of game.warnings) {
+        w.cells=w.cells.filter(cell=>{
+          if (distancia(cell,p)>2) return true;
+          apagadas.push(cell);
+          return false;
+        });
+      }
       for (let dz = -2; dz <= 2; dz++) {
         for (let dx = -2; dx <= 2; dx++) {
           if (Math.abs(dx) + Math.abs(dz) > 2) continue;

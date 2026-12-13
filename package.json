@@ -1,6 +1,6 @@
 {
   "name": "bomb-rift",
-  "version": "2.5.0-beta.1",
+  "version": "3.0.0-beta.1",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,6 +9,9 @@
     "preview": "vite preview --host 127.0.0.1",
     "test": "node --test tests/*.test.js",
     "standalone": "node scripts/standalone.mjs",
+    "song:review": "vite build && node scripts/standalone.mjs shots/cancao/BOMB-RIFT-3.html && node scripts/song-review.mjs",
+    "song:screening": "node scripts/song-screening.mjs --zip",
+    "song:balance": "node qa/song-balance.mjs",
     "report": "node scripts/visual-report/build.mjs",
     "encounters": "node scripts/encounters/build.mjs",
     "cast": "node lab/cast/pack.mjs",

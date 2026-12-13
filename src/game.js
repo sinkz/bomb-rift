@@ -70,6 +70,8 @@ export class Game {
   emit(type, data = {}) { this.events.push({ ...data, entityType: data.type, type }); }
   drainEvents() { return this.events.splice(0); }
   reset(stage = 1) {
+    this.fatalSource = null;
+    this.fatalMove = null;
     this.round = stage; this.width = this.stage.width; this.height = this.stage.height;
     this.elapsed = 0; this.totalTime = 0; this.kills = 0; this.bosses = 0;
     this.stats = { ...emptyMetrics(), bossStartedAt: null };
@@ -608,7 +610,7 @@ export class Game {
       this.expedition.lives--; this.stats.revives++; this.restoreHealth(this.player.maxHp);
       this.player.invincible = 4; this.player.slow = 0;
       this.emit('revive', { x: this.player.x, z: this.player.z });
-    } else if (!this.player.hp) this.die();
+    } else if (!this.player.hp) this.die(source?.tipo,impact?.move);
   }
   damageEnemy(enemy, damage) {
     if (!this.active || enemy.hp <= 0) return;
@@ -665,7 +667,8 @@ export class Game {
         // firing point, including delayed echoes and already departed casters.
         const {x,z}=flame.origin || this.player;
         const tipo=flame.hazard ? 'chao' : flame.enemy ? flame.origin?.tipo || 'golpe' : 'bomba';
-        const impact=this.practice ? {cells:flame.cells,move:flame.move,name:flame.name} : null;
+        const impact=this.practice ? {cells:flame.cells,move:flame.move,name:flame.name} :
+          flame.move==='solo'?{move:'solo'}:null;
         this.hurt(flame.enemy ? flame.damage ?? 25 : 20, { de:{ x,z,tipo }, impact });
       }
     }
@@ -1066,8 +1069,10 @@ export class Game {
     if (this.active) { this.resumePhase = this.phase; this.phase = 'paused'; this.emit('pause'); }
     else if (this.phase === 'paused') { this.phase = this.resumePhase; this.emit('resume'); }
   }
-  die() {
+  die(source = null, move = null) {
     if (this.phase === 'dead') return;
+    this.fatalSource = source;
+    this.fatalMove = move;
     this.player.hp = 0;
     this.phase = 'dead'; this.earnedShards += Math.floor(this.kills / 5);
     this.result = { victory: false, stage: this.round, shards: this.earnedShards }; this.emit('dead');
@@ -1245,6 +1250,7 @@ export class Game {
     for (const f of this.flames) f.life -= dt;
     this.flames = this.flames.filter(f => f.life > 0);
     if (!this.active) return;
+    if (this.zero) return this.tickMirror(dt);
     const hazards = this.dangerMap();
     updateBossAI(this, dt, hazards);
     for (const enemy of [...this.enemies]) {
@@ -1271,7 +1277,7 @@ export class Game {
       if (enemy.windup > 0) {
         enemy.windup = Math.max(0, enemy.windup - dt);
         if (!enemy.windup) { enemy.chargeSteps = enemy.chargeCells.length; enemy.intent = 'charge'; enemy.cooldown = 0; this.emit('enemyCharge', enemy); }
-        else { if (enemy.x === p.x && enemy.z === p.z) this.hurt(12, { de: { x: enemy.x, z: enemy.z, tipo: enemy.type } }); continue; }
+        else { if (enemy.x === p.x && enemy.z === p.z) this.hurt(12, { de: { x: enemy.x, z: enemy.z, tipo: enemy.champion?'champion':enemy.type } }); continue; }
       }
       if (enemy.cooldown <= 0) {
         if (enemy.chargeSteps > 0) {

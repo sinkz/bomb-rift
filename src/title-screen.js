@@ -2,6 +2,7 @@ import { setHTML } from './i18n.js';
 import { rewardsReady, TALENTS, talentStatus } from './legacy.js';
 import title from './assets/overdrive/title.webp';
 import './title-screen.css';
+import { musicKey } from './story/camp.js';
 
 // Solid ink shapes stay legible at the smallest title menu size.
 const marks = {
@@ -19,7 +20,7 @@ const choices = [
   ['atlas', 'Jogar'], ['workshop', 'Talentos'], ['refuge', 'Refúgio'], ['ranking', 'Ranking'], ['settings', 'Opções'],
 ];
 
-export function titleScreen(root, game) {
+export function titleScreen(root, game, memory) {
   const meta = game.meta;
   const live = game.expedition && !game.expedition.ended;
   const ready = TALENTS.some(item => talentStatus(meta, item).available);
@@ -39,6 +40,7 @@ export function titleScreen(root, game) {
     </div>
     <div class="title-foot">
       <button data-action="guide">${mark('guide')} Como jogar</button>
+      ${musicKey(memory)}
       <div class="title-tools"><button data-action="music" aria-label="Trilha musical" title="Trilha musical">${mark('music')}</button>
         <button data-action="fullscreen" aria-label="Tela cheia" title="Tela cheia">${mark('fullscreen')}</button></div>
     </div></div>`);

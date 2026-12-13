@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { setAttr } from './i18n.js';
 import { ArenaBackdrop } from './arena-backdrop.js';
+import { createZero, poseZero } from './story/cast.js';
 import { sculptEnemy, animateEnemy } from './arena-monsters.js';
 import { Horde, hordePose } from './horde-model.js';
 import { ArenaScenery } from './arena-scenery.js';
@@ -130,8 +131,8 @@ export class ArenaScene {
     if (game.active) this.prepareBoss();
   }
   prepareBoss() {
-    if (!this.bossSources) return this.bossesReady;
-    const selected = () => rivalKeyFor(this.game.biome.id,this.game.stage?.miniboss);
+    if (!this.bossSources || this.game.zero) return this.bossesReady;
+    const selected = () => this.game.zero?'zero':rivalKeyFor(this.game.biome.id,this.game.stage?.miniboss);
     const key = selected();
     this.bossStatus = 'loading';
     this.bossesReady = loadBossLibrary(this.bossSources, [key]).then(library => {
@@ -362,6 +363,11 @@ export class ArenaScene {
   }
   makePlayer() { return makeSpark(mesh,mat,this.heroAsset); }
   makeEnemy(type, variant = 'ruins') {
+    if (type==='boss' && variant==='zero') {
+      if (!this.zeroModel || this.heroAsset && !this.zeroModel.userData.body.userData.pose.native) this.zeroModel=createZero(this);
+      this.zeroModel.rotation.set(0,0,0);
+      return this.zeroModel;
+    }
     const rival=type==='boss'||type==='sentinel' ? rivalKeyFor(variant,type==='sentinel') : null;
     if (rival && this.bossModels?.has(rival)) {
       const actor = this.bossModels.create(rival);
@@ -914,6 +920,10 @@ export class ArenaScene {
       const damping = entity.chargeSteps > 0 ? 35 : 13;
       obj.position.x = THREE.MathUtils.damp(obj.position.x, x, damping, dt); obj.position.z = THREE.MathUtils.damp(obj.position.z, z, damping, dt);
       const actor = obj.userData.actor;
+      if (obj.userData.zero) {
+        poseZero(this,obj,entity,moving,q.combatDt);
+        continue;
+      }
       if (actor) {
         // The warning clock stays aligned to simulation time through hit-stop.
         const warning = entity===game.finale ? cast : null;

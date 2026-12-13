@@ -217,7 +217,7 @@ export class ImpactFX {
       if (!this.birth.has(flame)) this.birth.set(flame, flame.life);
       const age = (this.birth.get(flame) - flame.life) / .34;
       if (age >= .94) continue;
-      const style = flame.enemy ? 2 + game.stage.worldIndex : flame.timer != null ? 9 : flame.fire === 'azure' ? 1 : 0;
+      const style = flame.enemy ? 2 + (flame.motif ?? game.stage.worldIndex) : flame.timer != null ? 9 : flame.fire === 'azure' ? 1 : 0;
       for (const cell of flame.cells) {
         const [x, z] = scene.at(cell.x, cell.z);
         emit(x, .055, z, style, age);

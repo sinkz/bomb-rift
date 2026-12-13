@@ -2,6 +2,8 @@
 
 Guie Faísca por 18 arenas, combine poderes e enfrente os seis guardiões da fenda. Jogo de ação em grade com Three.js, em português brasileiro e inglês.
 
+[A Última Canção](docs/A-ULTIMA-CANCAO.md) acompanha a busca de Faísca pela irmã. Os rivais lembram as derrotas e cada guardião revela uma memória. Aperte **N** no título ou no Refúgio para abrir a caixa de música. Use `npm run song:review` para jogar trechos da história em `shots/cancao/ENSAIO.html` com um perfil temporário.
+
 [Solos dos guardiões](docs/SOLOS.md) · [Guia de Confrontos](docs/CONFRONTOS.md) · [Guia de Overdrive](docs/OVERDRIVE.md) · [Combate e equilíbrio](docs/OVERDRIVE-COMBATE.md) · [Áudio](docs/OVERDRIVE-AUDIO.md) · [Arte](docs/OVERDRIVE-ARTE.md) · [Invariantes](docs/ESTADO-E-INVARIANTES.md)
 
 ## Guardiões em combate

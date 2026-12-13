@@ -3,6 +3,7 @@ import * as THREE from 'three';
 // One family of masonry, six different finishes. The brightest parts live at
 // the perimeter. Walkable tiles and the tops of columns stay quiet.
 const finishes = {
+  zero:   { floor: 0x483e72, stone: 0x33204e, cap: 0x80689a, metal: 0xb88656, rune: 0xf16cd9 },
   ruins:  { floor: 0x465174, stone: 0x303450, cap: 0x60688a, metal: 0xc59355, rune: 0x64e7e5 },
   forge:  { floor: 0x614042, stone: 0x3c3042, cap: 0x7b4946, metal: 0xd47936, rune: 0xff691c },
   abyss:  { floor: 0x2d5163, stone: 0x223451, cap: 0x3f717e, metal: 0xbca97c, rune: 0x47e4d1 },
@@ -39,7 +40,7 @@ export class ArenaScenery {
     this.floor = flagstoneMaterial();
   }
   apply(biome) {
-    const finish = finishes[biome.id] || finishes.ruins;
+    const finish = biome.guardian==='zero' ? finishes.zero : finishes[biome.id] || finishes.ruins;
     this.world = biome.id;
     this.tile = new THREE.Color(finish.floor);
     this.stone = this.mat(finish.stone);

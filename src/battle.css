@@ -214,6 +214,12 @@ body.in-run {
  box-shadow:0 0 0 2px currentColor,0 3px 6px #030317;
 }
 #rival-beacon .guardian-art {filter:none; inset:0}
+#rival-beacon .zero-portrait {display:block;position:absolute;inset:0;border-radius:50%;background:url('./assets/song/zero.webp') 48% 29% / 270% auto}
+.in-mirror.in-run .combat-hud :is(.hud-rail-tr,#combat-forge,.dock-divider,#combat-status) {display:none}
+.in-mirror.in-run .combat-xp {mask-image:repeating-linear-gradient(to right,#000 0 calc(6.25% - 1px),transparent calc(6.25% - 1px) 6.25%)}
+.in-mirror.in-run #combat-xp-text {color:#96fff1}
+.in-mirror #boss-health .boss-act-mark:first-of-type {left:66.66%!important}
+.in-mirror #boss-health .boss-act-mark:last-of-type {left:33.33%!important}
 #rival-beacon::after {
  content:""; position:absolute; left:50%; top:50%; width:8px; height:14px;
  transform:translate(-50%,-50%) rotate(var(--dir)) translateX(23px);
