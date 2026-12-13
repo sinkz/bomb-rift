@@ -5,6 +5,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ArenaScene } from '../src/scene.js';
 import { animateSpark } from '../src/arena-actors.js';
 import { installSpark } from '../src/spark-model.js';
+import { CampRig } from '../src/camp-model.js';
+import { CampRoutine } from '../src/camp-routine.js';
+import { Group, Vector3 } from 'three';
 import { equipSpark } from '../src/spark-gear.js';
 import { CRESTS, ownsCrest, wearCrest } from '../src/crests.js';
 import { OUTFITS, GEAR, SLOTS, normalizeMeta, startingStats } from '../src/legacy.js';
@@ -151,4 +154,111 @@ test('a duel awards its own crest once and older saves can equip every earned ba
     assert(!ownsCrest(practice.meta,c.id));
   }
   assert.equal(normalizeMeta({bestStage:18,crest:'invented'}).crest,'classic');
+});
+
+const campHero=()=>{
+  const model=hero(), scene=new Group();
+  scene.add(model);
+  const rig=new CampRig(model,scene);
+  const sample=(pose,age,reduced=false,dt=0)=>{
+    rig.sample({pose,age,duration:6.2,dt,walking:false,time:age,reduced});
+    scene.updateMatrixWorld(true);
+  };
+  return {model,rig,pose:model.userData.pose,sample};
+};
+const point=joint=>joint.getWorldPosition(new Vector3());
+
+test('the refuge dresses an independent instance of the battle model and its overlays never accumulate',()=>{
+  const battle=hero(), {model,rig,pose,sample}=campHero();
+  const loadout={core:'azure-core',boots:'wind-boots',charm:'salvager'};
+  const meta={outfit:'rose',crest:CRESTS[4].id,loadout};
+  rig.dress(meta);
+  sample('birds',2.6,true);
+  assert.ok(pose.native && !pose.ring.visible);
+  assert.equal(pose.crest,meta.crest);
+  assert.equal(pose.suit.color.getHexString(),'d875a1');
+  for (const [slot,id] of Object.entries(loadout)) assert.equal(pose.gear[slot].find(g=>g.visible).name,id);
+  assert.notEqual(pose.model,battle.userData.pose.model);
+  assert.notEqual(pose.suit.color.getHexString(),battle.userData.pose.suit.color.getHexString());
+  const snapshot=()=>[pose.head,pose.eyes,pose.antenna,...pose.hands,...pose.boots].map(j=>j.matrixWorld.toArray());
+  const before=snapshot();
+  for(let i=0;i<10;i++) sample('birds',2.6,true);
+  assert.deepEqual(snapshot(),before);
+  sample('sleep',2,true);
+  assert.ok(pose.eyes.scale.y<.18);
+  sample('read',2,true);
+  assert.ok(pose.eyes.scale.y>.98);
+  sample('birds',2.6,true);
+  assert.deepEqual(snapshot(),before);
+  assert.equal(model.userData.outfit,'rose');
+});
+
+test('the watering handle follows the animated glove and the bird lands clear of the helmet',()=>{
+  const {rig,pose,sample}=campHero(), {can,tip,book,bird,drops,flowers}=rig.props;
+  rig.dress(normalizeMeta({}));
+  rig.yaw=-.16;
+  for(let t=1.5;t<4.7;t+=.075) {
+    sample('water',t);
+    assert.ok(can.visible && drops.visible && !bird.visible && !book.visible);
+    assert.ok(point(pose.hands[1]).distanceTo(point(can))<.00001);
+    assert.ok(tip.y>.15 && tip.y<.46 && tip.x>.75);
+    if (t>3) assert.ok(flowers.children.every(bud=>bud.scale.x>.98));
+    sample('birds',t);
+    assert.ok(!can.visible && !drops.visible && bird.visible);
+    assert.ok(point(pose.hands[1]).distanceTo(point(bird))<.23);
+    assert.ok(point(bird).distanceTo(point(pose.head))>.63);
+  }
+  sample('read',2);
+  assert.ok(book.visible);
+  for(const hand of pose.hands) assert.ok(point(book).distanceTo(point(hand))<.4);
+  sample('idle',2);
+  assert.ok(rig.props.objects.every(o=>!o.visible));
+});
+
+test('the garden path can reverse, pause, repeat and skip to a still frame with reduced motion',()=>{
+  const routine=new CampRoutine();
+  routine.invite('water');
+  let state=routine.advance(.4,false);
+  assert.ok(state.walking && state.x<60 && state.x>48);
+  const oldX=state.x;
+  routine.invite('read');
+  assert.equal(routine.advance(0,false).x,oldX);
+  state=routine.advance(.75,false);
+  assert.equal(state.x,60);
+  assert.equal(state.pose,'read');
+  for (const pose of ['birds','read','sleep','cheer']) {
+    routine.next();
+    const still=routine.advance(0,true);
+    assert.equal(still.walking,false);
+    assert.equal(still.pose,pose);
+    assert.deepEqual(routine.advance(0,true),still);
+  }
+  routine.invite('water');
+  assert.equal(routine.advance(.1,true).x,48);
+  const seen=new Set();
+  for(let i=0;i<1000;i++) {
+    const frame=routine.advance(.05,false);
+    seen.add(frame.pose);
+    assert.ok(frame.distance<.05 && frame.x>=48 && frame.x<=60);
+  }
+  for(const pose of ['walk','welcome','water','birds','read','sleep','idle']) assert.ok(seen.has(pose),pose);
+});
+
+test('switching activities releases the previous prop before starting another gesture',()=>{
+  const routine=new CampRoutine();
+  routine.invite('water');
+  routine.advance(2,false);
+  const pouring=routine.advance(2,false);
+  routine.next();
+  const release=routine.advance(.05,false);
+  assert.equal(release.pose,'water');
+  assert.ok(Math.abs(release.age-pouring.age-.05)<1e-6);
+  assert.ok(release.duration-release.age>1);
+  const end=routine.advance(.55,false);
+  assert.equal(end.pose,'water');
+  assert.ok(end.duration-end.age<.1);
+  const next=routine.advance(.05,false);
+  assert.equal(next.pose,'birds');
+  assert.equal(next.age,0);
+  assert.equal(next.distance,0);
 });

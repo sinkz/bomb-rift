@@ -3,8 +3,11 @@ import { stageFor } from './campaign.js';
 import { rankInfo, rewardsReady, TALENTS, talentStatus } from './legacy.js';
 import { refugeArt as art } from './refuge-art.js';
 import { sparkPortrait } from './cloth-dye.js';
+import { CampModel } from './camp-model.js';
 import { refugeLife } from './refuge-life.js';
 import './refuge-home.css';
+import './podium.css';
+import { drawLeaders, handleLeaders } from './podium.js';
 import { titleScreen, mark } from './title-screen.js';
 import { sheet } from './pixel-atlas.js';
 import { difficultyName } from './expedition-ui.js';
@@ -69,11 +72,12 @@ function campDock(game) {
 }
 
 export class LaunchScreen {
-  constructor(game, atlas) {
-    Object.assign(this, { game, atlas });
+  constructor(game, atlas, ranking) {
+    Object.assign(this, { game, atlas, ranking });
     insertHTML(document.querySelector('#app'), 'beforeend', '<section id="launch" class="refuge-home" aria-label="Refúgio de Faísca" hidden></section>');
     this.root = document.querySelector('#launch');
     this.title = true;
+    handleLeaders(this.root);
     const pick = e => {
       const button = e.target.closest('.title-pick');
       if (!button || button.classList.contains('selected')) return;
@@ -87,6 +91,12 @@ export class LaunchScreen {
       if (e.target.closest('#hero-interact')) this.life?.next();
       if (e.target.closest('#water')) this.life?.invite('water');
     });
+  }
+  async refreshLeaders() {
+    const host = this.root.querySelector('.title-stage, #hub');
+    if (!host || this.root.hidden || !this.ranking?.config?.available) return;
+    const rows = await this.ranking.topFive();
+    if (host.isConnected && !this.root.hidden) drawLeaders(host, rows);
   }
   show(title = this.title) {
     this.title = title;
@@ -102,6 +112,7 @@ export class LaunchScreen {
     if (this.title) {
       this.life = null;
       titleScreen(this.root, this.game);
+      this.refreshLeaders();
       return;
     }
     const hero = this.root.querySelector('#hero');
@@ -120,15 +131,19 @@ export class LaunchScreen {
         <button class="haven-sign" id="water" aria-label="Regar as flores com Faísca">${art('ui-Sprout')}<span>Regar flores</span><span class="haven-short">Regar</span></button>
         <div id="hero">
           <div class="hero-shadow" aria-hidden="true"></div>
-          <div id="hero-sprite" aria-hidden="true"></div>
-          <button id="hero-interact" aria-label="Brincar com Faísca" title="Clique no Faísca: passarinhos, livro ou soneca"></button>
+          <div id="hero-sprite" aria-hidden="true">${sparkPortrait(meta.outfit)}</div>
+          <button id="hero-interact" aria-label="Brincar com Faísca" title="Toque para chamar o passarinho, ler, cochilar ou comemorar"></button>
           <span id="hero-thought" aria-hidden="true">Uma pausa. Só uma.</span>
         </div>
       </div>
       ${campDock(this.game)}
     </div>`);
     if (hero) this.root.querySelector('#hero').replaceWith(hero);
-    else this.life = refugeLife(this.root);
-    this.life.dress(meta.outfit);
+    else {
+      this.campModel ??= new CampModel(this.arena);
+      this.life = refugeLife(this.root, this.campModel);
+    }
+    this.campModel.dress(meta,this.root.querySelector('.haven-portrait'));
+    this.refreshLeaders();
   }
 }

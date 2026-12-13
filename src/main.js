@@ -120,8 +120,8 @@ const intro = new EncounterIntro(sound);
 const refuge = new Refuge(meta, { icon });
 const hud = new GameHud(game, { icon, icons });
 const atlas = new Atlas(game, { icon, icons, bossSources });
-const launch = new LaunchScreen(game, atlas); launch.show();
-globalRanking.init();
+const launch = new LaunchScreen(game, atlas, globalRanking); launch.show();
+globalRanking.init().then(()=>launch.refreshLeaders());
 document.addEventListener('menu-move', () => sound.play('uiMove'));
 document.addEventListener('difficulty-change', () => { saveMeta(); updateHud(); });
 document.addEventListener('guardian-taunt', () => { sound.init(); intro.show(atlas.stage, true); });
@@ -428,10 +428,10 @@ const actions = {
   bestiary() { refuge.tab = 'bestiary'; showMeta(); },
   shop() { refuge.tab = 'gear'; showMeta(); },
   inventory() { refuge.tab = 'inventory'; showMeta(); },
-  ranking() {
+  ranking(playerId) {
     pauseForModal();
     modal('ranking', '<div id="global-ranking-body"></div>', { wide:true });
-    releaseBoard = mountBoard($('#global-ranking-body'),globalRanking,ranking.records);
+    releaseBoard = mountBoard($('#global-ranking-body'),globalRanking,ranking.records,playerId);
   },
   camp() { launch.title = false; actions.home(); },
   home() { if (game.active || game.phase === 'upgrade') return; clearCelebration(); claimRun(); closeModal(); game.returnToMap(); $('#mobile-controls').classList.remove('running'); updateHud(); launch.show(); },
@@ -457,6 +457,7 @@ const actions = {
     } else if (phase === 'menu') {
       const screen = launch.root.hidden ? atlas : launch;
       if (type === 'meta') screen.render();
+      if (type === 'ranking' && screen===launch) launch.refreshLeaders();
       if (!returnFocus?.isConnected || returnFocus === document.body) {
         const place = action && screen.root.querySelector(`[data-action="${action}"]`);
         (place || screen.root.querySelector('.title-pick.selected, .next-run button, .mission-actions button'))?.focus({ preventScroll:true });
@@ -508,12 +509,21 @@ document.addEventListener('pointerdown', event => {
   actions[button.dataset.action]();
   handleEvents(); updateHud();
 });
+// Preserve native links (Ctrl+click, keyboard and middle button). Counting
+// a visit must never wait on, or interfere with, the browser opening it.
+function countProjectVisit(event) {
+  if (event.type==='auxclick' && event.button!==1) return;
+  const link = event.target.closest('a[data-project-link]');
+  if (link) globalRanking.click(link.dataset.projectLink);
+}
+document.addEventListener('click', countProjectVisit);
+document.addEventListener('auxclick', countProjectVisit);
 document.addEventListener('click', event => {
   const button = event.target.closest('button'); if (!button || button.disabled) return;
   if (event.detail && touchActions.delete(button)) return;
   if (button.dataset.lockHint) { toast(button.dataset.lockHint); sound.play('uiMove'); return; }
   if (button.dataset.action !== 'music') sound.init();
-  if (button.dataset.action) actions[button.dataset.action]?.();
+  if (button.dataset.action) actions[button.dataset.action]?.(button.dataset.leader);
   if (button.dataset.skill) game.chooseSkill(button.dataset.skill);
   const refugeAction = refuge.act(button);
   if (refugeAction) { if (refugeAction.changed) { saveMeta(); if (refugeAction.message) toast(refugeAction.message); } showMeta(); }
@@ -556,7 +566,7 @@ document.addEventListener('keydown', event => {
   if (event.target.matches('input, select, textarea') && event.code !== 'Escape') return;
   if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(event.code) && game.active) event.preventDefault();
   if (event.repeat) {
-    if (event.code === 'Enter' && event.target.closest('button')) event.preventDefault();
+    if (event.code === 'Enter' && event.target.closest('button,a[href]')) event.preventDefault();
     return;
   }
   if ((modalType || game.phase === 'menu') && navigateMenu(event,modalType,launch,atlas)) {
@@ -572,7 +582,7 @@ document.addEventListener('keydown', event => {
     const campKeys = !launch.root.hidden && !launch.title ? { KeyC:'contracts', KeyH:'bestiary' } : {};
     const shortcut = { ...campKeys, KeyM: 'atlas', KeyB: 'workshop', KeyL: 'shop', KeyI: 'inventory', KeyR: 'ranking' }[event.code];
     if (shortcut) { event.preventDefault(); actions[shortcut](); return; }
-    if (event.code === 'Enter' && !event.target.closest('button')) { event.preventDefault(); if (launch.root.hidden) atlas.root.querySelector('.mission-actions button')?.click(); else actions.atlas(); return; }
+    if (event.code === 'Enter' && !event.target.closest('button,a[href]')) { event.preventDefault(); if (launch.root.hidden) atlas.root.querySelector('.mission-actions button')?.click(); else actions.atlas(); return; }
     return;
   }
   if (movement[event.code]) keys.add(event.code);
@@ -628,6 +638,7 @@ if (document.readyState === 'complete') (window.requestIdleCallback || (fn => se
 else addEventListener('load', () => (window.requestIdleCallback || (fn => setTimeout(fn, 400)))(warmAudio), { once: true });
 
 try { scene = new ArenaScene($('#scene'), game, { reducedMotion, bossSources, particleSources, heroSource, hordeSources });
+  launch.arena=scene;
   if (!highQuality) scene.setQuality(false);
   scene.use(criarFinaleFX()).use(criarHazardFX(particleSources)).use(criarRiftFX(particleSources)).use(criarPlayerMark(particleSources)).use(criarHitDirection()).use(criarThrowFX(particleSources)).use(criarMasteryFX()).use(criarSigilFX()); game.drainEvents(); updateHud(); }
 catch (error) { fatal = true; console.error(error); modal('error', `<div class="modal-emblem">${icon('CircleHelp')}</div><h2 id="modal-title">A fenda não conseguiu abrir.</h2><p>Este jogo precisa de WebGL 2. Ative a aceleração de hardware e tente um navegador atualizado, como Chrome ou Edge.</p><p class="small-note">Detalhe: ${String(error.message).replace(/[<>&]/g, '')}</p>`, { closable: false }); }

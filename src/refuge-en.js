@@ -1,8 +1,8 @@
 export const REFUGE_EN = {
-  'Regar':'Water', 'Mapa':'Map', 'Personalizar Faísca':'Customize Spark',
+  'Partiu!':"Let's go!", 'Regar':'Water', 'Mapa':'Map', 'Personalizar Faísca':'Customize Spark',
   'Refúgio de Faísca': "Spark's refuge",
   'Brincar com Faísca': 'Play with Spark',
-  'Clique no Faísca: passarinhos, livro ou soneca': 'Click Spark: birds, a book or a nap',
+  'Toque para chamar o passarinho, ler, cochilar ou comemorar': 'Tap to call a bird, read, nap or celebrate',
   'Abrir build permanente': 'Open permanent build',
   'O ÚLTIMO REFÚGIO': 'THE LAST REFUGE',
   'Menu do refúgio': 'Refuge menu',

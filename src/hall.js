@@ -29,8 +29,7 @@ async function editProfile(slot, client) {
     const values = Object.fromEntries(['name','tagline','url'].map(key=>[key, form.elements.namedItem(key).value.trim()]));
     button.disabled = true;
     try {
-      await client.request('profile/update',{...values,turnstileToken:challenge.token});
-      Object.assign(client.profile,values);
+      await client.updateProfile(values,challenge.token);
       setText(status,'Perfil atualizado.');
     } catch (error) { setText(status,errorMessage(error)); }
     finally {
@@ -44,7 +43,7 @@ async function editProfile(slot, client) {
   });
 }
 
-export function mountBoard(root, client, records) {
+export function mountBoard(root, client, records, playerId) {
   const get = selector => root.querySelector(selector);
   let scope = client.config?.available === false ? 'local' : 'global';
   setHTML(root, hallFrame(scope));
@@ -92,7 +91,7 @@ export function mountBoard(root, client, records) {
     showEntry();
   }
 
-  async function load(page=0, pickLast=false, moveFocus=false) {
+  async function load(page=0, pickLast=false, moveFocus=false, target=null) {
     const turn = ++request;
     const valid = () => turn === request && root.isConnected;
     hideDetail();
@@ -124,7 +123,13 @@ export function mountBoard(root, client, records) {
         rows = profile.runs.filter(row=>row.report?.kind === 'campaign');
       }
       if (pickLast) selected=Math.max(0,rows.length-1);
+      const index=target ? rows.findIndex(r=>r.playerId===target) : -1;
+      if (index>=0) selected=index;
       setStatus(rows.length?'ready':'empty');
+      if (index>=0) {
+        if (isCompact()) { showDetail(); focus(get('[data-board-list]')); }
+        else focusList();
+      }
     } catch {
       if (!valid()) return;
       setStatus('failed');
@@ -219,8 +224,7 @@ export function mountBoard(root, client, records) {
         drawPage();
         if (slot.isConnected) {showEntry(); focus(get('[data-score-open]'));}
       });
-    } else if (data.projectLink) client.click(data.projectLink);
-    else if (data.reportPlayer) {
+    } else if (data.reportPlayer) {
       const area = b.closest('.hall-actions');
       let feedback = area.querySelector('[role=status]');
       if (!feedback) {
@@ -263,7 +267,7 @@ export function mountBoard(root, client, records) {
         if (rows[selected+dir]) select(selected+dir);
         else turnPage(dir);
       } else if (['PageUp','PageDown','ArrowLeft','ArrowRight'].includes(key)) turnPage(key==='ArrowLeft'||key==='PageUp'?-1:1);
-      else if (key==='Enter' && !isCompact()) focus(get('[data-score-open], [data-entry-back]'));
+      else if (key==='Enter' && !isCompact()) focus(get('.project-featured, [data-score-open], [data-entry-back]'));
       else return;
     } else return;
     event.preventDefault();
@@ -287,7 +291,7 @@ export function mountBoard(root, client, records) {
   observer.observe(list);
   observer.observe(root);
   focusList();
-  load();
+  load(0,false,false,playerId);
   return () => {
     request++;
     observer.disconnect();

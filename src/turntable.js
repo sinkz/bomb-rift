@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 
-// Both the fitting room and the bestiary use this canvas. The cached WebGL
+// The camp, fitting room and bestiary use this canvas. The cached WebGL
 // context follows the visible model while lights and cameras stay independent.
 const renderers = new WeakMap();
 
@@ -27,7 +27,7 @@ export class Turntable {
     const camera=this.camera=new THREE.OrthographicCamera(-1,1,1,-1,.01,12);
     camera.position.set(0,2.05,5);
     camera.lookAt(0,.858,0);
-    const key=new THREE.DirectionalLight(0xfff1d8,2.53);
+    const key=this.key=new THREE.DirectionalLight(0xfff1d8,2.53);
     key.position.set(-3,4,4);
     const rim=this.rim=new THREE.DirectionalLight(0xb5fdff,4.5);
     rim.position.set(2.5,1.3,-2.5);

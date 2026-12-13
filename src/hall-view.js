@@ -67,12 +67,13 @@ export function entryMarkup(row, index, active, scope, offset) {
   const position = offset + index + 1;
   const name = scope === 'global' ? `<b translate="no">${esc(row.name)}</b>` :
     `<b>${scope === 'profile' ? (row.published ? 'Publicada' : 'Publicar ficha') : (row.victory ? 'Vitória' : 'Expedição')}</b>`;
+  const link = scope === 'global' ? projectMarkup(row.link, 'shortcut', row.name) : '';
   return `<li><button class="hall-row" data-entry="${index}" aria-pressed="${active}" data-place="${position}" tabindex="${active?0:-1}">
     <span class="hall-place">${position<=3 && scope!=='profile' ? `<span class="hall-pos">${position}</span>` : ''}${placeMarkup(position,scope,row)}</span>
     <span class="hall-runner">${name}<small>${scope === 'global' ? level(row) : date(row.date)}</small></span>
     <span class="hall-round">${two(Number(row.stage))}</span>
-    <strong>${n(row.score)}</strong>${glyph('right')}
-  </button></li>`;
+    <strong>${n(row.score)}</strong>${link ? '' : glyph('right')}
+  </button>${link}</li>`;
 }
 
 export function noticeMarkup(status, scope, stage) {
@@ -92,13 +93,22 @@ export function noticeMarkup(status, scope, stage) {
      <h3>${title}</h3><p>${text}</p><div>${actions}</div></div>`;
 }
 
-export function projectMarkup(link) {
+export function projectMarkup(link, variant = 'featured', name = '') {
   if (!link) return '';
   let url;
   try { url = new URL(link.url); } catch { return ''; }
   if (url.protocol !== 'https:' || url.username || url.password) return '';
-  return `<a href="${esc(url.href)}" target="_blank" rel="noopener noreferrer nofollow ugc" data-project-link="${esc(link.id)}">
-    ${glyph('arrow')}<b translate="no">${esc(url.hostname)}</b><small>${n(link.clicks)} ${t('cliques de saída')}</small></a>`;
+  const host = `<b translate="no">${esc(url.hostname)}</b>`;
+  const label = [t('Visitar projeto'), name, url.hostname];
+  let content = variant === 'podium' ? host : '';
+  if (variant === 'featured') {
+    const total = link.clicks >= 100000 ? formatNumber(link.clicks,{notation:'compact',maximumFractionDigits:1}) : n(link.clicks);
+    content = `<span>${t('Visitar projeto')}${host}</span><small>${total} ${t('cliques de saída')}</small>`;
+    label.push(n(link.clicks)+' '+t('cliques de saída'));
+  }
+  const description = esc([...label,t('Abre em outra aba')].filter(Boolean).join(' · '));
+  return `<a class="project-${variant}" href="${esc(url.href)}" target="_blank" translate="no" rel="noopener noreferrer nofollow ugc"
+    data-project-link="${esc(link.id)}" aria-label="${description}" title="${description}">${content}${glyph('arrow')}</a>`;
 }
 const stat = (icon,label,value) => `<div>${pixelIcon(icon)}<span>${label}</span><b>${value}</b></div>`;
 export function detailMarkup(row, scope, index) {
@@ -108,17 +118,18 @@ export function detailMarkup(row, scope, index) {
   const title = isPublic ? `<span translate="no">${esc(row.name)}</span><small translate="no">#${esc(row.playerId.slice(0,4))}</small>` :
     `${row.victory ? 'Campanha concluída' : 'Expedição'} <small>${date(row.date)}</small>`;
   const player = isPublic && (row.tagline || row.link) ? `<section class="hall-spotlight">
-    ${row.tagline ? `<p translate="no">${esc(row.tagline)}</p>` : ''}${projectMarkup(row.link)}</section>` : '';
+    ${projectMarkup(row.link, 'featured', row.name)}${row.tagline ? `<p translate="no">${esc(row.tagline)}</p>` : ''}</section>` : '';
   return `<article class="hall-card" style="--world-color:${world.color}">
     <div class="hall-summary">
       <div class="hall-illustration" aria-hidden="true">${featured?'<i class="hall-celebration"></i>': sheet('guardian-art',stage.worldIndex)}</div>
-      <div class="hall-id">
+      <div class="hall-id"${isPublic && [...row.name].length>13 ? ' data-long-name' : ''}>
         <span class="hall-kicker">${isPublic ? `#${Number(row.position)} · ${row.victory?'Vitória':'Expedição'}` : scope === 'profile' ? (row.published ? 'Publicada' : 'Não publicada') : 'Neste navegador'}</span>
         <h3>${title}</h3>
         <strong>${n(row.score)} <small>PTS</small></strong>
       </div>
     </div>
     <div class="hall-scroll" tabindex="0" aria-label="Detalhes">
+      ${player}
       <div class="hall-destination"><span>Fase ${two(Number(row.stage))}</span> <b>${world.name}</b> · ${level(row)}</div>
       <div class="hall-feats">
         ${stat('Skull','Abates',n(row.kills ?? (metrics.normalKills || 0) + (metrics.miniKills || 0)))}
@@ -128,7 +139,6 @@ export function detailMarkup(row, scope, index) {
         ${stat('Heart','Dano recebido',n(metrics.damageTaken))}
         ${stat('Sparkles','Maior combo',n(metrics.maxCombo))}
       </div>
-      ${player}
       <p class="hall-small">${world.boss} · ${stage.name}${isPublic ? ' · '+date(row.date) : ''}</p>
     </div>
     <div class="hall-actions">

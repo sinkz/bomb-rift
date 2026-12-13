@@ -1,5 +1,6 @@
 // Run with Vite at /tests/fixtures/menus.html. Keep writes and example scores in this page only.
 import { sampleBoard } from './expeditions.js';
+import { CRESTS } from '../../src/crests.js';
 import { scoreReport } from '../../shared/scoring.js';
 import { GlobalRanking } from '../../src/global-ranking.js';
 
@@ -8,8 +9,13 @@ const board = sampleBoard();
 const me = { name:'Faísca', tagline:'', url:'', id:'me-fixture',
   runs:board.slice(3,13).map((row,i)=>({...row,id:'own-'+i,playerId:'me-fixture',published:i%3===1})) };
 
+const ice=CRESTS.at(-1);
+const kit={core:'twin-core',boots:'bastion-boots',charm:'guardian-charm'};
+const visual=params.get('visual')==='ice' ? {
+  gear:Object.values(kit), loadout:kit, outfits:['rose'], outfit:'rose', bestStage:ice.stage, crest:ice.id,
+} : {};
 const storage = new Map([
-  ['bomb-rift-v1',JSON.stringify({legacyXp:328,shards:460,scrap:92,cores:13})],
+  ['bomb-rift-v1',JSON.stringify({legacyXp:328,shards:460,scrap:92,cores:13,...visual})],
   ['bomb-rift-language',params.get('lang')==='en' ? 'en' : 'pt-BR'],
   ['bomb-rift-ranking-v2',JSON.stringify(me.runs)],
 ]);
@@ -52,6 +58,13 @@ GlobalRanking.prototype.request = async function (path,body) {
     if (params.has('offline')) throw new Error('ranking_unavailable');
     const stage=Number(searchParams.get('stage')), start=20*Number(searchParams.get('page'));
     const matches=params.has('empty') ? [] : board.filter(row=>!stage || row.stage===stage);
+    const preview=searchParams.has('preview');
+    if (preview) {
+      const rows=matches.slice(0,5).map(({playerId,name,score,link},i)=>({
+        playerId,name,score,position:i+1,link:link && {id:link.id,url:link.url},
+      }));
+      return {rows,hasMore:false};
+    }
     return {rows:matches.slice(start,start+20).map((row,i)=>({...row,position:start+i+1})),hasMore:start+20<matches.length};
   }
   return {ok:true};
@@ -59,5 +72,9 @@ GlobalRanking.prototype.request = async function (path,body) {
 
 await import('../../src/main.js');
 const { actions }=window.bombRiftDev;
-actions.refuge();
-if (params.get('menu')!=='refuge') actions.ranking();
+if (params.get('menu')!=='title') {
+  actions.refuge();
+  if (params.get('menu')!=='refuge') actions.ranking();
+  const pose=params.get('pose');
+  if (['water','birds','sleep','read','cheer'].includes(pose)) window.bombRiftDev.launch.life.invite(pose);
+}

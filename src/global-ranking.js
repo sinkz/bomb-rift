@@ -1,6 +1,6 @@
 export class RankingError extends Error { constructor(code) { super(code); this.code=code; } }
 export class GlobalRanking {
-  constructor() { this.current=null; this.rows=[]; this.config=null; this.profile=null; this.profilePromise=null; this.pending=new Map(); }
+  constructor() { this.current=null; this.rows=[]; this.config=null; this.profile=null; this.profilePromise=null; this.podium=null; }
   async request(path, body) {
     if (globalThis.location?.protocol === 'file:') throw new RankingError('ranking_unavailable');
     const controller=new AbortController(), timer=setTimeout(()=>controller.abort(),12000);
@@ -42,11 +42,40 @@ export class GlobalRanking {
     row.global.status='published';
     // The profile can publish the same run while its end screen is behind the hall.
     if (this.current?.id === saved.id && this.current.publication) this.current.publication.status='published';
+    this.podium=null;
     this.profile={...this.profile,...values};
     return response;
   }
+  async updateProfile(values,turnstileToken) {
+    await this.request('profile/update',{...values,turnstileToken});
+    Object.assign(this.profile,values);
+    this.podium=null;
+  }
+  rememberLeaders(rows) {
+    this.podium={rows:rows.slice(0,5),expires:Date.now()+30000};
+    return this.podium.rows;
+  }
+  async topFive() {
+    if (!this.config?.available) return [];
+    if (this.podium?.expires>Date.now()) return this.podium.rows;
+    if (this.podium?.pending) return this.podium.pending;
+    // Reuse the request across title → refuge, ignoring a late preview if the full hall has loaded.
+    const loading=this.podium={};
+    loading.pending=this.request('leaderboard?stage=0&page=0&preview=1')
+      .then(data=>this.podium===loading ? this.rememberLeaders(data.rows) : this.podium?.rows || [])
+      .catch(()=>{
+        if (this.podium===loading) this.podium=null;
+        return this.podium?.rows || [];
+      });
+    return loading.pending;
+  }
   async leaderboard(stage=0,page=0) {
-    const data=await this.request(`leaderboard?stage=${stage}&page=${page}`); if(!stage&&!page)this.rows=data.rows;return data;
+    const data=await this.request(`leaderboard?stage=${stage}&page=${page}`);
+    if (!stage&&!page) {
+      this.rows=data.rows;
+      this.rememberLeaders(data.rows);
+    }
+    return data;
   }
   async init() { try { this.config=await this.request('config'); } catch { this.config={available:false}; } return this.config; }
   click(linkId) {

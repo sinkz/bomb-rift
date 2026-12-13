@@ -1,4 +1,7 @@
 export const RANKING_EN = {
+  'Visitar projeto':'Visit project', 'Abre em outra aba':'Opens in a new tab',
+  'Ver ranking':'View rankings', 'Ver Top 5':'Show Top 5', 'Recolher Top 5':'Hide Top 5',
+  'Ver ficha':'View run', 'Top 5 global':'Global Top 5',
   'Temporada das expedições · Beta':'Expedition season · Beta',
   'Cliques no seu projeto não alteram sua posição.':'Project clicks do not affect your rank.',
   'Aqui ficam os seus dez melhores resultados locais.':'Your ten best local scores are saved here.',

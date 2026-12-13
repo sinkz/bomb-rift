@@ -48,22 +48,29 @@
 @keyframes campfire { 0%,45%,76%,100% { opacity:.7 } 23%,56%,87% { opacity:1; scale:1.28 } }
 
 #hero {
-  position:absolute; left:60%; top:59%; width:clamp(88px,min(11.6vw,17.5dvh),192px); aspect-ratio:1;
+  position:absolute; left:60%; top:59%; width:clamp(88px,min(12.2vw,18.4dvh),203px); aspect-ratio:1;
   transform:translate(-50%,-84.375%); z-index:1;
 }
-#hero-sprite { width:100%;height:100%;background:url('./assets/optimized/faisca-sprites.webp') 0 100% / 400% 200%; position:relative;filter:drop-shadow(0 2px 0 #171324); }
-#hero.sprite-ready #hero-sprite { background-image:none; }
-.hero-walk-canvas { width:100%;height:100%;image-rendering:pixelated; }
-.hero-shadow { position:absolute; top:84.375%; left:50%; width:46%; height:7%; transform:translate(-50%,-50%); background:#111425a6; border-radius:50%; }
-#hero[data-pose=sleep] .hero-shadow { width:72%; height:6%; }
-#hub #hero-interact { position:absolute; inset:12% 16% 9%; padding:0; border-radius:30%; }
+/* Align the projected boot soles with the ground point at 84.375%.
+   Leave room beyond the hit target for the antenna, bird and water. */
+#hero-sprite {
+  position:absolute; left:-54%; width:208%; top:-23.6%; height:134%; pointer-events:none;
+  image-rendering:auto; filter:drop-shadow(0 2px 2px #0a081b75);
+}
+#hero-sprite canvas {display:block; width:100%; height:100%; image-rendering:auto}
+#hero-sprite .spark-portrait {position:absolute; width:40%; left:30%; bottom:21%; height:auto}
+.hero-shadow { position:absolute; top:84.375%; left:50%; width:62%; height:19%; transform:translate(-50%,-50%);
+  background:radial-gradient(ellipse,#110919ec 6%,#100f22a3 43%,#0d132108 71%); border-radius:50%; pointer-events:none }
+#hero[data-pose=sleep] .hero-shadow { width:77%; height:26%; }
+#hub #hero-interact { position:absolute; inset:4% 15% 11%; padding:0; border-radius:30%; }
 #hero-thought {
-  display:block; width:max-content; max-width:min(230px,29vw); padding:9px 14px; position:absolute; bottom:94%; left:50%; transform:translateX(-50%);
+  display:block; width:max-content; max-width:min(230px,29vw); padding:9px 14px; position:absolute; bottom:106%; left:50%; transform:translateX(-50%);
   color:#221830; background:#fff1c7; border:2px solid #2e1a37; border-radius:9px; box-shadow:0 3px #16132986,inset 0 -3px #f3c68c;
   font:800 clamp(13px,1.05vw,17px)/1.2 Barlow,sans-serif; text-align:center; pointer-events:none;
 }
 #hero-thought::after { content:""; position:absolute; bottom:-8px; left:45%; width:12px; height:12px; transform:skew(-16deg) rotate(45deg); background:#ffedc0; border:solid #2e1a37; border-width:0 2px 2px 0; }
 #hero:hover #hero-thought { background:#fffbe3; }
+#hero[data-pose=cheer] #hero-thought {bottom:126%}
 #hub .haven-sr {position:absolute; width:1px; height:1px; clip-path:inset(50%); overflow:hidden;white-space:nowrap}
 
 #hub button { -webkit-tap-highlight-color:transparent; transition:color .14s,background-color .14s,box-shadow .14s; }
@@ -109,6 +116,7 @@
   width:clamp(62px,5.4vw,90px); aspect-ratio:1; position:relative; display:block; background:radial-gradient(ellipse at 50% 100%,#ff972dba,#582848 70%);
   border:2px solid #ffd382; box-shadow:0 0 0 3px #0a0d24,inset 0 0 0 2px #321829; border-radius:50%;
 }
+.haven-portrait canvas {position:absolute; width:128%; height:128%; left:-14%; bottom:1%; pointer-events:none}
 .haven-portrait img { width:121%; height:121%; position:absolute; left:-11%; bottom:0; }
 .haven-id { display:grid; gap:6px; width:clamp(174px,14.3vw,260px); }
 .haven-id>span:not(.haven-xp) { display:flex; align-items:center; justify-content:space-between; gap:6px; }
@@ -205,7 +213,7 @@
   #hub #water {left:32%;top:64%}
   .haven-sign img {width:30px}
   #hero {width:clamp(85px,min(26vw,13.5dvh),160px)}
-  #hero-thought {max-width:34vw;font-size:14px;bottom:89%;padding:7px 11px}
+  #hero-thought {max-width:34vw;font-size:14px;bottom:105%;padding:7px 11px}
   .haven-deck {flex-direction:column; align-items:stretch;gap:16px; bottom:max(16px,env(safe-area-inset-bottom))}
   .haven-dock {order:2;max-width:none}
   #hub .haven-dock button {min-height:clamp(72px,10dvh,116px);font-size:clamp(14px,3vw,22px);padding-block:5px 9px}
@@ -306,7 +314,8 @@
   #hub .haven-sign {padding:3px 9px;gap:4px;min-height:39px;font-size:16px}
   .haven-sign img {width:24px}
   #hero {width:clamp(70px,20dvh,94px)}
-  #hero-thought {font-size:12px; padding:5px 9px; max-width:23vw; bottom:88%}
+  #hero-thought {font-size:12px; padding:5px 9px; max-width:23vw; bottom:104%;left:calc(50% - 44% * var(--walk,1))}
+  #hero-thought::after {left:calc(44% + 26% * var(--walk,1))}
   .haven-deck {bottom:max(8px,env(safe-area-inset-bottom)); gap:18px}
   .haven-dock {flex-basis:59%}
   #hub .haven-dock button {min-height:63px; padding:4px 0 7px; font-size:14px}

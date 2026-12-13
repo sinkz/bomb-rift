@@ -78,10 +78,22 @@ export function navigateMenu(event, modal, launch, atlas) {
   } else if (modal === 'meta' && target.matches('[data-inspect][aria-pressed=true]') && activate) {
     document.querySelector('[data-invest]:enabled')?.focus();
   } else if (modal) return false;
-  else if (!launch.root.hidden && launch.title) {
+  else if (!launch.root.hidden && target.closest('.leaders') && (dx || dy)) {
+    const board = target.closest('.leaders');
+    const choices = board.querySelectorAll('button,a');
+    const next = nearest(target,dx,dy,choices);
+    if (next) next.focus({preventScroll:true});
+    else if (dx<0 || dy>0) {
+      launch.root.querySelector('.title-pick.selected,.next-run button')?.focus({preventScroll:true});
+    } else if (target.matches('.leaders-open')) target.click();
+  } else if (!launch.root.hidden && launch.title) {
     const selected = launch.root.querySelector('.title-pick.selected');
+    const leaders = launch.root.querySelector('.leaders');
     if (dy) focusNext(launch.root.querySelectorAll('.title-pick'),selected,dy);
-    else if (activate && target.matches('.title-pick')) selected.click();
+    else if (dx>0 && leaders && target.matches('.title-pick')) {
+      const toggle=leaders.querySelector('.leaders-open');
+      (toggle.getClientRects().length ? toggle : leaders.querySelector('[data-leader]')).focus({preventScroll:true});
+    } else if (activate && target.matches('.title-pick')) selected.click();
     else return false;
   } else if (!launch.root.hidden && (dx || dy)) {
     const origin = target.closest('#hub button');

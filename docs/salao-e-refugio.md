@@ -4,6 +4,9 @@
 
 Com `npm run dev`, abra uma das páginas abaixo. Elas usam o código do jogo com 43 jogadores fictícios e a fórmula real de pontuação. O armazenamento do teste existe só na aba. Ao recarregar, o perfil, as publicações e o progresso do teste voltam ao estado inicial.
 
+- [Tela inicial com o Top 5](http://127.0.0.1:5173/tests/fixtures/menus.html?menu=title)
+- [Refúgio com tintura rosa, coroa de gelo e pássaro](http://127.0.0.1:5173/tests/fixtures/menus.html?menu=refuge&visual=ice&pose=birds)
+- [Jardim e regador](http://127.0.0.1:5173/tests/fixtures/menus.html?menu=refuge&pose=water)
 - [Ranking cheio](http://127.0.0.1:5173/tests/fixtures/menus.html)
 - [Refúgio com recompensas disponíveis](http://127.0.0.1:5173/tests/fixtures/menus.html?menu=refuge)
 - [Ranking em inglês](http://127.0.0.1:5173/tests/fixtures/menus.html?lang=en)
@@ -14,6 +17,12 @@ Com `npm run dev`, abra uma das páginas abaixo. Elas usam o código do jogo com
 
 | Tela | Comando | O que acontece |
 | --- | --- | --- |
+| Início ou Refúgio | Nome no Top 5 | Abre a ficha do jogador no Salão das Faíscas |
+| Início ou Refúgio | Domínio com seta ↗ | Abre o projeto em outra aba |
+| Início ou Refúgio | Troféu do Top 5 | Abre a lista nas telas compactas. A seta do cabeçalho recolhe o painel |
+| Início | → em uma opção do menu | Leva o foco para o Top 5 quando há resultados |
+| Refúgio | Toque em Faísca | Alterna entre o passarinho, o livro, o cochilo e a comemoração |
+| Refúgio | Regar flores | Leva Faísca ao canteiro |
 | Refúgio | Setas ou W, A, S, D | Move o foco entre as estações da cena |
 | Refúgio | M ou portal | Abre o atlas para explorar, treinar ou escolher dificuldade |
 | Refúgio | Botão de expedição | Joga a próxima fase na dificuldade indicada |
@@ -22,11 +31,20 @@ Com `npm run dev`, abra uma das páginas abaixo. Elas usam o código do jogo com
 | Ranking | ↑ e ↓ na lista | Seleciona a expedição anterior ou seguinte |
 | Ranking | ← e →, Page Up ou Page Down | Muda de página na lista |
 | Ranking | Home e End | Vai para o primeiro ou último registro da página |
-| Ranking | Enter | Abre a ficha em uma tela estreita ou leva o foco à pontuação no computador |
+| Ranking | Enter | Abre a ficha em uma tela estreita. No computador, leva o foco ao projeto ou à pontuação |
+| Ranking | Seta ↗ ao lado dos pontos | Abre o projeto do jogador em outra aba, se houver link |
 | Ficha | Ver pontuação | Abre os critérios da fase escolhida. Selecione um critério para ver a fórmula |
 | Menus | Esc | Volta uma etapa. Durante a confirmação de uma denúncia, cancela o envio |
 
 O ranking global continua recebendo até 20 jogadores por consulta. Cada tela exibe 1, 2, 4, 5 ou 10 linhas conforme o espaço vertical. A rotação do celular muda a quantidade de linhas e mantém a seleção. Um perfil pode publicar uma expedição salva. Ao voltar para a tela de resultado da mesma partida, o estado de publicação acompanha a mudança.
+
+Na tela inicial e no Refúgio, o Top 5 usa a classificação global. O nome identifica o jogador pelo ID mesmo se a posição mudar entre as consultas. Em telas estreitas, o troféu abre os cinco nomes. Se houver espaço, o primeiro colocado e seu domínio já aparecem ao lado do troféu. Com a temporada vazia ou o serviço indisponível, o painel fica oculto.
+
+A consulta `GET /api/leaderboard?stage=0&page=0&preview=1` lê até cinco perfis públicos. A prévia deixa de fora relatórios de campanha e estatísticas de cliques. As duas telas compartilham o resultado por até 30 segundos. Publicar uma partida ou editar um perfil invalida a prévia. Os cliques de saída usam a mesma métrica do salão.
+
+## Faísca no Refúgio
+
+A cena usa outra instância do `spark.glb` do combate, com o mesmo sistema de roupas, peças e troféus. As poses do jardim são aplicadas sobre as animações originais. O retrato é capturado ao trocar de visual. Refúgio, provador e bestiário compartilham uma única prévia WebGL. A opção de movimento reduzido mantém cada ação em uma pose estática.
 
 O código preserva as regras de pontuação, a ordenação do servidor, as chaves de salvamento, o banco D1 e a câmera de combate. A página de teste simula as chamadas de rede e fica fora das compilações do jogo.
 

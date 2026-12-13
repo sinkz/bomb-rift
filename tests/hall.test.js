@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sampleBoard, sampleExpedition } from './fixtures/expeditions.js';
 import { GlobalRanking } from '../src/global-ranking.js';
+import { leadersMarkup } from '../src/podium.js';
 import { setLocale, t } from '../src/i18n.js';
 import { hallFrame, entryMarkup, detailMarkup, ledgerMarkup, stageMarkup, tailMarkup, projectMarkup, pageSize, noticeMarkup } from '../src/hall-view.js';
 
@@ -27,15 +28,18 @@ test('screen-sized pages traverse every server batch once, including short and r
   }
 });
 
-test('only the selected entry contains feats, project links and the score sheet', () => {
+test('global rows link to the project separately from the detailed score sheet', () => {
   const row={...sampleExpedition(2,18),position:1};
   const line=entryMarkup(row,0,true,'global',0);
   assert.match(line,/part-medal-first/);
-  assert.doesNotMatch(line,/hall-feats|data-reason|hall-spotlight|data-project-link|<details/);
+  assert.doesNotMatch(line,/hall-feats|data-reason|hall-spotlight|<details/);
+  assert.match(line,/<\/button><a class="project-shortcut"[\s\S]+data-project-link/);
+  assert.doesNotMatch(entryMarkup({...row, link:null},0,true,'global',0),/data-project-link/);
   const card=detailMarkup(row,'global',0);
   assert.match(card,/hall-celebration/);
   assert.match(card,/data-score-open/);
   assert.match(card,/data-project-link/);
+  assert.ok(card.indexOf('project-featured')<card.indexOf('hall-feats'));
   assert.match(card,/data-report-player/);
   assert.doesNotMatch(card,/data-ledger-body/);
   const other=detailMarkup({...row,position:4},'global',3);
@@ -106,4 +110,85 @@ test('new refuge and leaderboard controls use the selected language', () => {
   ]) assert.equal(t(source),target);
   setLocale('pt-BR');
   assert.equal(t('Personalizar Faísca'),'Personalizar Faísca');
+});
+
+test('the Top 5 keeps player cards separate from safe project links in both languages',()=>{
+  const rows=sampleBoard();
+  rows[0].name='Piloto & "Lua" <script>';
+  rows[1].link={id:'bad',url:'http://example.org'};
+  rows[2].link=null;
+  rows[3].link={id:'bad',url:'javascript:alert(1)'};
+  rows[4].link={id:'safe',url:'https://example.org/news?a=1&b=2'};
+  assert.equal(leadersMarkup([]),'');
+  for (const locale of ['pt-BR','en']) {
+    setLocale(locale);
+    const html=leadersMarkup(rows);
+    assert.equal(html.match(/data-leader=/g).length,5);
+    assert.equal(html.match(/data-project-link=/g).length,2);
+    assert.ok(html.includes('Piloto &amp; &quot;Lua&quot; &lt;script&gt;'));
+    assert.match(html,/<\/button>\s*<a class="project-podium" href="https:\/\/example\.org\/news\?a=1&amp;b=2"/);
+    assert.ok(html.includes(locale==='en' ? 'Visit project' : 'Visitar projeto'));
+    assert.doesNotMatch(html,/javascript:|<script>|data-project-link="bad"|data-leader="undefined"/);
+    assert.ok(!html.includes(rows[5].playerId));
+  }
+  setLocale('pt-BR');
+});
+
+test('the title and camp share one preview and a late response cannot replace a newer full ranking',async()=>{
+  const client=new GlobalRanking(), rows=sampleBoard(), calls=[];
+  const preview=Promise.withResolvers();
+  client.request=path=>{
+    calls.push(path);
+    return path.endsWith('preview=1') ? preview.promise : Promise.resolve({rows});
+  };
+  assert.deepEqual(await client.topFive(),[]);
+  assert.deepEqual(calls,[]);
+  client.config={available:true};
+  const title=client.topFive(), camp=client.topFive();
+  assert.equal(calls.length,1);
+  await client.leaderboard();
+  preview.resolve({rows:[]});
+  assert.deepEqual(await title,rows.slice(0,5));
+  assert.deepEqual(await camp,rows.slice(0,5));
+  await client.leaderboard(2,0);
+  await client.leaderboard(0,1);
+  assert.deepEqual(await client.topFive(),rows.slice(0,5));
+  assert.equal(calls.length,4);
+});
+
+test('previews expire, retry offline failures and refresh only after successful edits',async()=>{
+  const client=new GlobalRanking();
+  client.profile={name:'Pilot'};
+  client.config={available:true};
+  let reads=0, fail=true;
+  client.request=async path=>{
+    if (path==='profile/update') {
+      if (fail) throw new Error('invalid_url');
+      return {saved:true};
+    }
+    if (++reads===1) throw new Error('unavailable');
+    return {rows:[{name:client.profile.name}]};
+  };
+  assert.deepEqual(await client.topFive(),[]);
+  assert.deepEqual(await client.topFive(),[{name:'Pilot'}]);
+  await assert.rejects(()=>client.updateProfile({name:'Edited'}));
+  assert.deepEqual(await client.topFive(),[{name:'Pilot'}]);
+  assert.equal(reads,2);
+  fail=false;
+  await client.updateProfile({name:'Edited'});
+  assert.deepEqual(await client.topFive(),[{name:'Edited'}]);
+  assert.equal(reads,3);
+  client.podium.expires=Date.now()-1;
+  await client.topFive();
+  assert.equal(reads,4);
+});
+
+test('long names retain their full text and frequent links keep the exact click total in the accessible label',()=>{
+  const row={...sampleExpedition(2),name:'M'.repeat(24),position:1};
+  row.link.clicks=12345678;
+  const markup=detailMarkup(row,'global',0);
+  assert.ok(markup.includes('data-long-name'));
+  assert.ok(markup.includes(row.name));
+  assert.match(markup,/aria-label="Visitar projeto · M{24} · example\.org · 12\.345\.678 cliques de saída/);
+  assert.doesNotMatch(projectMarkup(row.link,'shortcut',row.name),/cliques de saída/);
 });

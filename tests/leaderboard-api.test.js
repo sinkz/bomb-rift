@@ -110,3 +110,49 @@ test('each player keeps one best entry and link changes do not inherit analytics
   const board=(await a.call('leaderboard')).body;assert.equal(board.rows.length,1);assert.equal(board.rows[0].link.url,'https://another.example/');assert.equal(board.rows[0].link.clicks,0);
   await a.call('profile/update',{name:'Maker',tagline:'',url:''},p.cookie);assert.equal((await a.call('leaderboard')).body.rows[0].link,null);
 });
+
+test('the public preview mirrors exactly the first five eligible players without run data or analytics',async()=>{
+  const api=setup();
+  for(let i=0;i<8;i++) {
+    const p=await profile(api), f=await finish(api,p);
+    const response=await api.call('runs/publish',{id:f.id,name:'Pilot '+i,tagline:'A new season',url:'https://example.org/p'+i},p.cookie);
+    assert.equal(response.status,200);
+  }
+  const db=api.DB.db;
+  const original=(await api.call('leaderboard')).body.rows;
+  db.prepare('UPDATE profiles SET hidden=1 WHERE id=?').run(original[0].playerId);
+  db.prepare('UPDATE runs SET hidden=1 WHERE id=?').run(original[1].id);
+  db.prepare('UPDATE promotion_links SET hidden=1 WHERE id=?').run(original[2].link.id);
+  const full=(await api.call('leaderboard')).body.rows;
+  const preview=await api.call('leaderboard?preview=1');
+  assert.equal(preview.status,200);
+  assert.equal(full.length,6);
+  assert.equal(preview.body.rows.length,5);
+  assert.equal(preview.body.rows[0].link,null);
+  assert.deepEqual(preview.body.rows,full.slice(0,5).map(({playerId,name,score,position,link})=>({
+    playerId,name,score,position,link:link ? {id:link.id,url:link.url} : null,
+  })));
+});
+
+test('the preview and full response use independent cache entries and both expire on publish and profile edits',async t=>{
+  const saved=globalThis.caches, store=new Map();
+  t.after(()=>{if (saved) globalThis.caches=saved;else delete globalThis.caches;});
+  globalThis.caches={default:{
+    match:key=>store.get(key.url)?.clone(),
+    put:(key,value)=>store.set(key.url,value),
+    delete:key=>store.delete(key.url),
+  }};
+  const a=setup(), p=await profile(a), f=await finish(a,p);
+  const preview=async()=>(await a.call('leaderboard?stage=0&page=0&preview=1')).body.rows[0];
+  const full=async()=>(await a.call('leaderboard')).body.rows[0];
+  assert.equal(await preview(),undefined);
+  assert.equal(await full(),undefined);
+  assert.equal(store.size,2);
+  const entry={id:f.id,name:'Spark',url:'https://example.org/game'};
+  assert.equal((await a.call('runs/publish',entry,p.cookie)).status,200);
+  assert.equal((await preview()).link.url,entry.url);
+  assert.ok((await full()).report);
+  assert.equal((await a.call('profile/update',{name:'Nova',tagline:'',url:''},p.cookie)).status,200);
+  assert.equal((await preview()).name,'Nova');
+  assert.equal((await full()).link,null);
+});

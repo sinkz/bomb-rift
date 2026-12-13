@@ -8,6 +8,18 @@ const json = (data, status = 200, headers = {}) => new Response(JSON.stringify(d
 const stmt = (db, sql, ...args) => db.prepare(sql).bind(...args);
 const first = (db, sql, ...args) => stmt(db,sql,...args).first();
 const all = async (db, sql, ...args) => (await stmt(db,sql,...args).all()).results;
+const boardKey = (origin,stage=0,page=0,preview=false) =>
+  new Request(origin+`/api/leaderboard?stage=${stage}&page=${page}&season=${SEASON}${preview?'&preview=1':''}`);
+function refreshBoard(context,origin,stage) {
+  const cache=globalThis.caches?.default;
+  if(!cache) return;
+  const keys=[boardKey(origin,0,0,true)];
+  for(const target of new Set([0,stage])) {
+    if(target==null) continue;
+    for(let page=0;page<5;page++) keys.push(boardKey(origin,target,page));
+  }
+  context.waitUntil(Promise.all(keys.map(key=>cache.delete(key))));
+}
 const publicRun = row => ({ id:row.id, stage:row.stage, score:row.score, victory:!!row.victory, seconds:row.seconds, date:row.finished_at, published:!!row.published, report:JSON.parse(row.data), breakdown:JSON.parse(row.breakdown) });
 
 async function body(request) {
@@ -59,16 +71,24 @@ export async function onRequest(context) {
     if(request.method==='GET' && route==='/api/leaderboard') {
       const stage=Number(url.searchParams.get('stage')||0), page=Number(url.searchParams.get('page')||0);
       if(!Number.isInteger(stage)||stage<0||stage>10000||!Number.isInteger(page)||page<0||page>4)fail('invalid_filter');
-      const key=new Request(url.origin+`/api/leaderboard?stage=${stage}&page=${page}&season=${SEASON}`);
+      const preview=stage===0 && page===0 && url.searchParams.get('preview')==='1';
+      const key=boardKey(url.origin,stage,page,preview);
       const cache=globalThis.caches?.default, cached=await cache?.match(key);if(cached)return cached;
-      const rows=await all(db,`SELECT r.*,p.name,p.tagline,p.id AS player_id,l.id AS link_id,l.url,
+      // The title and camp never need campaign JSON, breakdowns or click totals.
+      const fields=preview ? 'b.score' : `r.*,p.tagline,
         COALESCE((SELECT SUM(clicks) FROM click_daily WHERE link_id=l.id),0) AS clicks,
-        COALESCE((SELECT SUM(visitors) FROM click_daily WHERE link_id=l.id),0) AS visitors
+        COALESCE((SELECT SUM(visitors) FROM click_daily WHERE link_id=l.id),0) AS visitors`;
+      const rows=await all(db,`SELECT ${fields},p.name,p.id AS player_id,l.id AS link_id,l.url
         FROM leaderboard_best b JOIN runs r ON r.id=b.run_id JOIN profiles p ON p.id=b.profile_id
         LEFT JOIN promotion_links l ON l.id=p.link_id AND l.hidden=0
         WHERE b.season=? AND b.stage=? AND r.published=1 AND r.hidden=0 AND p.hidden=0
-        ORDER BY b.score DESC,b.victory DESC,b.minis DESC,b.seconds,b.finished_at,b.run_id LIMIT 21 OFFSET ?`,SEASON,stage,page*20);
-      const response=json({season:SEASON,mode:'casual-beta',page,hasMore:rows.length>20,rows:rows.slice(0,20).map((r,i)=>({...publicRun(r),position:page*20+i+1,playerId:r.player_id,name:r.name,tagline:r.tagline,link:r.url?{id:r.link_id,url:r.url,clicks:r.clicks,visitors:r.visitors}:null}))},200,{'Cache-Control':'public, max-age=30'});
+        ORDER BY b.score DESC,b.victory DESC,b.minis DESC,b.seconds,b.finished_at,b.run_id LIMIT ? OFFSET ?`,SEASON,stage,preview?5:21,page*20);
+      const entries=rows.slice(0,20).map((r,i)=>({
+        ...(preview ? {score:r.score} : {...publicRun(r),tagline:r.tagline}),
+        position:page*20+i+1, playerId:r.player_id, name:r.name,
+        link:r.url ? {id:r.link_id,url:r.url,clicks:r.clicks,visitors:r.visitors} : null,
+      }));
+      const response=json({season:SEASON,mode:'casual-beta',page,hasMore:rows.length>20,rows:entries},200,{'Cache-Control':'public, max-age=30'});
       if(cache)context.waitUntil(cache.put(key,response.clone())); return response;
     }
     if(request.method==='GET' && route==='/api/me') {
@@ -110,7 +130,9 @@ export async function onRequest(context) {
       await verifyTurnstile(request,env,input.turnstileToken);
       const promo=promotionInput(input);let linkId=null;
       if(promo.url){const id=crypto.randomUUID();await stmt(db,'INSERT OR IGNORE INTO promotion_links(id,profile_id,url,created_at) VALUES(?,?,?,?)',id,p.id,promo.url,now()).run();const link=await first(db,'SELECT id,hidden FROM promotion_links WHERE profile_id=? AND url=?',p.id,promo.url);if(link.hidden)fail('link_hidden',403);linkId=link.id;}
-      await stmt(db,'UPDATE profiles SET name=?,tagline=?,link_id=? WHERE id=?',promo.name,promo.tagline,linkId,p.id).run();return json({saved:true});
+      await stmt(db,'UPDATE profiles SET name=?,tagline=?,link_id=? WHERE id=?',promo.name,promo.tagline,linkId,p.id).run();
+      refreshBoard(context,url.origin);
+      return json({saved:true});
     }
     if(route==='/api/runs/start') {
       input.difficulty ??= 'easy';
@@ -153,7 +175,7 @@ export async function onRequest(context) {
         stmt(db,'UPDATE runs SET published=1 WHERE id=? AND profile_id=?',row.id,p.id),
         bestStatement(db,row,0),bestStatement(db,row,row.stage),
       ]);
-      if(globalThis.caches?.default)context.waitUntil(Promise.all([0,row.stage].flatMap(stage=>Array.from({length:5},(_,page)=>caches.default.delete(new Request(url.origin+`/api/leaderboard?stage=${stage}&page=${page}&season=${SEASON}`))))));
+      refreshBoard(context,url.origin,row.stage);
       return json({published:true,score:row.score,id:row.id});
     }
     fail('not_found',404);

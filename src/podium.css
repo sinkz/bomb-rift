@@ -1,0 +1,165 @@
+/* The title and camp share one list and one set of real project links. */
+#launch .leaders {
+  --accent:#ffd369; --ice:#81f9ee; --height:clamp(44px,5.9dvh,64px);
+  position:absolute; z-index:5; right:max(2.4vw,env(safe-area-inset-right)); bottom:clamp(86px,13dvh,156px);
+  width:clamp(278px,23vw,404px); color:#f4f7ff; text-align:left;
+}
+#launch #hub .leaders { bottom:22dvh; right:var(--right); }
+@media (min-aspect-ratio:2/1) {
+  #launch #hub .leaders {bottom:27dvh;right:max(var(--right),50vw - 980px)}
+}
+#leaders-board, #launch .leaders-open {
+  background:linear-gradient(115deg,#1a2545f7,#0a142fef 68%,#0b1230f2);
+  border:1px solid #697aa7; box-shadow:0 6px 0 #070d22aa,0 12px 30px #04071878;
+  border-radius:4px; animation:leaders-enter .27s ease-out;
+}
+@keyframes leaders-enter {from {opacity:0;transform:translateY(6px)}}
+#launch .leaders-open, #leaders-board header {
+  display:flex; align-items:center; gap:8px; color:var(--accent);
+  background-image:linear-gradient(96deg,#524055df,#243056 62%,#101936);
+  font:italic 900 clamp(23px,1.8vw,32px)/1 var(--impact); text-transform:uppercase;
+}
+#leaders-board header {
+  position:relative; padding:0 0 0 10px; border-bottom:1px solid #9a7048; border-radius:3px 3px 0 0;
+}
+#leaders-board header::after {
+  content:""; position:absolute; height:2px; bottom:-1px; left:0; width:65%;
+  background:linear-gradient(90deg,#f89328,#ffe690 36%,transparent);
+}
+#leaders-board header .pixel-art, #launch .leaders-open .pixel-art {width:32px;height:32px;filter:drop-shadow(0 2px 3px #090c23aa)}
+#leaders-board header strong {font:inherit; text-shadow:0 2px #1f1232}
+#launch #leaders-board header button {
+  font:italic 800 clamp(15px,1.15vw,20px)/1 var(--impact); text-transform:uppercase; color:#f5f3fa;
+  display:flex; align-items:center; justify-content:center; height:var(--height); padding:0 0 0 7px; margin-left:auto;
+}
+#launch #leaders-board header [data-leaders-toggle] {margin:0; width:38px; color:#b6c8e5; padding:0}
+.leaders .hall-glyph {width:17px;height:17px;flex:none}
+#leaders-board ol {list-style:none;margin:0;padding:0}
+#leaders-board li {display:flex;align-items:center; min-height:var(--height);padding-right:7px;border-bottom:1px solid #3f517060}
+#leaders-board li:first-child {color:var(--accent); background:linear-gradient(105deg,#ffb23121,transparent)}
+#leaders-board li:last-child {border:0}
+#launch #leaders-board [data-leader] {
+  min-height:var(--height); display:flex; align-items:center; gap:8px; flex:1; min-width:0; text-align:left; padding:1px 8px;
+}
+#launch .leaders-place { color:#9db5d7; flex:none; width:clamp(27px,2vw,36px); text-align:center; font:800 19px/1 Oxanium,monospace }
+#launch .leaders-place .pixel-art {width:100%;height:auto;filter:drop-shadow(0 2px 2px #050819)}
+.leaders-id { min-width:0; display:grid; gap:2px; flex:1 }
+.leaders-id b,.project-podium b { overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.leaders-id b { font:900 clamp(15px,1.17vw,20px)/1.15 'DM Sans',sans-serif }
+.leaders-id small {font:800 clamp(11px,.89vw,14px)/1.05 Oxanium,monospace; color:#b2c5e2}
+.leaders li:first-child small { color:#ffe6ab }
+.leaders [data-leader] .hall-glyph { color:#7a96bf }
+.project-podium, .project-shortcut {
+  display:flex; justify-content:center; align-items:center; gap:5px; cursor:pointer; text-decoration:none;
+  background:linear-gradient(108deg,#14364b,#163558); border:1px solid #387e90; color:#87f8ec;
+  border-radius:3px; touch-action:manipulation; transition:background-color .16s,color .16s;
+}
+.project-podium { flex:none; max-width:44%; min-height:calc(var(--height) - 8px); padding:0 7px; font:700 clamp(12px,.95vw,16px)/1.15 'DM Sans',sans-serif }
+.leaders li:first-child .project-podium {background:linear-gradient(155deg,#b6fff0,#54e4d5);border-color:#a2fff2;color:#092538;box-shadow:0 2px 0 #188397}
+#launch .leaders :is(button,a):focus-visible {outline:2px solid #fff4a2;outline-offset:-2px;z-index:1}
+#launch #leaders-board button:hover {color:#ffe381;background-color:#688cff20}
+#launch .project-podium:is(:hover,:focus-visible), .project-shortcut:is(:hover,:focus-visible) {background:#ffe697;color:#19223d;border-color:#fff6d6}
+#launch .leaders-open {display:none;min-height:44px;gap:7px;padding:3px 8px;font-size:21px;border-color:#c99554}
+#launch .leaders-open:hover {color:#fff4cc;border-color:var(--accent)}
+#launch .leaders[data-collapsed="true"] {width:auto}
+#launch .leaders[data-collapsed="true"] .leaders-open {display:flex}
+#launch .leaders[data-collapsed="true"] #leaders-board {display:none}
+
+/* Leave the hero's face and the lit fuse clear of the score panel.
+   Continue the existing sky behind the right edge of the title painting. */
+@media (min-width:1051px) and (min-height:661px) and (aspect-ratio > 6/5) {
+  .title-stage:has(.leaders:not([data-collapsed=true]))::after {
+    content:""; position:absolute; inset:0; pointer-events:none; z-index:-3;
+    background:linear-gradient(90deg,#122144bb,#141034a1),url('./assets/overdrive/sky.webp') center/cover;
+  }
+  .title-stage:has(.leaders:not([data-collapsed=true])) .title-paint {
+    right:min(11.5vw,210px); width:max(91vw,136dvh);
+    mask-image:linear-gradient(90deg,#000 84%,transparent);
+  }
+  #launch .title-stage .leaders {right:1.65vw;width:clamp(272px,22.5vw,404px)}
+}
+@media (min-width:1051px) and (min-height:661px) and (6/5 < aspect-ratio < 31/20) {
+  .title-stage:has(.leaders:not([data-collapsed=true])) .title-paint {
+    width:94vw; height:min(65vw,96dvh); right:11.3vw; top:4dvh;
+    mask-image:linear-gradient(90deg,#000 84%,transparent),linear-gradient(0deg,transparent,#000 12% 91%,transparent);
+    mask-composite:intersect;
+  }
+  .title-stage:has(.leaders) .title-column {left:20%;width:36.5vw}
+  #launch .title-stage .leaders {width:clamp(263px,22vw,404px);right:1.3vw}
+}
+/* Narrow windows keep the sheet one tap away, clear of both the face and the dock. */
+@media (max-width:1050px), (max-height:660px), (max-aspect-ratio:6/5) {
+  #launch .leaders:not(:has([aria-expanded=true])) {width:auto}
+  #launch .leaders-open[aria-expanded=false] {display:flex}
+  .leaders-open[aria-expanded=false] + #leaders-board {display:none}
+  #launch .leaders {bottom:max(2.7dvh,env(safe-area-inset-bottom));right:calc(max(3vw,env(safe-area-inset-right)) + 122px)}
+  #launch #hub .leaders {right:var(--right);bottom:28dvh}
+  #launch .leaders:has([aria-expanded=true]), #launch #hub .leaders:has([aria-expanded=true]) {
+    top:50%; bottom:auto; right:max(14px,3vw); width:min(334px,92vw); transform:translateY(-50%);
+    --height:clamp(38px,15dvh,52px);
+  }
+  #leaders-board {background:#0c1732;box-shadow:0 4px 0 #061029, 0 10px 40px 14px #030715bb}
+  #launch #leaders-board header [data-leaders-toggle] {width:44px}
+  .project-podium {min-height:min(42px, var(--height))}
+}
+@media (max-aspect-ratio:9/10) {
+  #launch .title-stage .leaders {right:max(12px,env(safe-area-inset-right));bottom:auto;top:max(2dvh,env(safe-area-inset-top))}
+  #launch #hub .leaders {bottom:auto;top:max(127px,16dvh);right:auto;left:var(--left)}
+  #launch .title-stage .leaders:has([aria-expanded=true]), #launch #hub .leaders:has([aria-expanded=true]) {
+    top:50%;right:50%;left:auto;transform:translate(50%,-50%);
+  }
+}
+@media (max-height:550px) and (orientation:landscape) {
+  #launch .leaders {bottom:1dvh;right:calc(max(3vw,env(safe-area-inset-right)) + 93px)}
+  #launch .leaders-open {min-height:33px;font-size:17px;padding:2px 6px}
+  #launch .leaders-open .pixel-art {width:25px;height:25px}
+  #launch #hub .leaders {bottom:31dvh}
+}
+@media (max-width:380px), (max-height:730px) and (max-aspect-ratio:9/10) {
+  #launch .leaders-open {min-height:36px;font-size:17px;padding:1px 5px;gap:3px}
+  #launch .leaders-open .pixel-art {width:25px;height:25px}
+  #launch #hub .leaders {top:120px}
+}
+/* Keep the leader's name and project directly available when there is
+   room for a single row. Expanding it reuses the same links and focus. */
+@media (min-width:350px) and (min-height:700px) and (max-aspect-ratio:9/10),
+       (min-width:744px) and (max-width:1050px) and (min-aspect-ratio:1/1),
+       (min-width:1051px) and (max-height:660px) {
+  #launch .leaders:not(:has([aria-expanded=true])) {
+    display:flex; width:min(92vw,350px); --height:44px;
+  }
+  #launch .leaders-open[aria-expanded=false] {border-radius:3px 0 0 3px;gap:4px;padding:2px 5px;font-size:18px}
+  #launch .leaders-open[aria-expanded=false] .pixel-art {width:25px;height:25px}
+  #launch .leaders-open[aria-expanded=false] + #leaders-board {
+    display:grid;flex:1;min-width:0; border-left:0; border-radius:0 3px 3px 0;
+    box-shadow:0 5px 0 #070d22aa;
+  }
+  .leaders-open[aria-expanded=false]+#leaders-board :is(header,.leaders-place,li:nth-child(n+2)) {display:none}
+  .leaders-open[aria-expanded=false]+#leaders-board .project-podium {max-width:50%;font-size:12px;min-height:39px}
+  .leaders-open[aria-expanded=false]+#leaders-board [data-leader] {padding-inline:7px}
+}
+@media (min-width:350px) and (min-height:700px) and (max-aspect-ratio:9/10) {
+  #launch .title-stage .title-column nav {top:46.5%}
+  #launch .title-stage .leaders:not(:has([aria-expanded=true])),
+  #launch #hub .leaders:not(:has([aria-expanded=true])) {left:50%;right:auto;transform:translateX(-50%)}
+  #launch .title-stage .leaders:not(:has([aria-expanded=true])) {top:84.6%}
+}
+@media (min-width:744px) and (max-width:1050px) and (min-aspect-ratio:1/1),
+       (min-width:1051px) and (max-height:660px) {
+  #launch #hub .leaders:not(:has([aria-expanded=true])) {width:clamp(294px,38.5vw,350px);bottom:24dvh}
+  #hub .leaders-open[aria-expanded=false]+#leaders-board .project-podium b {font-size:11px}
+  #hub .leaders-open[aria-expanded=false]+#leaders-board .leaders-id b {font-size:14px}
+}
+@media (max-height:430px) and (min-width:744px) {
+  #launch #hub .leaders:not(:has([aria-expanded=true])) {bottom:27dvh}
+}
+@media (max-aspect-ratio:1/1) and (min-aspect-ratio:3/4) and (min-height:521px) {
+  #launch #hub .leaders:not(:has([aria-expanded=true])) {
+    top:max(119px,14dvh);left:var(--left);right:auto;bottom:auto;transform:none;
+  }
+}
+@media (min-aspect-ratio:3/4) and (max-aspect-ratio:1/1) and (min-height:521px) and (max-height:699px) {
+  #launch #hub .leaders:not(:has([aria-expanded=true])) {left:50%;transform:translateX(-50%)}
+}
+@media (prefers-reduced-motion: reduce) { #leaders-board,#launch .leaders-open {animation:none} }
+.reduced-motion #leaders-board,.reduced-motion #launch .leaders-open {animation:none}
