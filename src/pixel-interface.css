@@ -5,10 +5,6 @@ button,input,select{touch-action:manipulation}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #b9ffe6;outline-offset:4px}
 #launch{position:fixed;inset:0;z-index:40;overflow:auto;font-family:Oxanium,sans-serif}
 #launch[hidden],#atlas[hidden]{display:none!important}
-#launch #hub{padding:0;margin:0;max-width:none}
-#launch .home-ranking-empty{padding:24px 3px 18px;font-size:13px;line-height:1.7}
-#launch .home-ranking-empty p{font-size:11px;color:#b6a7be;margin-top:8px}
-#launch .purse>span{min-width:63px}
 #launch.reduced-motion *,body.reduced-motion #launch *{animation:none!important;transition:none!important}
 .pixel-window,.modal{border:22px solid transparent;background:transparent;border-radius:0;box-shadow:0 16px 65px #0008;color:var(--paper)}
 .modal{max-height:92dvh;padding:20px 24px;animation:pixel-open .18s steps(4)}
@@ -41,13 +37,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .modal .talent-node button,.modal .gear-card button,.modal .outfit-card button,.modal .contract-card button{border-radius:0;min-height:44px;border:2px solid #aa8c72;background:#443344;color:#ffe2ad;box-shadow:inset 1px 1px #e3c29833,0 3px #120d1d}
 .modal .track-setting{align-items:start;gap:16px;flex-wrap:wrap}
 .modal select{max-width:100%;min-height:44px;background:#282135;border:2px solid #796477;color:var(--paper);padding:7px;border-radius:0}
-.home-ranking-list{list-style:none;padding:0;margin:20px 0}
-.home-ranking-list li{display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid #806d793f}
-.home-ranking-list img{width:32px;height:36px;image-rendering:pixelated}
-.home-ranking-list li>span{flex:1;font-size:13px}
-.home-ranking-list small{display:block;color:#aa9bb6;font-size:10px;margin-top:4px}
-.home-ranking-list b{color:#ebca90;text-align:right}
-.home-ranking-empty{padding:25px 0;line-height:1.8}
 .skill-library{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .skill-library article{padding:16px;border:2px solid color-mix(in srgb,var(--skill-color) 55%,#302739);background:#292232;display:grid;grid-template-columns:64px 1fr;gap:10px}
 .skill-library .skill-art{width:64px;height:64px}
@@ -106,11 +95,8 @@ body.in-atlas #app>main,body.in-atlas #app>.site-header{display:none}
 .touch-joystick>i{position:absolute;inset:0;display:grid;place-items:center;color:#ecd5eb7d;font-style:normal;pointer-events:none;font-size:40px}
 .combat-hud .player-status-chips{display:flex;gap:5px;flex-wrap:wrap}
 @keyframes pixel-open{from{opacity:0;transform:translateY(7px) scale(.98)}to{opacity:1;transform:none}}
-@media(max-width:1000px){#launch .purse{gap:5px}#launch .purse>span{min-width:50px;padding-right:6px}#launch .purse b{font-size:14px}#launch .hub-title>b{font-size:19px}}
 @media(pointer:coarse){body.in-run{--hud-left:clamp(132px,15vw,186px);--hud-right:clamp(152px,18vw,220px);--hud-top:clamp(92px,12vh,128px);--hud-bottom:clamp(20px,3.5vh,36px);--slot-w:clamp(58px,5.4vw,74px);--slot-h:clamp(64px,8.2vh,82px)}.in-run .touch-joystick{display:block;left:var(--hud-pad);bottom:var(--hud-pad)}.in-run #mobile-controls{display:none!important}.in-run .action-key,.in-run .move-hint{display:none}.in-run .dock-divider{display:none}.in-run .ability-dock{left:auto;right:var(--hud-pad);bottom:var(--hud-pad);transform:none;flex-wrap:wrap;justify-content:flex-end;max-width:calc(var(--hud-right) - var(--hud-pad))}.in-run .combat-tools{bottom:calc(var(--hud-pad) + var(--slot-h) * 2 + 34px)}.in-run .hud-rail-bl{bottom:calc(var(--hud-pad) + 130px);width:calc(var(--hud-left) - var(--hud-pad))}.in-run .build-runes{max-height:74px}}
 @media(max-width:700px){
- #launch .top-hud{padding:13px 12px;gap:7px}#launch .purse{gap:5px;max-width:200px;flex-wrap:wrap;justify-content:flex-end}#launch .purse>span{min-width:43px;padding:3px;font-size:12px}#launch .purse>span:nth-child(3){display:none}#launch .purse img{width:22px;height:22px}#launch .hub-title>b{font-size:21px}
- #launch .home-ranking-empty{padding:12px 2px;font-size:11px}#launch .home-ranking-empty p{font-size:10px;line-height:1.6}#launch .ranking{max-width:195px}#launch .ranking ol{margin:6px 0}#launch .ranking li{padding:6px 0}
  .modal{width:calc(100vw - 16px);max-height:94dvh;border-width:14px;border-image-width:14px;padding:16px 12px}.modal h2,.modal .refuge-heading h2{font-size:18px}.modal .skill-options{gap:10px}.modal .skill-option h3{font-size:16px}.modal .refuge-tabs{flex-wrap:nowrap;overflow-x:auto}.modal .refuge-tabs button{flex-shrink:0;padding:9px 10px}.skill-library{grid-template-columns:1fr}.modal .refuge-hero{padding:10px}.modal .track-setting select{width:100%;font-size:12px}.modal .refuge-heading{gap:12px}
  body.in-run{--hud-pad:10px;--hud-gap:5px;--hud-frame:9px;--hud-topbar:34px;--hud-tag:6px;--hud-col:min(192px,46vw);--hud-row:120px;--hud-top:226px;--hud-bottom:196px;--hud-left:0px;--hud-right:0px;--slot-w:54px;--slot-h:66px}.in-run .hud-rail-tr{flex-direction:row;align-items:flex-start;gap:6px;max-width:calc(100vw - 210px)}.in-run .hud-rail-tr .material-hud{align-items:center}.in-run .combat-location>div{display:flex;align-items:baseline;gap:7px;min-width:0}.in-run .combat-location small{margin-bottom:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.in-run .combat-location strong{flex-shrink:0}.in-run .hero-subline{display:none}
  .in-run .hero-hud{gap:5px}.in-run .hero-hud .hero-portrait{width:40px;height:50px}.in-run .hero-hud .hero-heading strong{font-size:7px}.in-run .hero-subline>span:last-child{display:none}.in-run .life-readout strong{font-size:21px}.in-run .life-readout>span{font-size:9px}.in-run .life-gauge{height:9px}.in-run .combat-xp{margin-top:3px}.in-run .combat-location>span{display:none}.in-run .combat-location strong{font-size:7px}.in-run .loot-token>span{display:none}.in-run .material-hud>small{display:none}
@@ -119,13 +105,11 @@ body.in-atlas #app>main,body.in-atlas #app>.site-header{display:none}
  .in-run #mobile-controls{display:none!important}.in-run .touch-joystick{display:block;left:var(--hud-pad);bottom:max(var(--hud-pad),env(safe-area-inset-bottom));width:104px;height:104px}.in-run .ability-dock{bottom:max(var(--hud-pad),env(safe-area-inset-bottom));left:auto;right:var(--hud-pad);transform:none;gap:4px;padding:2px;flex-wrap:nowrap;max-width:none;border-width:8px;border-image-width:8px}.in-run .ability-dock .action-slot{padding:4px 3px}.in-run .ability-dock .action-counter{font-size:10px}.in-run .action-key,.in-run .dock-divider,.in-run .move-hint{display:none}.in-run .ability-dock .forge-rune svg{width:26px;height:26px}.in-run .ability-dock small{font-size:6px}.in-run .hud-rail-bl{bottom:calc(max(var(--hud-pad),env(safe-area-inset-bottom)) + 112px);width:calc(100vw - var(--hud-pad) * 2)}.in-run .build-runes{flex-wrap:nowrap;overflow-x:auto;max-height:none}.in-run .build-rune,.in-run .rune-empty{width:28px;height:28px;flex-shrink:0}.in-run .build-hud>p,.in-run .prepared-gear,.in-run .relic-belt{display:none}.in-run .combat-tools{bottom:calc(max(var(--hud-pad),env(safe-area-inset-bottom)) + 76px);right:var(--hud-pad)}.in-run .combat-tools .zoom-tools{display:none}.in-run .event-feed{font-size:9px}
 }
 @media(max-height:550px) and (min-width:701px){
- #launch .purse>span:nth-child(3){display:none}#launch .purse{margin-top:0}#launch .next-run{bottom:120px}#launch #hub{min-height:100svh}
  body.in-run{--hud-pad:10px;--hud-frame:9px;--hud-left:124px;--hud-right:150px;--hud-top:clamp(72px,17vh,94px);--hud-bottom:clamp(16px,4vh,28px);--hud-col:170px;--slot-w:56px;--slot-h:62px;--hud-topbar:32px}
  .in-run .hero-hud .hero-portrait{width:40px;height:50px}.in-run .life-readout strong{font-size:20px}.in-run .material-hud{display:none}.in-run .combat-location>span{display:none}.in-run #boss-health .boss-attack-readout>span:last-child{display:none}
  .in-run .touch-joystick{display:block;bottom:var(--hud-pad);left:var(--hud-pad);width:100px;height:100px}.in-run #mobile-controls{display:none!important}.in-run .ability-dock{right:var(--hud-pad);left:auto;bottom:var(--hud-pad);transform:none;padding:2px;gap:4px;border-width:8px;border-image-width:8px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(var(--hud-right) - var(--hud-pad))}.in-run .ability-dock .action-key,.in-run .dock-divider{display:none}.in-run .hud-rail-bl{bottom:calc(var(--hud-pad) + 112px);width:calc(var(--hud-left) - var(--hud-pad))}.in-run .build-runes{max-height:56px}.in-run .prepared-gear,.in-run .relic-belt,.in-run .build-hud>p{display:none}.in-run .combat-tools{right:var(--hud-pad);bottom:calc(var(--hud-pad) + var(--slot-h) * 2 + 30px)}.in-run .combat-tools .zoom-tools,.in-run .move-hint{display:none}
 }
 @media(prefers-reduced-motion:reduce){.modal{animation:none}}
-@media(max-width:700px){#launch .prototype-label>span,#launch .prototype-label button[data-action=guide]{display:none}#launch .prototype-label{bottom:5px}#launch .prototype-label button{font-size:8px;margin:0;min-height:25px}#launch .dock{bottom:38px}}
 @media(pointer:coarse) and (min-width:701px) and (min-height:551px){.in-run .hud-rail-tr{top:calc(var(--hud-pad) + var(--hud-topbar) + var(--hud-gap))}}
 @media(max-width:370px){body.in-run{--hud-col:min(168px,45vw)}.in-run .touch-joystick{left:8px;width:94px;height:94px}.in-run .ability-dock{right:8px;gap:3px}.in-run .ability-dock .action-slot{width:50px}.in-run .round-timer{min-width:138px}}
 

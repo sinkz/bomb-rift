@@ -44,7 +44,8 @@ import { crestFor } from './crests.js';
 import { Refuge, resourceCost } from './refuge.js';
 import { LocalRanking } from './ranking.js';
 import { GlobalRanking } from './global-ranking.js';
-import { resultMarkup, mountPublication, mountBoard } from './ranking-view.js';
+import { resultMarkup, mountPublication } from './ranking-view.js';
+import { mountBoard } from './hall.js';
 import { LaunchScreen } from './launch.js';
 import './style.css';
 import './game-hud.css';
@@ -64,6 +65,7 @@ import './workshop.css';
 import './draft.css';
 import './battle.css';
 import './results.css';
+import './hall.css';
 import { createPractice, createHordePractice, practiceMenu, recordPractice } from './practice.js';
 import { EncounterIntro, isIntroduction } from './encounter-intro.js';
 import './encounters.css';
@@ -118,7 +120,7 @@ const intro = new EncounterIntro(sound);
 const refuge = new Refuge(meta, { icon });
 const hud = new GameHud(game, { icon, icons });
 const atlas = new Atlas(game, { icon, icons, bossSources });
-const launch = new LaunchScreen(game, atlas, ranking, { icon, icons }); launch.show();
+const launch = new LaunchScreen(game, atlas); launch.show();
 globalRanking.init();
 document.addEventListener('menu-move', () => sound.play('uiMove'));
 document.addEventListener('difficulty-change', () => { saveMeta(); updateHud(); });
@@ -141,8 +143,17 @@ function legacyResultCard() {
   const notice=crest?`<small class="crest-earned" style="--accent:${crest.color}"><b>Troféu liberado</b> · <span>${crest.name}</span> · <span>Refúgio › Visual</span></small>`:'<small>Recursos e experiência ficam com você.</small>';
   return `<div class="legacy-result">${resources}<span>+${result.xp} EXP DE EXPLORADOR <b>${result.rankedUp ? 'NOVO RANQUE ' : 'RANQUE '}${result.rank}</b></span>${notice}${rewardsReady(meta) ? '<button class="cache-ready" data-action="contracts">✦ Resgatar recompensas</button>' : ''}</div>`;
 }
-function closeModal() { $('#modal-root').classList.add('hidden'); setHTML($('#modal-root'), ''); modalType = null; document.querySelectorAll('#app > main, #launch, #atlas').forEach(el => el.inert = el.hidden); returnFocus?.focus?.(); }
+let releaseBoard;
+function closeModal() {
+  releaseBoard?.(); releaseBoard = null;
+  $('#modal-root').classList.add('hidden');
+  setHTML($('#modal-root'), '');
+  modalType = null;
+  document.querySelectorAll('#app > main, #launch, #atlas').forEach(el => el.inert = el.hidden);
+  returnFocus?.focus?.();
+}
 function modal(type, content, { wide = false, closable = true } = {}) {
+  releaseBoard?.(); releaseBoard = null;
   touchMove = null;
   if (!modalType) returnFocus = document.activeElement;
   document.querySelectorAll('#app > main, #launch, #atlas').forEach(el => el.inert = true);
@@ -413,9 +424,15 @@ const actions = {
   refuge() { launch.show(false); },
   contracts() { refuge.tab = 'contracts'; showMeta(); },
   workshop() { refuge.tab = 'talents'; showMeta(); },
+  outfits() { refuge.tab = 'outfits'; showMeta(); },
+  bestiary() { refuge.tab = 'bestiary'; showMeta(); },
   shop() { refuge.tab = 'gear'; showMeta(); },
   inventory() { refuge.tab = 'inventory'; showMeta(); },
-  ranking() { pauseForModal(); modal('ranking', '<div id="global-ranking-body"></div>', { wide:true }); mountBoard($('#global-ranking-body'),globalRanking,stage=>launch.rows(10,stage)); },
+  ranking() {
+    pauseForModal();
+    modal('ranking', '<div id="global-ranking-body"></div>', { wide:true });
+    releaseBoard = mountBoard($('#global-ranking-body'),globalRanking,ranking.records);
+  },
   camp() { launch.title = false; actions.home(); },
   home() { if (game.active || game.phase === 'upgrade') return; clearCelebration(); claimRun(); closeModal(); game.returnToMap(); $('#mobile-controls').classList.remove('running'); updateHud(); launch.show(); },
   taunt() { atlas.bossPreview?.taunt(); sound.play('boss', {world:atlas.stage.world.id}); },
@@ -531,7 +548,7 @@ document.addEventListener('keydown', event => {
   if (intro.key(event)) return;
   if (['Enter', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(event.code) && !event.target.closest('[data-action="music"]')) sound.init();
   if (event.code === 'Tab' && modalType) {
-    const list = [...document.querySelectorAll('#modal-root button:not(:disabled), #modal-root select:not(:disabled), #modal-root input:not(:disabled), #modal-root textarea:not(:disabled), #modal-root a[href], #modal-root summary')].filter(el=>el.getClientRects().length); const first = list[0], last = list.at(-1);
+    const list = [...document.querySelectorAll('#modal-root button:not(:disabled), #modal-root select:not(:disabled), #modal-root input:not(:disabled), #modal-root textarea:not(:disabled), #modal-root a[href], #modal-root summary, #modal-root [tabindex="0"]')].filter(el=>el.tabIndex >= 0 && el.getClientRects().length); const first = list[0], last = list.at(-1);
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
     return;
@@ -543,7 +560,7 @@ document.addEventListener('keydown', event => {
     return;
   }
   if ((modalType || game.phase === 'menu') && navigateMenu(event,modalType,launch,atlas)) {
-    if (event.code.startsWith('Arrow') && (modalType === 'upgrade' || !atlas.root.hidden && !modalType)) sound.play('uiMove');
+    if (event.code.startsWith('Arrow') && (modalType === 'upgrade' || !modalType && (!atlas.root.hidden || !launch.title))) sound.play('uiMove');
     return;
   }
   if (modalType === 'upgrade') { if (event.code === 'KeyR') game.reroll(); const index = Number(event.key) - 1; if (game.offers[index]) game.chooseSkill(game.offers[index].id); handleEvents(); return; }
@@ -551,7 +568,9 @@ document.addEventListener('keydown', event => {
   if (event.code === 'Escape' || event.code === 'KeyP') { if (modalType) actions['close-modal'](); else if (event.code === 'Escape' && game.phase === 'menu') { if (!atlas.root.hidden) actions.home(); else if (!launch.title) actions.title(); } else actions.pause(); return; }
   if (modalType) return;
   if (game.phase === 'menu') {
-    const shortcut = { KeyM: 'atlas', KeyB: 'workshop', KeyL: 'shop', KeyI: 'inventory', KeyR: 'ranking' }[event.code];
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const campKeys = !launch.root.hidden && !launch.title ? { KeyC:'contracts', KeyH:'bestiary' } : {};
+    const shortcut = { ...campKeys, KeyM: 'atlas', KeyB: 'workshop', KeyL: 'shop', KeyI: 'inventory', KeyR: 'ranking' }[event.code];
     if (shortcut) { event.preventDefault(); actions[shortcut](); return; }
     if (event.code === 'Enter' && !event.target.closest('button')) { event.preventDefault(); if (launch.root.hidden) atlas.root.querySelector('.mission-actions button')?.click(); else actions.atlas(); return; }
     return;
@@ -639,12 +658,9 @@ function frame(now) {
     if (modalType==='meta' && refuge.tab==='outfits') wardrobe?.frame(dt);
     if (modalType==='meta' && refuge.tab==='bestiary' && !intro.active)
       bestiary?.frame(bestiary.soloMusic?Math.min(.125,elapsed):dt);
-    const titleMusic = $('.title-tools [data-action="music"]');
-    if (titleMusic && titleMusic.getAttribute('aria-pressed') !== String(sound.musicEnabled && !sound.muted))
-      titleMusic.setAttribute('aria-pressed', String(sound.musicEnabled && !sound.muted));
-    const musicState = $('#launch-music-state');
-    const musicLabel = !sound.ready ? 'TOQUE PARA OUVIR' : !sound.musicEnabled || sound.muted ? 'PAUSADA · ATIVAR' : sound.refugeTrack && sound.recorded?.state === 'loading' ? 'CARREGANDO A TRILHA…' : 'TOCANDO · PAUSAR';
-    if (musicState && musicState.textContent !== t(musicLabel)) setText(musicState, musicLabel);
+    const menuMusic = $('#launch [data-action="music"]');
+    if (menuMusic && menuMusic.getAttribute('aria-pressed') !== String(sound.musicEnabled && !sound.muted))
+      menuMusic.setAttribute('aria-pressed', String(sound.musicEnabled && !sound.muted));
   }
   requestAnimationFrame(frame);
 }

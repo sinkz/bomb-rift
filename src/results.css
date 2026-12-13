@@ -5,7 +5,6 @@
   text-align:center; background:none; border-bottom:1px solid #709bbd4d
 }
 #modal-root .result-heading::after {display:none}
-#modal-root .result-heading .eyebrow,#global-ranking-body .eyebrow {font:800 13px Barlow; color:var(--honey); letter-spacing:.12em}
 #modal-root .result-heading h2 {font:italic 900 clamp(29px,5dvh,52px)/1 var(--impact); margin:2px auto}
 #modal-root .result-heading p {font:800 13px Barlow; color:var(--aqua); margin:3px auto 0}
 #modal-root .result-trophy {background:linear-gradient(#060f2594,#08132c); border:0; border-left:3px solid var(--aqua); padding:10px}
@@ -61,21 +60,6 @@
 #modal-root .equipped-skill .mastery-progress b {font:800 13px Barlow}
 #modal-root .equipped-skill .mastery-progress small {font:500 12px 'DM Sans'}
 #modal-root .modal-build .small-note {margin:10px 0; font-size:13px}
-#modal-root .board-pagination[hidden],#global-ranking-body [hidden] {display:none}
-#modal-root #global-ranking-body h2 {margin-top:6px}
-#global-ranking-body .board-controls {margin:18px 0; gap:10px}
-#global-ranking-body .board-controls label {color:#c6dff5; min-width:0; font:800 13px Barlow}
-#global-ranking-body .board-controls select {font:500 14px 'DM Sans'; padding:9px; min-width:0; max-width:100%}
-#global-ranking-body .board-controls button {margin:0; min-height:40px}
-#global-ranking-body .home-ranking-list {list-style:none; padding:0; margin:10px 0}
-#global-ranking-body .home-ranking-list li {display:flex; align-items:center; gap:14px; padding:6px 16px; background:#0e213f; border-left:3px solid #587591; margin:5px 0}
-#global-ranking-body .home-ranking-list li:first-child {background:linear-gradient(105deg,#6f4a2e,#19243e); border-color:var(--honey)}
-#global-ranking-body .home-ranking-list li :is(em,img) {width:44px; text-align:center; font:italic 900 23px var(--impact)}
-#global-ranking-body .home-ranking-list span {font:800 13px Barlow; color:white}
-#global-ranking-body .home-ranking-list li>b {margin-left:auto; font:italic 900 23px var(--impact); color:var(--honey)}
-#global-ranking-body .home-ranking-list small {display:block; color:#cbddf3; font:500 12px 'DM Sans'}
-#global-ranking-body .home-ranking-empty {text-align:center; padding:18px; color:#b6cee9; background:#0a162d}
-#global-ranking-body .home-ranking-empty b {font:italic 800 25px var(--impact); color:white; text-transform:uppercase}
 @media (min-width:920px) and (max-height:800px) {
  #modal-root .result-heading {padding-bottom:7px; margin-bottom:9px}
  #modal-root .result-art {width:min(20vh,173px)}
@@ -100,10 +84,6 @@
  #modal-root .result-actions {display:grid;grid-template-columns:1fr 1fr;gap:5px}
  #modal-root .result-actions>p,#modal-root .result-actions .primary-button {grid-column:1/-1}
  #modal-root .result-actions .secondary-button {font-size:15px; padding:6px 11px}
- #global-ranking-body .board-controls {grid-template-columns:1fr}
- #global-ranking-body .home-ranking-list li {padding:7px; gap:6px}
- #global-ranking-body .home-ranking-list li :is(em,img) {width:28px}
- #global-ranking-body h2 {padding-right:32px}
 }
 
 #modal-root .modal-build .relic-codex {display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr)); gap:7px}

@@ -1,15 +1,76 @@
-import { setHTML, insertHTML, localeTag, formatNumber } from './i18n.js';
+import { setHTML, insertHTML, formatNumber } from './i18n.js';
 import { stageFor } from './campaign.js';
-import { rankInfo, rewardsReady } from './legacy.js';
+import { rankInfo, rewardsReady, TALENTS, talentStatus } from './legacy.js';
 import { refugeArt as art } from './refuge-art.js';
 import { sparkPortrait } from './cloth-dye.js';
 import { refugeLife } from './refuge-life.js';
 import './refuge-home.css';
-import { titleScreen } from './title-screen.js';
+import { titleScreen, mark } from './title-screen.js';
+import { sheet } from './pixel-atlas.js';
+import { difficultyName } from './expedition-ui.js';
+
+const stations = [
+  ['workshop','ui-Swords','Talentos','B'], ['inventory','skill-capacity','Mochila','I'],
+  ['contracts','ui-Target','Contratos','C'], ['bestiary','ui-Skull','Bestiário','H'],
+  ['ranking','ui-Trophy','Ranking','R'],
+];
+const supplies = [['shards','Essências'], ['scrap','Sucata'], ['cores','Núcleos']];
+const key = letter => `<kbd aria-hidden="true">${letter}</kbd>`;
+const pad = n => String(n).padStart(2, '0');
+
+function playerPlate(meta) {
+  const rank = rankInfo(meta.legacyXp);
+  const maxed = rank.level === 50;
+  const title = rank.level >= 5 ? 'DESBRAVADOR' : rank.level >= 3 ? 'AVENTUREIRO' : 'ANDARILHO';
+  return `<button class="haven-player" data-action="outfits" title="Personalizar Faísca">
+    <span class="haven-portrait">${sparkPortrait(meta.outfit)}</span>
+    <span class="haven-id">
+      <span><strong>Faísca</strong> <b>NV. ${pad(rank.level)}</b></span>
+      <span class="haven-xp"><i style="width:${maxed ? 100 : Math.min(100,rank.current/rank.next*100)}%"></i></span>
+      <span><span>${title}</span> <em>${maxed ? 'MAX' : `${rank.current} / ${rank.next} XP`}</em></span>
+    </span>
+  </button>`;
+}
+
+function campHud(meta) {
+  return `<header class="haven-hud">
+    <button data-action="title" class="haven-return" title="Menu principal" aria-label="Menu principal">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 4 12 11 19M4 12H21" stroke="currentColor" stroke-width="3" fill="none"/></svg>
+    </button>
+    ${playerPlate(meta)}
+    <h1>Refúgio</h1>
+    <div class="haven-purse">${supplies.map(([id, label]) =>
+      `<span title="${label}">${art('resource-'+id)}<span class="haven-sr">${label}</span>${formatNumber(meta[id], meta[id] >= 10000 ? {notation:'compact', maximumFractionDigits:1} : {})}</span>`).join('')}</div>
+    <div class="haven-tools">
+      ${[['guide','Como jogar'],['music','Trilha musical'],['settings','Configurações']].map(([action,label])=>
+        `<button data-action="${action}" title="${label}" aria-label="${label}">${mark(action)}</button>`).join('')}
+    </div>
+  </header>`;
+}
+
+function campDock(game) {
+  const meta = game.meta, stage = stageFor(Math.max(1,meta.unlockedStage));
+  const alerts = { contracts:rewardsReady(meta), workshop:TALENTS.some(t => talentStatus(meta,t).available) };
+  return `<footer class="haven-deck">
+    <nav class="haven-dock" aria-label="Menu do refúgio">${stations.map(([action,id,label,hotkey]) =>
+      `<button data-action="${action}" aria-keyshortcuts="${hotkey}">
+        ${art(id)}<span>${label}</span>${key(hotkey)}${alerts[action] ? '<b class="haven-alert">!</b>' : ''}
+      </button>`).join('')}
+    </nav>
+    <section class="next-run" style="--world-color:${stage.world.color}">
+      <span class="haven-island" aria-hidden="true">${sheet('island-art',stage.worldIndex)}</span>
+      <div class="haven-destination">
+        <span><b>Fase ${pad(stage.number)}</b><i>${difficultyName(game.difficulty)}</i></span>
+        <h2>${stage.world.name}</h2><p>${stage.name}</p>
+      </div>
+      <button data-action="start">${mark('atlas')}<span>${game.expedition && !game.expedition.ended ? 'CONTINUAR EXPEDIÇÃO' : 'INICIAR EXPEDIÇÃO'}</span></button>
+    </section>
+  </footer>`;
+}
 
 export class LaunchScreen {
-  constructor(game, atlas, ranking) {
-    Object.assign(this, { game, atlas, ranking });
+  constructor(game, atlas) {
+    Object.assign(this, { game, atlas });
     insertHTML(document.querySelector('#app'), 'beforeend', '<section id="launch" class="refuge-home" aria-label="Refúgio de Faísca" hidden></section>');
     this.root = document.querySelector('#launch');
     this.title = true;
@@ -43,40 +104,31 @@ export class LaunchScreen {
       titleScreen(this.root, this.game);
       return;
     }
-    const m = this.game.meta, rank = rankInfo(m.legacyXp), stage = stageFor(Math.max(1,m.unlockedStage));
-    const previousHub = this.root.querySelector('#hub'), previousHero = this.root.querySelector('#hero');
-    // Retain the actual scene nodes: opening a menu never restarts the stroll.
-    if (previousHero) previousHero.remove();
+    const hero = this.root.querySelector('#hero');
+    const meta = this.game.meta;
+    // Keep the animator and the current pose when returning from a station.
     setHTML(this.root, `<div id="hub">
-      <div class="world"><div class="scenery" aria-hidden="true"></div><div class="portal-light" aria-hidden="true"></div><div class="embers" id="embers" aria-hidden="true"></div></div>
-      <div id="hero"><div class="hero-shadow" aria-hidden="true"></div><div id="hero-sprite" aria-hidden="true"></div><button id="hero-interact" class="hero-interact" aria-label="Brincar com Faísca" title="Clique no Faísca: passarinhos, livro ou soneca"></button><span id="hero-thought" aria-hidden="true">Uma pausa. Só uma.</span></div>
-      <div class="vignette"></div>
-      <header class="top-hud"><button class="playerplate frame" data-action="workshop" aria-label="Abrir build permanente">${sparkPortrait(m.outfit)}<span><small>FAÍSCA <b>NV. ${String(rank.level).padStart(2,'0')}</b></small><strong>${rank.level>=5?'DESBRAVADOR':rank.level>=3?'AVENTUREIRO':'ANDARILHO'}</strong><span class="xp-track"><i style="width:${rank.level === 50 ? 100 : Math.min(100,rank.current/rank.next*100)}%"></i></span><em>${rank.level === 50 ? 'MAX' : `${rank.current} / ${rank.next} XP`}</em></span></button>
-      <div class="hub-title"><b>BOMB<span>RIFT</span></b><small>O ÚLTIMO REFÚGIO</small></div>
-      <div class="purse">${['shards','scrap','cores'].map((id,i)=>`<span title="${['Essências','Sucata','Núcleos'][i]}">${art('resource-'+id)}<b>${formatNumber(m[id])}</b></span>`).join('')}<button class="square" data-action="settings" aria-label="Configurações">${art('ui-Settings2')}</button></div></header>
-      <button data-action="title" class="back-title">‹ Menu principal</button>
-      <button data-action="contracts" class="bounties">${art('ui-Target')} Contratos ${rewardsReady(m) ? '<b class="reward-alert">!</b>' : ''}</button>
-      <div class="scene-actions"><button class="sign forge-sign" data-action="workshop">${art('ui-Swords')}OFICINA <kbd>B</kbd></button><button class="sign portal-sign" data-action="atlas">${art('part-compass')}EXPLORAR <kbd>M</kbd></button><button class="garden-hotspot" id="water" aria-label="Regar as flores com Faísca">${art('ui-Sprout')}<span>Regar flores</span></button></div>
-      <section class="next-run"><span class="tiny">PRÓXIMA FENDA</span><h1>${stage.world.name}</h1><p>${this.game.challenge.label} · Fase ${String(stage.number).padStart(2,'0')} · ${stage.name}</p><button class="pixel-button primary" data-action="atlas">${this.game.expedition && !this.game.expedition.ended ? 'CONTINUAR EXPEDIÇÃO':'INICIAR EXPEDIÇÃO'} <span>→</span></button></section>
-      <div class="peace"><span></span> Aqui, o pavio pode esperar.</div>
-      <nav class="dock" aria-label="Menu do refúgio">${[['atlas','part-compass','MAPA','M'],['workshop','ui-Swords','TALENTOS','B'],['shop','gear-salvager','LOJA','L'],['inventory','skill-capacity','MOCHILA','I'],['ranking','ui-Trophy','RANKING','R']].map(([action,id,label,key],i)=>`<button data-action="${action}" class="${i===0?'dock-primary':''}">${art(id)}<span>${label}</span><kbd>${key}</kbd></button>`).join('')}</nav>
-      <footer class="prototype-label"><span>O ÚLTIMO REFÚGIO</span><button data-action="music" id="launch-music-state">TOQUE PARA OUVIR</button><button data-action="guide">COMO JOGAR</button></footer>
+      ${campHud(meta)}
+      <div class="haven-scene">
+        <div class="haven-lights" aria-hidden="true">
+          <i class="haven-fire"></i><i class="haven-portal"></i>
+          ${Array.from({length:26}, (_,i) =>
+            `<i class="haven-mote" style="left:${15+(i*47)%71}%;top:${26+(i*13)%51}%;animation-duration:${3+i%5}s;animation-delay:-${i*.53}s"></i>`).join('')}
+        </div>
+        <button class="haven-sign haven-shop" data-action="shop" aria-keyshortcuts="L">${art('gear-salvager')}<span>Loja</span>${key('L')}</button>
+        <button class="haven-sign haven-map" data-action="atlas" aria-keyshortcuts="M">${art('part-compass')}<span>Mapa</span>${key('M')}</button>
+        <button class="haven-sign" id="water" aria-label="Regar as flores com Faísca">${art('ui-Sprout')}<span>Regar flores</span><span class="haven-short">Regar</span></button>
+        <div id="hero">
+          <div class="hero-shadow" aria-hidden="true"></div>
+          <div id="hero-sprite" aria-hidden="true"></div>
+          <button id="hero-interact" aria-label="Brincar com Faísca" title="Clique no Faísca: passarinhos, livro ou soneca"></button>
+          <span id="hero-thought" aria-hidden="true">Uma pausa. Só uma.</span>
+        </div>
+      </div>
+      ${campDock(this.game)}
     </div>`);
-    if (previousHero) {
-      this.root.querySelector('#hero').replaceWith(previousHero);
-      // The animator uses a stable host, including its viewport measurements.
-      const nextHub = this.root.querySelector('#hub');
-      previousHub.replaceChildren(...nextHub.childNodes); nextHub.replaceWith(previousHub);
-    } else this.life = refugeLife(this.root);
-    this.life.dress(m.outfit);
-    const embers = this.root.querySelector('#embers');
-    for (let i=0;i<20;i++) { const dot=document.createElement('i'); dot.style.cssText=`left:${15+Math.random()*70}%;top:${25+Math.random()*53}%;--duration:${3+Math.random()*6}s;--delay:-${Math.random()*10}s`; embers.append(dot); }
-
-  }
-  rows(limit = 10, stage = 0) {
-    const rows = this.ranking.records.filter(row=>!stage || row.stage === stage);
-    if (!rows.length && stage) return '<div class="home-ranking-empty"><p>Nenhuma expedição terminou nesta fase.</p></div>';
-    if (!rows.length) return '<div class="home-ranking-empty"><b>Seu nome pertence aqui.</b><p>Conclua uma expedição para registrar seu primeiro resultado.</p></div>';
-    return `<ol class="home-ranking-list">${rows.slice(0,limit).map((r,i)=>`<li>${i<3?art('part-medal-'+['first','second','third'][i]):`<em>${i+1}</em>`}<span>${r.victory?'CAMPANHA CONCLUÍDA':'A FAÍSCA RESISTIU'}<small>${['easy','medium','hard'].includes(r.report?.difficulty) ? r.report.difficulty.toUpperCase() : 'EASY'} · Fase ${r.stage} · ${r.kills} abates · ${new Date(r.date).toLocaleDateString(localeTag(),{day:'2-digit',month:'2-digit'})}</small></span><b>${formatNumber(r.score)}<small>PTS</small></b></li>`).join('')}</ol>`;
+    if (hero) this.root.querySelector('#hero').replaceWith(hero);
+    else this.life = refugeLife(this.root);
+    this.life.dress(meta.outfit);
   }
 }

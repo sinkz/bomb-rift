@@ -27,6 +27,7 @@ export class GlobalRanking {
     if(!row?.report||!this.current)return;
     const session=this.current;
     row.global={id:session.id,status:'saving'};
+    session.publication=row.global;
     const save=()=>session.promise.then(async valid=>{
       if(!valid)throw new RankingError('offline_run');
       const result=await this.request('runs/finish',{id:session.id,report:row.report});
@@ -38,7 +39,11 @@ export class GlobalRanking {
   async publish(row, values) {
     const saved=await row.global?.promise;if(!saved)throw new RankingError(row.global?.error||'offline_run');
     const response=await this.request('runs/publish',{id:saved.id,...values});
-    row.global.status='published';this.profile={...this.profile,...values};return response;
+    row.global.status='published';
+    // The profile can publish the same run while its end screen is behind the hall.
+    if (this.current?.id === saved.id && this.current.publication) this.current.publication.status='published';
+    this.profile={...this.profile,...values};
+    return response;
   }
   async leaderboard(stage=0,page=0) {
     const data=await this.request(`leaderboard?stage=${stage}&page=${page}`); if(!stage&&!page)this.rows=data.rows;return data;

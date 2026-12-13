@@ -21,14 +21,18 @@ function neighbor(origin, dx, dy) {
     const path = [...origin.parentElement.querySelectorAll('.star:not(.seal)')];
     return path[path.indexOf(origin) + dy];
   }
+  return nearest(origin,dx,dy,document.querySelectorAll('.star[data-inspect]'));
+}
+
+function nearest(origin, dx, dy, choices) {
   const center = el => {
     const r = el.getBoundingClientRect();
     return [r.left + r.width / 2, r.top + r.height / 2];
   };
   const [x,y] = center(origin);
   let best = null, score = Infinity;
-  for (const candidate of document.querySelectorAll('.star[data-inspect]')) {
-    if (candidate === origin) continue;
+  for (const candidate of choices) {
+    if (candidate === origin || !candidate.getClientRects().length) continue;
     const [a,b] = center(candidate);
     const along = dx * (a-x) + dy * (b-y);
     const offset = Math.abs(dy * (a-x) - dx * (b-y));
@@ -79,6 +83,11 @@ export function navigateMenu(event, modal, launch, atlas) {
     if (dy) focusNext(launch.root.querySelectorAll('.title-pick'),selected,dy);
     else if (activate && target.matches('.title-pick')) selected.click();
     else return false;
+  } else if (!launch.root.hidden && (dx || dy)) {
+    const origin = target.closest('#hub button');
+    const buttons = launch.root.querySelectorAll('#hub button:enabled');
+    const next = origin ? nearest(origin,dx,dy,buttons) : launch.root.querySelector('.next-run button');
+    if (next) next.focus({preventScroll:true});
   } else if (!atlas.root.hidden && (dx || dy)) {
     // Horizontal moves along a route. Vertical jumps to the next world.
     const to = atlas.selected + dx + 3 * dy;

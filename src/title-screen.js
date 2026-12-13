@@ -14,7 +14,7 @@ const marks = {
   fullscreen: 'M2 2H10V5H5V10H2ZM14 2H22V10H19V5H14ZM2 14H5V19H10V22H2ZM14 19H19V14H22V22H14Z',
   music: 'M9 5 22 2V17A4 3.6 0 1 1 19 13.5V7L12 8.7V19A4 3.6 0 1 1 9 15.5Z',
 };
-const mark = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${marks[id]}"/></svg>`;
+export const mark = id => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="${marks[id]}"/></svg>`;
 const choices = [
   ['atlas', 'Jogar'], ['workshop', 'Talentos'], ['refuge', 'Refúgio'], ['ranking', 'Ranking'], ['settings', 'Opções'],
 ];

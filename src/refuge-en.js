@@ -1,4 +1,5 @@
 export const REFUGE_EN = {
+  'Regar':'Water', 'Mapa':'Map', 'Personalizar Faísca':'Customize Spark',
   'Refúgio de Faísca': "Spark's refuge",
   'Brincar com Faísca': 'Play with Spark',
   'Clique no Faísca: passarinhos, livro ou soneca': 'Click Spark: birds, a book or a nap',

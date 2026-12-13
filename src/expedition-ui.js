@@ -1,6 +1,9 @@
 import { DIFFICULTIES, difficultyKeys, difficultyUnlocked } from '../shared/expedition.js';
 import { pixelIcon } from './pixel-art.js';
 
+const difficultyNames = {easy:'Fácil', medium:'Médio', hard:'Difícil'};
+export const difficultyName = id => Object.hasOwn(difficultyNames,id) ? difficultyNames[id] : difficultyNames.easy;
+
 export function lifeShop(game) {
   if (!game.expedition || game.expedition.ended) return '';
   const capped = game.lives >= 3, soldOut = game.expedition.purchases >= 3;
