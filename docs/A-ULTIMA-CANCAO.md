@@ -20,6 +20,19 @@ Cada derrota que encerra uma expedição deixa um pequeno Faísca no Refúgio. I
 
 Até quatro ecos passeiam juntos, ou três em telas compactas. O mais recente chega primeiro e os demais se revezam. Com **Reduzir movimento**, eles ficam parados e ainda respondem ao toque. A aparição de Lume tem seu próprio lugar na história. Treinos, abandonos, escudos e vidas extras preservam a contagem.
 
+### Cinema offline
+
+Rode `npm run song:cinema` e abra `shots/cancao/TODAS-AS-CENAS.html` no navegador. O arquivo inclui as artes, as vozes em português e inglês, a trilha e os modelos 3D. Pode ser copiado sozinho. As decisões duram uma sessão e o cinema não acessa o progresso do jogo. Os links com `#ecos` e `#rivais` abrem essas abas diretamente.
+
+- **História** reúne as 19 cenas, com os três finais, as quatro provocações de Zero e o Bis. **Assistir a todas** exibe também os caminhos alternativos. Em **Ver todas** é possível escolher uma cena, ler o roteiro ou ir direto a uma decisão.
+- **Fazer escolhas** segue uma rota por vez e pula os combates. Para chamar Lume, toque duas vezes na caixa e espere a resposta.
+- **Rivais** reúne 18 apresentações, 36 provocações e seis falas de fuga. Na campanha, os guardiões falam durante a fuga. No cinema, cada trecho toca sobre o retrato do guardião.
+- **Ecos da Fenda** usa derrotas de exemplo. Toque em cada vulto para ler sua lembrança. **Por que a Fenda se abriu?** contém spoilers e leva às cenas que explicam a origem do ciclo.
+
+Use **P** para pausar, **M** para silenciar e **Esc** para voltar. As setas mudam de fala. **B** e **N** voltam e avançam uma cena na sequência. **F** alterna a tela cheia nos navegadores compatíveis.
+
+Com Python, Playwright e Chrome instalados, rode `python qa/song-cinema.py` para testar a navegação e os finais. Acrescente `--flat` para testar sem WebGL e sem áudio. As opções `--play story` e `--play cast` verificam as filas em tempo real. Use `--lang en` para testar em inglês.
+
 ### Ensaio privado
 
 Rode `npm run song:review`. Os arquivos ficam em `shots/cancao/` e abrem direto no Chrome ou Edge com WebGL 2. Cada arquivo é autônomo.

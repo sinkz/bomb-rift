@@ -11,6 +11,7 @@
     "standalone": "node scripts/standalone.mjs",
     "song:review": "vite build && node scripts/standalone.mjs shots/cancao/BOMB-RIFT-3.html && node scripts/song-review.mjs",
     "song:screening": "node scripts/song-screening.mjs --zip",
+    "song:cinema": "node scripts/song-cinema.mjs",
     "song:balance": "node qa/song-balance.mjs",
     "report": "node scripts/visual-report/build.mjs",
     "encounters": "node scripts/encounters/build.mjs",

@@ -7,6 +7,7 @@ import { defineConfig } from 'vite';
 // split the offline game's module out of its single-file build.
 const pages = new Set(['BOMB-RIFT', 'MODELOS-3D', 'ELENCO-3D', 'ENCONTROS', 'RELATORIO-VISUAL']
   .map(name => '/standalone/' + name + '.html'));
+pages.add('/shots/cancao/TODAS-AS-CENAS.html');
 
 export default defineConfig({
   // Scan the source entry points only. Portable HTMLs hold hundreds of MB
