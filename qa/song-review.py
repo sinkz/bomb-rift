@@ -99,6 +99,13 @@ def run(b,w,h,modes):
             if mode=='home':
                 p.wait_for_selector('#lume[data-action=coffee]')
                 p.wait_for_selector('#song-table')
+            elif mode=='echoes':
+                p.wait_for_selector('button.camp-spirit[data-number="7"]')
+                assert p.locator('button.camp-spirit').count()==(4 if w>900 else 3)
+                p.locator('button.camp-spirit').first.focus()
+                p.keyboard.press('Enter')
+                p.wait_for_selector('#hero-thought[data-echo]')
+                assert 'Eco 7' in p.locator('#hero-thought').text_content()
             elif mode=='memories':
                 p.wait_for_selector('#song-stage[data-page=book] [aria-pressed=true][data-value=ruins]')
             else:
@@ -121,6 +128,9 @@ def run(b,w,h,modes):
             assert p.evaluate(UNCHANGED)
             assert not errors,errors
             print('OK',w,h,mode,flush=True)
+        p.goto((OUT/'ECOS.html').as_uri(),wait_until='commit')
+        p.wait_for_selector('button.camp-spirit[data-number="7"]')
+        assert p.evaluate(UNCHANGED) and not errors,errors
     except Exception:
         capture(p,'failed-review-'+str(w))
         print('Errors',errors,flush=True)
@@ -160,7 +170,7 @@ if __name__=='__main__':
         if '--screening' in sys.argv:
             screening(b)
         else:
-            run(b,1440,810,['opening','memories','rematch','key','home','duel'])
-            run(b,390,844,['duel','home'])
-            run(b,844,390,['home'])
+            run(b,1440,810,['opening','memories','rematch','key','home','duel','echoes'])
+            run(b,390,844,['duel','home','echoes'])
+            run(b,844,390,['home','echoes'])
         b.close()

@@ -486,7 +486,7 @@ function handleEvents() {
     if (event.type === 'mirrorEnd') {
       // A reload during the closing burst must not lose the win or the
       // rematch. Only the visual handoff waits for the last effects.
-      memory.resolveZero(event.won,game.encore,game.fatalSource,game.stats.dashes);
+      memory.resolveZero(event.won,game.encore,game.fatalSource,game.stats.dashes,game.player.outfit);
       if (!event.won) sound.play('dead');
       clearTimeout(celebracao);
       celebracao=setTimeout(()=>exitZero(event.won),event.won?1760:1040);
@@ -596,7 +596,7 @@ document.addEventListener('bomb-rift:language', () => {
   lastHud = ''; hud.last = ''; hud.buildStamp = '';
   if(game.zero) game.localize();
   updateHud();
-  if (!launch.root.hidden) launch.render();
+  if (!launch.root.hidden) { launch.life?.clear(); launch.render(); }
   else if (!atlas.root.hidden) atlas.render();
   if (modalType === 'settings') { showSettings(); $('#settings-language')?.focus(); }
   document.querySelectorAll('[data-language]').forEach(select => { select.value = getLocale(); });

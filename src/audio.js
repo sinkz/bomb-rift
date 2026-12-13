@@ -91,6 +91,7 @@ export class Sound {
   }
   play(name, event) {
     if (!this.enabled || !this.effectsVolume || this.muted || !this.ready || document.hidden) return;
+    if (name==='campEcho') return this.song.echo(event);
     if (name==='arena' || name==='map' || name==='bossFlee' || name==='bossDefeated') this.instruments.stop();
     if (name==='instrumentHit' && this.instruments.play(event)) return;
     if (name==='mirrorMark') this.instruments.load(WORLDS[event.motif]);
@@ -100,6 +101,7 @@ export class Sound {
     this.effects.play(name, event);
   }
   button(data, changed) {
+    if (data.echoLane!=null) return this.play('campEcho',Number(data.echoLane));
     if (data.skill || 'taunt' in data || data.move || hasOwnSound.has(data.action)) return;
     if (changed) this.play('uiForge');
     else if (back.has(data.action)) this.play('uiBack');

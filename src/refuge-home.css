@@ -13,6 +13,7 @@
 
 /* The walk and the light sources share one coordinate space with the landscape. */
 #hub {
+  --hero-size:clamp(88px,min(12.2vw,18.4dvh),203px);
   --rail:clamp(16px,2.1vw,42px); --left:max(var(--rail),env(safe-area-inset-left)); --right:max(var(--rail),env(safe-area-inset-right));
   --line:#4e6284; --night:#090e22; --brass:#ffe4a2; --shade:0 2px 0 #04091e,0 0 8px #03091e;
   position:relative; height:100%; overflow:clip; isolation:isolate; container-type:size;
@@ -48,7 +49,7 @@
 @keyframes campfire { 0%,45%,76%,100% { opacity:.7 } 23%,56%,87% { opacity:1; scale:1.28 } }
 
 #hero {
-  position:absolute; left:60%; top:59%; width:clamp(88px,min(12.2vw,18.4dvh),203px); aspect-ratio:1;
+  position:absolute; left:60%; top:59%; width:var(--hero-size); aspect-ratio:1;
   transform:translate(-50%,-84.375%); z-index:1;
 }
 /* Align the projected boot soles with the ground point at 84.375%.
@@ -212,7 +213,7 @@
   #hub .haven-map {left:70%;top:22%}
   #hub #water {left:32%;top:64%}
   .haven-sign img {width:30px}
-  #hero {width:clamp(85px,min(26vw,13.5dvh),160px)}
+  #hub {--hero-size:clamp(85px,min(26vw,13.5dvh),160px)}
   #hero-thought {max-width:34vw;font-size:14px;bottom:105%;padding:7px 11px}
   .haven-deck {flex-direction:column; align-items:stretch;gap:16px; bottom:max(16px,env(safe-area-inset-bottom))}
   .haven-dock {order:2;max-width:none}
@@ -283,7 +284,7 @@
 
 @media (max-height:730px) and (min-height:521px) and (max-aspect-ratio:1/1) {
   #hub .haven-scene {width:min(166cqw,137cqh); top:44%}
-  #hero {width:76px}
+  #hub {--hero-size:76px}
   #hero-thought {max-width:30vw;font-size:12px;padding:5px 8px}
   #hub #water {left:31.5%;top:65%}
   .haven-deck {gap:7px}
@@ -313,7 +314,7 @@
   #hub .haven-shop {top:33%}
   #hub .haven-sign {padding:3px 9px;gap:4px;min-height:39px;font-size:16px}
   .haven-sign img {width:24px}
-  #hero {width:clamp(70px,20dvh,94px)}
+  #hub {--hero-size:clamp(70px,20dvh,94px)}
   #hero-thought {font-size:12px; padding:5px 9px; max-width:23vw; bottom:104%;left:calc(50% - 44% * var(--walk,1))}
   #hero-thought::after {left:calc(44% + 26% * var(--walk,1))}
   .haven-deck {bottom:max(8px,env(safe-area-inset-bottom)); gap:18px}

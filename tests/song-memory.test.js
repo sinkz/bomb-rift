@@ -96,7 +96,10 @@ test('no taunt for spectators, training, another killer, abandonment, shield or 
   assert.equal(m.rival(stageFor(1)),null);
   g.result={victory:false};g.practice=true;g.fatalSource='champion';
   m.settle(g);
-  assert.equal(storage.getItem(SONG_KEY),null);
+  // These five lethal hits leave camp echoes, but none counts as a taunt.
+  const reloaded=new SongMemory(storage);
+  assert.equal(reloaded.state.echoes.total,5);
+  assert.ok(reloaded.state.rivals.every(r=>!r.pending && !r.losses));
   loss(m,1,'champion');
   m.setMode(true);
   assert.equal(m.rival(stageFor(1),true),null);

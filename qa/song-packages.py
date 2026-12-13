@@ -110,10 +110,31 @@ def smoke(b,mode,width,height,locale,sdk=None):
                 f.locator('.result-actions [data-action=ranking]').first.click()
                 f.wait_for_selector('#global-ranking-body[data-scope=local][data-status=ready]')
                 assert f.locator('[data-entry]').count()==1
-            f.evaluate("v=>localStorage.setItem('bomb-rift-song-v1',JSON.stringify(v))",dict(version=1,seals=SEALS,opened=True))
+            assert not f.evaluate("JSON.parse(localStorage.getItem('bomb-rift-song-v1'))?.echoes?.total")
+            f.evaluate("v=>localStorage.setItem('bomb-rift-song-v1',JSON.stringify(v))",
+                       dict(version=1,seals=SEALS,opened=True,echoes=dict(total=5,recent=[dict(stage=3,cause='solo',outfit='jade')])))
             p.reload(wait_until='domcontentloaded')
             f=p.frames[-1]
             f.wait_for_selector('.title-pick')
+            f.locator('.title-pick[data-action=refuge]').click()
+            f.wait_for_selector('#hero-sprite[data-model=spark] canvas')
+            f.wait_for_selector('.lume-echo')
+            assert f.locator('button.camp-spirit').count()==(4 if width>900 else 3)
+            # The renderer can be ready before the camp painting in a cold iframe.
+            f.evaluate("""async()=>{
+              const background=getComputedStyle(document.querySelector('.haven-scene')).backgroundImage;
+              const scene=new Image();
+              scene.src=background.slice(5,-2);
+              await Promise.all([scene.decode(),document.fonts.ready,...[...document.querySelectorAll('#hub img')].map(el=>el.decode())]);
+            }""")
+            visitor=f.locator('button.camp-spirit[data-number="5"]')
+            visitor.focus()
+            visitor.press('Enter')
+            f.wait_for_selector('#hero-thought[data-echo]')
+            assert ('Echo 5' if lang=='en' else 'Eco 5') in f.locator('#hero-thought').text_content()
+            f.wait_for_selector('button.camp-spirit[data-number="5"][data-pose=welcome]')
+            f.wait_for_timeout(450)
+            p.screenshot(path=OUT/(mode+str(width)+'-echoes.jpg'),quality=90)
             f.locator('[data-action=song]').first.click()
             f.locator('[data-song=gate]').click();f.locator('[data-song=cross]').click()
             f.wait_for_selector('[data-chapter=crossing]')

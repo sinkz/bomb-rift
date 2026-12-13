@@ -7,6 +7,7 @@ import { animateSpark } from '../src/arena-actors.js';
 import { installSpark } from '../src/spark-model.js';
 import { CampRig } from '../src/camp-model.js';
 import { CampRoutine } from '../src/camp-routine.js';
+import { dressEcho } from '../src/story/echo-paint.js';
 import { Group, Vector3 } from 'three';
 import { equipSpark } from '../src/spark-gear.js';
 import { CRESTS, ownsCrest, wearCrest } from '../src/crests.js';
@@ -167,6 +168,45 @@ const campHero=()=>{
   return {model,rig,pose:model.userData.pose,sample};
 };
 const point=joint=>joint.getWorldPosition(new Vector3());
+
+test('the spectral wash and prop animation never leak into another visitor or the campaign',()=>{
+  const battle=hero(), visitor=campHero(), sister=campHero();
+  const before=paints(battle);
+  const paint=dressEcho(visitor.model);
+  const paintSister=dressEcho(sister.model,true);
+  paint({tint:'#125687',scarf:'#ee4d2e'},.2);
+  paintSister({tint:'#12ffff',scarf:'#aaaa43'},3.6);
+  for (const model of [battle.userData.pose.model,heroAsset.scene]) {
+    model.traverse(p=>{if (p.isSkinnedMesh) assert.equal(p.geometry.attributes.wash,undefined);});
+  }
+  const surface=m=>m.pose.model.getObjectsByProperty('isSkinnedMesh',true).find(p=>p.visible);
+  const a=surface(visitor), b=surface(sister);
+  assert.ok(a.material.isShaderMaterial && b.material.isShaderMaterial);
+  assert.equal(a.material.uniforms.tint.value.getHexString(),'125687');
+  assert.equal(b.material.uniforms.ribbon.value.getHexString(),'aaaa43');
+  assert.equal(a.geometry.attributes.wash,b.geometry.attributes.wash);
+  assert.notEqual(a.geometry.index,b.geometry.index);
+  assert.equal(a.geometry.attributes.wash.count,a.geometry.attributes.position.count);
+  const {rig,pose,sample}=visitor;
+  assert.notEqual(rig.props.page,sister.rig.props.page);
+  assert.equal(rig.props.page.children[0].geometry,sister.rig.props.page.children[0].geometry);
+  for(const activity of ['warm','signal','flowers','smith']){
+    sample(activity,.8,true);
+    const hand=point(pose.hands[0]),helmet=point(pose.head);
+    for(let i=0;i<20;i++)sample(activity,.8,true);
+    assert.ok(hand.distanceTo(point(pose.hands[0]))<.00001);
+    assert.ok(helmet.distanceTo(point(pose.head))<.00001);
+  }
+  for(let t=.5;t<3.3;t+=.05) {
+    sample('smith',t);
+    assert.equal(rig.props.mallet.visible,true);
+    assert.ok(point(pose.hands[0]).distanceTo(point(rig.props.mallet))<.101);
+  }
+  sample('read',1.8);
+  assert.equal(rig.props.mallet.visible,false);
+  assert.equal(sister.rig.props.book.visible,false);
+  assert.deepEqual(paints(battle),before);
+});
 
 test('the refuge dresses an independent instance of the battle model and its overlays never accumulate',()=>{
   const battle=hero(), {model,rig,pose,sample}=campHero();

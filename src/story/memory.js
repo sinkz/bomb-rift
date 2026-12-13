@@ -1,5 +1,6 @@
 import { SKILLS } from '../skills.js';
 import { ENDINGS, RIVALS, WORLDS } from './script.js';
+import { addEcho, restoreEchoes } from './echo-history.js';
 
 export const SONG_KEY = 'bomb-rift-song-v1';
 export const VOICES = ['lume', 'spark'];
@@ -37,7 +38,7 @@ export function normalizeStory(data, bestStage=0) {
     seals, rivals, seen:seals.filter(id=>includes(data?.seen,id)), build:savedBuild(data?.build),
     voice:seals.includes('abyss') && VOICES.includes(data?.voice) ? data.voice : null,
     crossed:complete && data?.crossed === true,
-    defeats, victories,
+    defeats, victories, echoes:restoreEchoes(data?.echoes,rivals,defeats),
     retries:{normal:retry('normal',complete),encore:retry('encore',endings.includes('duet'))},
     encoreWins:endings.includes('duet') ? Math.min(victories,count(data?.encoreWins)) : 0,
     endings, glow:endings.includes('duet') && data?.glow !== false,
@@ -79,6 +80,7 @@ export class SongMemory {
     current.seen=current.seals.filter(id=>current.seen.includes(id) || local.seen.includes(id));
     current.endings=ENDINGS.filter(id=>current.endings.includes(id) || local.endings.includes(id));
     for (const key of ['victories','encoreWins','defeats']) current[key]=Math.max(local[key],current[key]);
+    if(local.echoes.total>current.echoes.total) current.echoes=local.echoes;
     current.crossed ||= local.crossed;
     current.opened ||= local.opened;
     this.state=current;
@@ -141,11 +143,14 @@ export class SongMemory {
       for (const [id,n] of Object.entries(savedBuild(game.skillLevels))) this.choices[id]=(this.choices[id]||0)+n;
     }
     if (!result.victory) {
-      if (game.fatalSource !== (hunt ? 'champion' : 'boss')) return;
-      record.losses++;
-      record.streak++;
-      record.pending = true;
-      record.solo = !hunt && game.fatalMove==='solo';
+      if (!game.fatalSource) return; // Quit through the pause menu.
+      addEcho(this.state.echoes,game.round,game.fatalSource,game.fatalMove,game.player?.outfit);
+      if (game.fatalSource === (hunt ? 'champion' : 'boss')) {
+        record.losses++;
+        record.streak++;
+        record.pending = true;
+        record.solo = !hunt && game.fatalMove==='solo';
+      }
       this.save();
       return;
     }
@@ -186,7 +191,7 @@ export class SongMemory {
     this.save();
     return true;
   }
-  resolveZero(won, encore=false, cause=null, dashes=null) {
+  resolveZero(won, encore=false, cause=null, dashes=null, outfit='ember') {
     this.sync();
     if (!this.complete || !this.state.crossed || (encore && !this.restored)) return;
     const run=this.state.retries[encore?'encore':'normal'];
@@ -196,7 +201,10 @@ export class SongMemory {
     if (won) {
       this.state.victories++;
       if (encore) this.state.encoreWins++;
-    } else this.state.defeats++;
+    } else {
+      this.state.defeats++;
+      addEcho(this.state.echoes,encore ? 20 : 19,cause,null,outfit);
+    }
     this.save();
   }
   end(id) {

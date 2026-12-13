@@ -40,7 +40,7 @@ export function campMemories(memory) {
   const cameo=`<div class="hero-shadow"></div><canvas id="lume-model" aria-hidden="true"></canvas>`;
   const lume=memory.restored
     ? `<button id="lume" translate="no" data-action="coffee" aria-label="${coffee}" title="${coffee}">${cameo}<span aria-hidden="true">♪</span></button>`
-    : memory.complete?`<div id="lume" class="spectral" aria-hidden="true">${cameo}</div>`:'';
+    : '';
   return `<div aria-hidden="true" class="camp-memories${memory.complete?' whole':''}">
     ${seals.includes('ruins')?'<i class="song-prop song-seat"></i>':''}
     ${seals.includes('abyss')?'<i class="song-prop song-picture"></i>':''}
@@ -48,5 +48,5 @@ export function campMemories(memory) {
     ${seals.includes('storm')?'<i class="song-prop song-case"></i>':''}
     ${bloom}
     ${memory.restored?'<i class="song-sunrise"></i>':''}
-  </div>${lume}${table}`;
+  </div><div class="camp-spirits"></div>${lume}${table}`;
 }

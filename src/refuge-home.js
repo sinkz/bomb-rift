@@ -91,6 +91,8 @@ export class LaunchScreen {
     this.root.addEventListener('click', e => {
       if (e.target.closest('#hero-interact')) this.life?.next();
       if (e.target.closest('#water')) this.life?.invite('water');
+      const visitor=e.target.closest('button.camp-spirit');
+      if (visitor) this.life?.greet(Number(visitor.dataset.echo));
     });
   }
   async refreshLeaders() {
@@ -118,6 +120,7 @@ export class LaunchScreen {
     }
     const hero = this.root.querySelector('#hero');
     const meta = this.game.meta;
+    this.memory?.sync();
     // Keep the animator and the current pose when returning from a station.
     setHTML(this.root, `<div id="hub">
       ${campHud(meta)}
@@ -147,6 +150,7 @@ export class LaunchScreen {
       this.life = refugeLife(this.root, this.campModel);
     }
     this.campModel.dress(meta,this.root.querySelector('.haven-portrait'),this.memory);
+    this.life.notice(this.memory?.state.echoes?.total);
     this.refreshLeaders();
   }
 }

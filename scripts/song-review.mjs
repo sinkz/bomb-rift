@@ -20,7 +20,7 @@ const voices=await Promise.all(roles.map(async(lines,index)=>({
 const view=await utf('scripts/song-review/view.html');
 const css=await utf('scripts/song-review/view.css');
 const run=await utf('scripts/song-review/launch.js');
-const props={voices,seals:WORLDS};
+const props={voices,seals:WORLDS,echoes:JSON.parse(await utf('scripts/song-review/echoes.json'))};
 const art=await data('src/assets/song/duet.webp');
 const zero=await data('src/assets/song/zero.webp');
 const font=await data('src/assets/overdrive/title.webp');
@@ -35,4 +35,7 @@ const output=original.replace(tag,tag+'await window.reviewReady;')
     </body>`);
 await mkdir(new URL(folder,root),{recursive:true});
 await writeFile(new URL(folder+'ENSAIO.html',root),output);
+// Also give the refuge a direct, disposable preview with the same isolated save.
+const echoes=output.replace('</body>',`<script>document.querySelector('#soundcheck [data-play=echoes]').click()</script></body>`);
+await writeFile(new URL(folder+'ECOS.html',root),echoes);
 console.log('Ensaio offline · '+roles.length+' rivais · '+folder+'ENSAIO.html · '+(Buffer.byteLength(output)/1048576).toFixed(1)+' MiB');

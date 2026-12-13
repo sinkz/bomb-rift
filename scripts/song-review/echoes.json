@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "opened": true,
+  "seals": ["ruins", "forge", "abyss"],
+  "echoes": {
+    "total": 7,
+    "recent": [
+      {"stage":1, "cause":"horde",    "outfit":"ember"},
+      {"stage":1, "cause":"bomba",    "outfit":"ember"},
+      {"stage":3, "cause":"boss",     "outfit":"rose"},
+      {"stage":4, "cause":"champion", "outfit":"jade"},
+      {"stage":5, "cause":"chao",     "outfit":"ember"},
+      {"stage":6, "cause":"boss",     "outfit":"polar"},
+      {"stage":9, "cause":"solo",     "outfit":"royal"}
+    ]
+  }
+}

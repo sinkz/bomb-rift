@@ -19,13 +19,15 @@ DEST = ROOT/'shots'/'cancao'
 FPS = 30
 RATE = 48000
 FFMPEG = ['ffmpeg','-hide_banner','-loglevel','error','-y']
-NAMES = {'opening':'PROLOGO','rivals':'RIVAIS','revenge':'REVANCHE'}
+NAMES = {'opening':'PROLOGO','rivals':'RIVAIS','revenge':'REVANCHE','echoes':'ECOS'}
 
 def setup(p, args):
     p.add_init_script(path=ROOT/'qa'/'song-clock.js')
     if args.mode!='opening':
         state = dict(version=1,opened=True)
-        if args.mode=='revenge':
+        if args.mode=='echoes':
+            state=json.loads((ROOT/'scripts/song-review/echoes.json').read_text(encoding='utf-8'))
+        elif args.mode=='revenge':
             state.update(seals=['ruins','forge','abyss','garden','storm','frost'],voice='lume',
                          build={'dash':2,'power':2,'range':3},crossed=True,defeats=1,
                          retries={'normal':{'streak':1,'bomb':True}})
@@ -43,6 +45,23 @@ def setup(p, args):
       await document.fonts.ready;
       await capture.arm();
     }""")
+    if args.mode=='echoes':
+        p.evaluate("""async()=>{
+          bombRiftDev.actions.refuge();
+          const cues=[[4.43,7],[11.12,2],[16.33,1]];
+          capture.steer=t=>{
+            if (cues.length && t>=cues[0][0]) {
+              const [,id]=cues.shift();
+              const el=document.querySelector('button.camp-spirit[data-number="'+id+'"]');
+              if(!el) throw new Error('Missing visitor '+id+' at '+t);
+              el.click();
+            }
+            capture.done=t>=21;
+          };
+          await document.fonts.ready;
+          await Promise.all([...document.querySelectorAll('#hub img')].map(img=>img.decode()));
+        }""")
+        return
     if args.mode=='rivals':
         p.evaluate("""async fps=>{
           const {stageFor}=await import('/src/campaign.js');
@@ -130,9 +149,11 @@ def capture(p, args, folder):
             samples=p.evaluate('a=>capture.pcm(a)',[offset,min(RATE,n_samples-offset)])
             audio.writeframes(base64.b64decode(samples))
     path=DEST/(NAMES[args.mode]+'.mp4')
+    # The ambient refuge mix is gentler than the cutscenes and battles.
+    gain='volume=9dB,' if args.mode=='echoes' else ''
     subprocess.run(FFMPEG+['-i',str(folder/'silent.mp4'),'-i',str(folder/'mix.wav'),
                    '-c:v','copy','-c:a','aac','-b:a','192k','-af',
-                   'afade=t=out:st=%.3f:d=0.26'%(frame/FPS-.27),
+                   gain+'afade=t=out:st=%.3f:d=0.26'%(frame/FPS-.27),
                    '-movflags','+faststart',str(path)],check=True)
     print(path,frame/FPS,'s')
 

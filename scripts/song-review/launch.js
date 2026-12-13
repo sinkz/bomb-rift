@@ -73,7 +73,7 @@ for(const button of ui.querySelectorAll('[data-play]'))button.onclick=()=>{
   const mode=button.dataset.play;
   const end=mode==='home',retry=mode==='rematch',key=mode==='key';
   const entry=mode==='opening';
-  const state=entry?{version:1}:{
+  const state=mode==='echoes'?library.echoes:entry?{version:1}:{
     version:1,opened:true,seals:library.seals,voice:'lume',
     build:{power:2,range:3,dash:2},crossed:end||key||retry,
     victories:end?2:key?1:0,encoreWins:end?1:0,
@@ -90,7 +90,7 @@ for(const button of ui.querySelectorAll('[data-play]'))button.onclick=()=>{
     if (entry) {
       click('.title-pick[data-action=atlas]');
       click('#atlas [data-action=start]');
-    } else if(end) {
+    } else if(end || mode==='echoes') {
       click('.title-pick[data-action=refuge]');
     } else {
       click('#launch [data-action=song]');

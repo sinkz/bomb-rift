@@ -255,11 +255,17 @@ test('saved sound settings stay independent and repeated gestures only fetch a m
   for (let i = 0; i < 12; i++) { sound.init(); sound.update(game, 'refuge'); }
   assert.equal(requests, 1);
   assert.equal(sound.inspect().playback, 'playing');
+  const previous=sound.effects.voices.active.size;
+  sound.button({echoLane:'1'});
+  assert.equal(sound.song.foley.active.size,2);
+  assert.equal(sound.effects.voices.active.size,previous);
   sound.musicEnabled = false; sound.update(game, 'refuge'); sound.button({ action: 'atlas' });
   assert.equal(sound.recorded.voice, null);
   assert(sound.effects.voices.active.size > 0);
   game.start(1);
   sound.musicEnabled = true; sound.enabled = false; sound.update(game);
+  sound.button({echoLane:'2'});
+  assert.equal(sound.song.foley.active.size,0);
   assert.equal(sound.effects.voices.active.size, 0); assert(sound.music.voices.active.size > 0);
   sound.enabled = true; sound.update(game);
   sound.play('pickup', { entityType: 'relic' }); ctx.currentTime += .18;

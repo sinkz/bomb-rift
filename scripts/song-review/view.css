@@ -39,7 +39,8 @@
 #soundcheck #review-title em {color:var(--flame);letter-spacing:-.015em}
 #soundcheck .check-panel p {font:600 clamp(17px,min(1.7vw,2.65dvh),28px)/1.18 Barlow,sans-serif;text-shadow:0 2px 5px #03051a}
 #review-menu nav {display:grid;grid-template-columns:1fr 1fr;gap:clamp(5px,1dvh,10px) 6px;margin-top:3.5dvh}
-#review-menu button[data-play=opening] {grid-column:1/-1;min-height:clamp(54px,7.2dvh,86px);justify-content:center;font-size:clamp(22px,min(2.25vw,3.5dvh),42px)}
+#review-menu button[data-play=opening] {min-height:clamp(54px,7.2dvh,86px);justify-content:center;font-size:clamp(22px,min(2.25vw,3.5dvh),42px)}
+#review-menu button[data-play=echoes]:not(:hover,:focus-visible) {background:linear-gradient(115deg,#153c60,#103253);color:#acffff;border-color:#46d2e2}
 #review-menu footer {color:#c1cee9;font:600 clamp(13px,1.1vw,19px)/1.4 Barlow,sans-serif}
 #review-menu footer span {color:var(--ivory)}
 #review-voices {min-height:100dvh;background:radial-gradient(ellipse at 66% 38%,#193258e6,#090f23f9 60%);padding:4dvh 6vw;display:flex;flex-direction:column;gap:3.2dvh}

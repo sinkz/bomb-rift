@@ -610,7 +610,7 @@ export class Game {
       this.expedition.lives--; this.stats.revives++; this.restoreHealth(this.player.maxHp);
       this.player.invincible = 4; this.player.slow = 0;
       this.emit('revive', { x: this.player.x, z: this.player.z });
-    } else if (!this.player.hp) this.die(source?.tipo,impact?.move);
+    } else if (!this.player.hp) this.die(source?.tipo || 'golpe',impact?.move);
   }
   damageEnemy(enemy, damage) {
     if (!this.active || enemy.hp <= 0) return;

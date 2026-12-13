@@ -50,16 +50,16 @@ function songbird() {
   part(bird,orb,sky,-.002,.324,0,.077,.033,.034).rotation.z=.63;
   part(bird,orb,0x1667dd,.174,.152,0,.131,.038,.052).rotation.z=.42;
   mergeParts(bird);
-  const wings=[-1,1].map(side=>{
+  for(const side of [-1,1]) {
     const wing=new THREE.Group();
+    wing.name='wing'+side;
     part(wing,orb,0x124cb7,.023,0,.048*side,.103,.048,.094);
     part(wing,orb,sky,.041,-.002,.106*side,.081,.029,.065);
     mergeParts(wing);
     wing.position.set(.022,.167,.078*side);
     bird.add(wing);
-    return wing;
-  });
-  return {bird,wings};
+  }
+  return bird;
 }
 
 function fieldGuide() {
@@ -74,12 +74,24 @@ function fieldGuide() {
   part(book,block,honey,.16,0,.076,.103,.103,.017).rotation.set(0,-.27,.785);
   mergeParts(book);
   const page=new THREE.Group();
+  page.name='page';
   part(page,block,white,.14,0,0,.285,.307,.01);
   for(const y of [-.08,-.04,.008,.07]) part(page,block,0xd7a770,.143,y,.008,.181,.012,.003);
   mergeParts(page);
   page.position.z=-.095;
   book.add(page);
-  return {book,page};
+  return book;
+}
+
+function chimeMallet() {
+  // The grip is the pivot, so the bell and its spark land together.
+  const handle=new THREE.Group();
+  part(handle,rod,0x813c32,0,.18,0,.049,.74,.049);
+  for(const y of [-.15,.34]) part(handle,rod,honey,0,y,0,.066,.066,.066);
+  part(handle,block,ink,0,.52,0,.38,.245,.2);
+  for(const x of [-.18,.18]) part(handle,block,gold,x,.52,0,.075,.27,.23);
+  part(handle,block,sky,0,.52,.108,.126,.126,.043).rotation.z=.785;
+  return mergeParts(handle);
 }
 
 function flower(color) {
@@ -95,23 +107,39 @@ function flower(color) {
 }
 
 const smooth=THREE.MathUtils.smoothstep;
+// Copy the hinges, but bake each prop's geometry just once for all visitors.
+const models=new Map();
+function prop(factory) {
+  if (!models.has(factory)) models.set(factory,factory());
+  return models.get(factory).clone();
+}
+function flowerbed() {
+  const flowers=new THREE.Group();
+  [0xff5466,white,0xff7e20].forEach((color,i)=>{
+    const bud=flower(color);
+    bud.position.set(.852+i*.216,-.012,1.1+Math.sin(i*1.7)*.14);
+    flowers.add(bud);
+  });
+  return flowers;
+}
+const dropsShape=new THREE.OctahedronGeometry(1);
+export const strikeBeat=t=>Math.pow(Math.max(0,Math.cos((t-.8)*Math.PI*2/.85)),3);
 export class CampProps {
   constructor(scene) {
-    const flowers=new THREE.Group();
-    [0xff5466,white,0xff7e20].forEach((color,i)=>{
-      const bud=flower(color);
-      bud.position.set(.852+i*.216,-.012,1.1+Math.sin(i*1.7)*.14);
-      flowers.add(bud);
-    });
-    this.can=wateringCan();
-    Object.assign(this,songbird(),fieldGuide(),{flowers});
-    this.drops=new THREE.InstancedMesh(new THREE.OctahedronGeometry(1),new THREE.MeshBasicMaterial({color:sky,toneMapped:false}),26);
+    this.can=prop(wateringCan);
+    this.bird=prop(songbird);
+    this.wings=[-1,1].map(side=>this.bird.getObjectByName('wing'+side));
+    this.book=prop(fieldGuide);
+    this.page=this.book.getObjectByName('page');
+    this.flowers=prop(flowerbed);
+    this.mallet=prop(chimeMallet);
+    this.drops=new THREE.InstancedMesh(dropsShape,new THREE.MeshBasicMaterial({color:sky,toneMapped:false}),26);
     this.drops.frustumCulled=false;
     this.drops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.temp=new THREE.Object3D();
     this.tip=new THREE.Vector3();
     this.otherGrip=new THREE.Vector3();
-    this.objects=[this.can,this.bird,this.book,flowers,this.drops];
+    this.objects=[this.can,this.bird,this.book,this.flowers,this.mallet,this.drops];
     scene.add(...this.objects);
     this.hide();
   }
@@ -123,6 +151,14 @@ export class CampProps {
     if (activity==='birds') this.perch(pose,age,duration,gain);
     if (activity==='read') this.openBook(pose,age,gain);
     if (activity==='cheer') this.sparkles(age);
+    if (activity==='smith') {
+      const mallet=this.mallet;
+      mallet.visible=true;
+      pose.hands[0].getWorldPosition(mallet.position);
+      mallet.position.z+=.1;
+      mallet.rotation.set(.14,-.14,.56+1.14*strikeBeat(age));
+      mallet.scale.setScalar(gain);
+    }
   }
   perch(pose,t,duration,gain) {
     const {bird,wings}=this;
@@ -156,7 +192,7 @@ export class CampProps {
     const {can,tip,drops,flowers}=this;
     can.visible=true;
     pose.hands[1].getWorldPosition(can.position);
-    const tilt=smooth(t,.45,1.14)*smooth(duration-t,.57,1.16);
+    const tilt=smooth(t,.45,1.14)*smooth(duration-t,.57,1.16)*gain;
     can.rotation.set(0,-.19+.115*Math.sin(t*2),-.027-tilt*(.682+.049*Math.sin(t*4)));
     can.scale.setScalar(gain);
     can.localToWorld(tip.set(.57,-.035,.05));

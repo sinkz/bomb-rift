@@ -38,13 +38,26 @@
 }
 .song-bud:nth-child(3n) {background:radial-gradient(#ffb400 20%,transparent 26%),radial-gradient(ellipse 26% 50%,#ffec6c 95%,transparent),radial-gradient(ellipse 50% 26%,#ffd05f 95%,transparent)}
 #hub #lume {
-  position:absolute;left:49.9%;top:55%;width:clamp(58px,8.7%,180px);aspect-ratio:1;
+  position:absolute;left:49.9%;top:55%;width:clamp(48px,7.55%,calc(.72 * var(--hero-size)));aspect-ratio:1;z-index:1;
   padding:0;border:0;background:none;transform:translate(-50%,-84.375%);border-radius:50%;
 }
 #hub #lume .hero-shadow {width:74%;height:22%}
 #lume-model {position:absolute;inset:-41.5% auto auto -72%;width:244%;height:157%;pointer-events:none;filter:drop-shadow(0 2px 2px #0a081b75)}
 #hub #lume:is(:focus-visible,:hover) #lume-model {filter:drop-shadow(0 0 6px #ffc949)}
-#hub #lume.spectral {pointer-events:none;opacity:.44;mix-blend-mode:screen;filter:hue-rotate(52deg);animation:song-echo 8.3s ease-in-out infinite}
+.camp-spirits {position:absolute;inset:0;pointer-events:none;z-index:1}
+#hub .camp-spirit {
+  position:absolute;left:0;top:0;display:block;aspect-ratio:1;border-radius:50%;padding:0;
+  pointer-events:auto;touch-action:manipulation;will-change:transform
+}
+#hub .camp-spirit[aria-hidden=true] {pointer-events:none}
+.camp-spirit canvas {
+  position:absolute;top:100%;pointer-events:none;transform:translateY(-75%);
+  image-rendering:auto
+}
+#hub button.camp-spirit:is(:hover,:focus-visible) canvas {filter:brightness(1.21) drop-shadow(0 0 4px #5adcffaa)}
+#hub .camp-spirit:focus-visible {outline-width:2px;outline-offset:2px}
+#hero-thought[data-echo] {background:#d2fcff;color:#15193d;border-color:#162e56;white-space:pre-line}
+#hero-thought[data-echo]::after {background:#d2fcff;border-color:#162e56}
 #lume span {
   position:absolute;left:8%;top:-11%;font:bold clamp(20px,2.1vw,38px)/1 Georgia,serif;
   color:#fff4ad;text-shadow:0 2px 3px #141233,0 0 10px #ff8c24;animation:song-key 1.7s ease-in-out infinite;
@@ -55,7 +68,6 @@
 }
 @keyframes song-key {0%,100%{transform:rotate(-6deg)}50%{transform:rotate(7deg) translateY(-3px);filter:drop-shadow(0 0 9px #00e8ff)}}
 @keyframes song-bud {0%,100%{transform:translateY(8%) scale(.81)}50%{transform:translateY(-12%)}}
-@keyframes song-echo {0%,100%{opacity:.15}45%,58%{opacity:.64;translate:0 -5%}}
 @keyframes song-chime {0%,100%{filter:drop-shadow(0 2px 3px #070621ab)}50%{filter:drop-shadow(0 0 8px #1befe9)}}
 @media(max-width:850px) {
   #hub .haven-sign.song-link {left:46%;top:22%;font-size:16px;gap:4px;padding:3px 7px}
@@ -64,7 +76,7 @@
 @media(max-width:590px) {
   #hub .haven-sign.song-link {top:10%;left:47%}
   #hub .haven-sign.song-link::after {display:none}
-  #hub #lume {width:10.6%;left:48.6%}
+  #hub #lume {width:calc(.66 * var(--hero-size));left:48.6%}
   #launch .title-foot .title-song {padding:.35em .68em;font-size:14px;gap:.16em}
   #launch .title-foot .title-song .music-key {width:1.5em}
   #launch .title-foot .title-song em {display:none}
@@ -75,8 +87,25 @@
   #launch .title-foot .title-song {max-width:116px}
   #launch .title-foot .title-song .music-key {width:1.12em}
 }
+/* Short phones show a Top 5 badge to the left of the music box. With
+   the full leader row, keep both signs below its bottom edge. */
+@media(max-width:590px) and (min-height:521px) and (max-aspect-ratio:1/1) {
+  #hub:has(.leaders) .haven-sign.song-link {
+    left:54%;top:max(10%,calc(50% - 43.5cqh + 136px));min-height:36px;
+    padding-inline:6px;font-size:clamp(13px,4vw,16px)
+  }
+  #hub #hero-thought[data-echo] {max-width:37vw;padding:4px 6px;font-size:clamp(11.5px,3.1vw,13px)}
+}
+@media(max-width:380px) and (min-height:521px) and (max-height:699px) {
+  #hub:has(.leaders) .haven-sign.song-link {left:52%;padding-inline:4px}
+}
+@media(min-width:350px) and (max-width:590px) and (min-height:700px) and (max-aspect-ratio:9/10) {
+  #hub:has(.leaders) {--below-leader:calc(50% - 43.5cqh + max(201px,16cqh + 74px))}
+  #hub:has(.leaders) .haven-sign.song-link {top:max(10%,var(--below-leader));left:48%}
+  #hub:has(.leaders) .haven-map {top:max(22%,var(--below-leader))}
+}
 @media(max-height:510px) {
-  #hub #lume {width:8.2%;left:49.2%;top:57.2%}
+  #hub #lume {left:49.2%;top:57.2%}
   #hub #lume~#hero #hero-thought {left:calc(50% - 14% * var(--walk,1));max-width:20vw}
   #hub #lume~#hero #hero-thought::after {left:calc(45% + 12% * var(--walk,1))}
   #hub .haven-sign.song-link {top:26.5%;left:46%;min-height:33px;font-size:15px;gap:4px;padding:2px 8px}

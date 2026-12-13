@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { Turntable } from './turntable.js';
 import { animateSpark } from './arena-actors.js';
-import { CampProps } from './camp-props.js';
+import { CampProps, strikeBeat } from './camp-props.js';
 import { dressTwin, lumeFlower } from './story/cast.js';
+import { CampEchoes } from './story/camp-echoes.js';
 
 const smooth=THREE.MathUtils.smoothstep;
 const mix=THREE.MathUtils.lerp;
@@ -38,10 +39,10 @@ export class CampRig {
   sample(state) {
     const {time,dt,age,pose:task,walking,reduced,duration}=state;
     const {hero,player,game}=this, pose=hero.userData.pose;
-    const gain=smooth(age,0,.46)*smooth(duration-age,0,.42);
+    const gain=smooth(age,0,.46)*smooth(duration-age,0,.42)*(state.weight??1);
     const looking=task==='birds' || task==='water';
-    const turn=walking ? (state.towards?-.91:2.28) :
-      looking ? -.16 : task==='read' ? -.08 : task==='welcome' ? -.29 : -.37;
+    const turn=state.yaw ?? (walking ? (state.towards?-.91:2.28) :
+      looking ? -.16 : task==='read' ? -.08 : task==='welcome' ? -.29 : -.37);
     const diff=turn-this.yaw;
     this.yaw=reduced ? turn : this.yaw+Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-dt*10));
     game.active=walking;
@@ -74,11 +75,14 @@ export class CampRig {
       }
       // Meet the lower refuge camera rather than looking above it.
       pose.head.rotation.x+=.185;
+      pose.head.rotation.y+=state.glance || 0;
       this.brows.scale.y=task==='sleep' ? 1-gain*.73 : .75;
       this.brows.position.y+=.009;
       if (looking) this.reach(pose,task==='water',age,gain);
       if (task==='read') this.read(pose,age,gain);
       if (task==='sleep') this.nap(pose,age,gain);
+      if (task==='warm' || task==='signal' || task==='smith' || task==='flowers')
+        this.tend(pose,task,age,gain);
       if (task==='welcome' && action) {
         const wave=smooth(action.age,0,.42)*smooth(action.duration-action.age,0,.4);
         this.limbs[1].sleeve.rotation.z+=wave*(.33+.34*Math.sin(age*13));
@@ -86,6 +90,27 @@ export class CampRig {
       }
     }
     this.props.draw(pose,state,gain);
+  }
+  tend(pose,task,t,gain) {
+    const low=task==='flowers', fire=task==='warm', smith=task==='smith';
+    const beat=smith ? strikeBeat(t) : 0;
+    const down=low?.16:fire?.06:.07*beat;
+    const reach=low?.82:fire?1.31:smith?1.93-beat*1.15:1.76;
+    this.jacket.position.y-=gain*down;
+    this.jacket.rotation.x+=gain*(low?.28:.08+.15*beat);
+    pose.head.rotation.x+=gain*(low?.19:fire?.16:smith?.17+.13*beat:-.19);
+    pose.head.rotation.z+=gain*Math.sin(t*3)*.08;
+    for (const {sleeve,cuff,leg,side} of this.limbs) {
+      const used=fire || low || (smith ? side<0 : side>0);
+      if (low) {
+        leg.rotation.x-=gain*.9;
+        leg.position.y-=gain*.19;
+      }
+      if(!used) continue;
+      sleeve.rotation.x=mix(sleeve.rotation.x,-reach+.09*Math.cos(t*5+side),gain);
+      sleeve.rotation.z=mix(sleeve.rotation.z,side*(fire?-.24:.29),gain);
+      cuff.rotation.x-=gain*(.27+.12*Math.sin(t*6));
+    }
   }
   reach(pose,watering,t,gain) {
     const {sleeve,cuff}=this.limbs[1];
@@ -149,13 +174,16 @@ export class CampModel extends Turntable {
     this.hero=this.arena.makePlayer();
     this.scene.add(this.hero,fire);
     this.rig=new CampRig(this.hero,this.scene);
+    this.echoes=new CampEchoes(this, (visitor,group)=>new CampRig(visitor,group));
   }
   span() { return 1.32; }
   dress(meta,portraitHost,memory) {
     this.meta=meta;
     this.portraitHost=portraitHost;
     this.glow=!!memory?.state.glow;
-    this.companion=portraitHost?.closest('#hub')?.querySelector('#lume-model');
+    const hub=portraitHost?.closest('#hub');
+    this.companion=hub?.querySelector('#lume-model');
+    this.memory=memory;
     this.lastTwin=null;
     this.changed=true;
   }
@@ -248,10 +276,11 @@ export class CampModel extends Turntable {
     }
     const still=state.reduced && this.soft && this.pose===state.pose && !this.changed;
     this.soft=state.reduced;
-    if (!this.begin(state.dt,!still)) return;
+    if (!this.begin(state.dt,!still || this.echoes.needsLayout())) return;
     if (this.changed) {
       this.changed=false;
       this.rig.dress(this.meta);
+      this.echoes.attach(host.closest('.haven-scene'),this.memory);
       if (this.glow && !this.flower && this.hero.userData.pose.native) {
         this.flower=lumeFlower();
         this.hero.userData.pose.head.add(this.flower);
@@ -260,6 +289,7 @@ export class CampModel extends Turntable {
       this.updatePortrait();
     }
     this.pose=state.pose;
+    this.echoes.draw(state);
     this.drawTwin(state);
     this.rig.sample(state);
     this.render.render(this.scene,this.camera);

@@ -164,6 +164,13 @@ export class SongScore {
       }
     }
   }
+  echo(lane) {
+    const now=this.ctx.currentTime+.024;
+    const pan=[-.28,.2,.42,-.5][lane];
+    const key=[74,77,81,69][lane];
+    this.foley.play('glass',now,hz(key),.63,.135,{pan,space:true});
+    this.foley.play('pluck',now+.14,hz(key+12),.38,.07,{pan,space:true});
+  }
   cue(fx) {
     const now=this.ctx.currentTime+.035;
     this.foley.stop();
