@@ -12,7 +12,8 @@
     "report": "node scripts/visual-report/build.mjs",
     "encounters": "node scripts/encounters/build.mjs",
     "cast": "node lab/cast/pack.mjs",
-    "build:cloudflare": "node scripts/build-cloudflare.mjs"
+    "build:cloudflare": "node scripts/build-cloudflare.mjs",
+    "build:portals": "node scripts/build-portals.mjs"
   },
   "dependencies": {
     "@fontsource/barlow": "^5.3.1",

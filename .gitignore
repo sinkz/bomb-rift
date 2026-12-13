@@ -4,6 +4,7 @@ dist/
 *.log
 
 dist-cloudflare/
+dist-portals/
 bomb-rift-cloudflare.zip
 .wrangler/
 .npm-cache/

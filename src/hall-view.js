@@ -23,8 +23,8 @@ const paths = {
 export const glyph = name => `<svg class="hall-glyph" aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[name]}"/></svg>`;
 export const scopes = {global:'Global', local:'Local', profile:'Meu perfil'};
 
-export function hallFrame(scope) {
-  const tabs = Object.entries(scopes).map(([key, title]) => `<button data-board-scope="${key}" aria-pressed="${key === scope}">${glyph(key)}${title}</button>`);
+export function hallFrame(scope, localOnly = false) {
+  const tabs = Object.entries(localOnly ? {local:scopes.local} : scopes).map(([key, title]) => `<button data-board-scope="${key}" aria-pressed="${key === scope}">${glyph(key)}${title}</button>`);
   return `<header class="hall-head">
     ${pixelIcon('Trophy')}
     <div><span class="hall-kicker">Temporada das expedições · Beta</span><h2 id="modal-title">Salão das Faíscas</h2></div>

@@ -8,7 +8,9 @@ export function resolveLocale(saved, languages = []) {
   return /^pt(-|$)/i.test(language || '') ? 'pt-BR' : 'en';
 }
 let saved; try { saved = globalThis.localStorage?.getItem(LOCALE_KEY); } catch {}
-let locale = resolveLocale(saved, typeof document === 'undefined' ? [] : globalThis.navigator?.languages || []);
+// CrazyGames starts in English, then applies the portal locale when its SDK is ready.
+const defaultEnglish = typeof document === 'undefined' || import.meta.env?.MODE === 'crazygames';
+let locale = resolveLocale(saved, defaultEnglish ? [] : globalThis.navigator?.languages || []);
 export const getLocale = () => locale;
 export const localeTag = () => locale === 'en' ? 'en-US' : 'pt-BR';
 export const formatNumber = (value, options) => Number(value).toLocaleString(localeTag(), options);

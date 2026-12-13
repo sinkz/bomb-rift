@@ -44,6 +44,7 @@ import { crestFor } from './crests.js';
 import { Refuge, resourceCost } from './refuge.js';
 import { LocalRanking } from './ranking.js';
 import { GlobalRanking } from './global-ranking.js';
+import { connectCrazyGames } from './portal.js';
 import { resultMarkup, mountPublication } from './ranking-view.js';
 import { mountBoard } from './hall.js';
 import { LaunchScreen } from './launch.js';
@@ -88,7 +89,12 @@ let rankingStorage; try { rankingStorage = localStorage; } catch {}
 const ranking = new LocalRanking(rankingStorage); let lastRunScore = null;
 // Stage-only records remain stored under the old key; campaign scores have their own season.
 ranking.records = ranking.records.filter(row => row.version === SCORE_VERSION && row.report?.kind === 'campaign');
-const globalRanking = new GlobalRanking();
+const crazyGames = import.meta.env.MODE === 'crazygames';
+const localOnly = crazyGames || import.meta.env.MODE === 'itch';
+// Static uploads run on portal-owned origins without our authenticated /api.
+const globalRanking = localOnly
+  ? { config: { available: false, localOnly: true }, topFive: async () => [] }
+  : new GlobalRanking();
 let scene, wardrobe, bestiary, fatal = false, modalType = null, returnFocus = null;
 let highQuality = true, reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const DISPLAY_KEY = 'bomb-rift-display';
@@ -121,7 +127,8 @@ const refuge = new Refuge(meta, { icon });
 const hud = new GameHud(game, { icon, icons });
 const atlas = new Atlas(game, { icon, icons, bossSources });
 const launch = new LaunchScreen(game, atlas, globalRanking); launch.show();
-globalRanking.init().then(()=>launch.refreshLeaders());
+if (!localOnly) globalRanking.init().then(()=>launch.refreshLeaders());
+const reportGameplay = crazyGames ? connectCrazyGames(setLocale) : null;
 document.addEventListener('menu-move', () => sound.play('uiMove'));
 document.addEventListener('difficulty-change', () => { saveMeta(); updateHud(); });
 document.addEventListener('guardian-taunt', () => { sound.init(); intro.show(atlas.stage, true); });
@@ -132,7 +139,7 @@ icons();
 function saveMeta() { try { localStorage.setItem('bomb-rift-v1', JSON.stringify(meta)); } catch { toast('O navegador não permitiu salvar a evolução. Ela continuará disponível nesta sessão.'); } }
 function toast(text) { setText($('#toast'), text); $('#toast').classList.add('visible'); clearTimeout(toast.timer); toast.timer = setTimeout(() => $('#toast').classList.remove('visible'), 3300); }
 function announce(text, kind = '') { hud.notice(text, '', kind === 'danger' ? '#ff8e9c' : '#ffd39b'); }
-function claimRun() { if (!game.practice && game.claimResult()) { lastRunScore = ranking.record(game); if (lastRunScore) globalRanking.finish(lastRunScore); saveMeta(); } }
+function claimRun() { if (!game.practice && game.claimResult()) { lastRunScore = ranking.record(game); if (lastRunScore && !localOnly) globalRanking.finish(lastRunScore); saveMeta(); } }
 // A scored row only exists once the whole expedition is closed: a death, or stage 18 cleared.
 function runEnded() { return !game.practice && !!lastRunScore?.report; }
 function legacyResultCard() {
@@ -166,7 +173,10 @@ function modal(type, content, { wide = false, closable = true } = {}) {
   // Focusing without preventScroll used to scroll the panel and clip its own heading.
   const panel = $('#modal-root .modal'); if (panel) panel.scrollTop = 0;
   ($('#modal-root .primary-button:not(:disabled)') || $('#modal-root button:not(:disabled)'))?.focus({ preventScroll: true });
-  if (runEnded() && ['dead', 'intermission'].includes(type)) mountPublication($('#result-publication'), lastRunScore, globalRanking);
+  if (runEnded() && ['dead', 'intermission'].includes(type)) {
+    if (localOnly) $('#result-publication')?.remove();
+    else mountPublication($('#result-publication'), lastRunScore, globalRanking);
+  }
 }
 function resume() { closeModal(); if (game.phase === 'paused') game.pause(); updateHud(); }
 function useGame(next) {
@@ -215,7 +225,7 @@ function start() {
   const fresh = !game.expedition || game.expedition.ended;
   if (!game.start(fresh ? 1 : atlas.selected)) return;
   clearCelebration();
-  if (fresh) globalRanking.begin(1, game.difficulty);
+  if (fresh && !localOnly) globalRanking.begin(1, game.difficulty);
   clearTimeout(toast.timer); $('#toast').classList.remove('visible');
   closeModal(); sound.init(); launch.hide(); atlas.hide(); keys.clear(); scene.preview?.clear(); lastRunScore = null;
   $('#mobile-controls').classList.add('running'); $('#pause-button').disabled = false;
@@ -514,7 +524,7 @@ document.addEventListener('pointerdown', event => {
 function countProjectVisit(event) {
   if (event.type==='auxclick' && event.button!==1) return;
   const link = event.target.closest('a[data-project-link]');
-  if (link) globalRanking.click(link.dataset.projectLink);
+  if (link && !localOnly) globalRanking.click(link.dataset.projectLink);
 }
 document.addEventListener('click', countProjectVisit);
 document.addEventListener('auxclick', countProjectVisit);
@@ -645,6 +655,7 @@ catch (error) { fatal = true; console.error(error); modal('error', `<div class="
 
 let lastTime = performance.now(); let accumulator = 0;
 function frame(now) {
+  reportGameplay?.(!fatal && game.active && !intro.active && !modalType && !document.hidden);
   const elapsed = Math.max(0, (now-lastTime) / 1000);
   lastTime=now;
   // A song keeps its tempo on slower displays. Allow at most 7–8 fixed

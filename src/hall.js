@@ -46,7 +46,7 @@ async function editProfile(slot, client) {
 export function mountBoard(root, client, records, playerId) {
   const get = selector => root.querySelector(selector);
   let scope = client.config?.available === false ? 'local' : 'global';
-  setHTML(root, hallFrame(scope));
+  setHTML(root, hallFrame(scope, client.config?.localOnly));
   const list = get('[data-board-body]'), side = get('.hall-detail'), filter = get('[data-board-stage]');
   const prev = get('[data-board-prev]'), next = get('[data-board-next]'), refresh = get('[data-board-refresh]');
   let rows = [], more = false, status, request = 0, batch = 0, selected = 0, size = 5, view = 'entry';
