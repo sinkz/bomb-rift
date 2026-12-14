@@ -32,9 +32,10 @@ export function arenaFinish(material, hero, color) {
   const rim = new THREE.Color(color);
   material.fog=false;
   material.metalness=Math.min(.36,material.metalness);
-  material.customProgramCacheKey = () => 'rift-charged-armour-v2';
+  // Recital close-ups use the same painted-metal finish in an isolated scene.
+  material.customProgramCacheKey = () => hero ? 'rift-charged-armour-v2' : 'rift-recital-v1';
   material.onBeforeCompile = shader => {
-    windowCut(shader,hero);
+    if (hero) windowCut(shader,hero);
     shader.uniforms.riftRim = { value: rim };
     shader.fragmentShader = 'uniform vec3 riftRim;\n' + shader.fragmentShader
       .replace('#include <opaque_fragment>', `
@@ -43,7 +44,7 @@ export function arenaFinish(material, hero, color) {
         float spec = smoothstep(.906,.938,dot(normal,normalize(vec3(.44,.55,.72))));
         outgoingLight *= mix(vec3(.65,.62,.85),vec3(1.03),smoothstep(-.45,.61,normal.y));
         outgoingLight += (.19 + rim*.26 + .48*spec) * diffuseColor.rgb;
-        outgoingLight += mix(riftRim,vec3(1.),.22)*glint*.94;
+        outgoingLight += mix(riftRim,vec3(1.),.22)*glint*${hero?'.94':'.35'};
         #include <opaque_fragment>
       `);
   };

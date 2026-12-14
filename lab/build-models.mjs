@@ -10,7 +10,9 @@ const cache=join(tmpdir(),'bomb-rift-model-lab');
 mkdirSync(cache,{recursive:true});
 const windows=process.platform==='win32';
 const roster=process.argv.includes('--campaign');
-const tool=roster?'campaign':'forge';
+const recital=process.argv.includes('--recital');
+if (roster && recital) throw Error('Choose campaign or recital.');
+const tool=roster?'campaign':recital?'recital':'forge';
 const exe=join(cache,windows?tool+'.exe':tool);
 const local=join(process.env.LOCALAPPDATA||cache,'BombRift','compilers','llvm-mingw-20261202-ucrt-x86_64','bin','clang++.exe');
 const cxx=process.env.CXX || (windows && existsSync(local)?local:'clang++');
@@ -26,5 +28,6 @@ writeFileSync(join(cache,'timing.hpp'),
   '#pragma once\nnamespace forge {\nstruct Chart { int bpm; int notes[65]; };\n'+
   'constexpr Chart charts[]{\n'+charts+'\n};\n}\n');
 run(cxx,['-std=c++26','-I',cache,process.env.LAB_FAST?'-O0':'-O2','-Wall','-Wextra','-Wpedantic',
-  ...(windows?['-static']:[]),roster?'native/campaign.cpp':'native/main.cpp','-o',exe]);
-run(exe,[roster?'../src/assets/cast':'models',...process.argv.slice(2).filter(arg=>arg!=='--campaign')]);
+  ...(windows?['-static']:[]),roster?'native/campaign.cpp':recital?'native/recital.cpp':'native/main.cpp','-o',exe]);
+run(exe,[roster?'../src/assets/cast':recital?'../src/assets/recital':'models',
+  ...process.argv.slice(2).filter(arg=>arg!=='--campaign' && arg!=='--recital')]);

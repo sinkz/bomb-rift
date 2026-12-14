@@ -43,8 +43,14 @@
 .reel[data-fx="rewind"].cut .reel-art {animation-direction:reverse}
 .reel-ink {z-index:-5;background:radial-gradient(ellipse at center,#05051600 28%,#05051a52 85%,#020418a6)}
 .reel:not([data-model=""]) .reel-art {filter:blur(5px) saturate(.91);opacity:.47}
+.reel[data-model="bell"] {--haze:#8051c0a3}
+.reel[data-model="guitar"] {--haze:#b33820b8}
+.reel[data-model="harp"] {--haze:#098e9c9c}
+.reel[data-model="drum"] {--haze:#26783ebd}
+.reel[data-model="disc"] {--haze:#9d27bda1}
+.reel[data-model="organ"] {--haze:#006ace91}
 .reel:not([data-model=""]) .reel-ink {
-  background:radial-gradient(ellipse 40% 66% at center,#137d968c,#030c22a1 68%,#06091bfd);
+  background:radial-gradient(ellipse 44% 66% at 50% 44%,var(--haze,#137d968c),#030c22a1 68%,#06091bfd);
 }
 .reel:not([data-model=""]) .reel-ink::before,.reel:not([data-model=""]) .reel-ink::after {
   content:"";position:absolute;left:50%;top:44%;height:min(59dvh,73vw);aspect-ratio:1;
@@ -57,10 +63,17 @@
 }
 .reel-mechanism {inset:8% 0 20%;width:min(90vw,88dvh);margin:auto;touch-action:none;cursor:grab;z-index:-4;filter:drop-shadow(0 15px 22px #000c)}
 .reel-mechanism canvas {display:block;width:100%;height:100%}
+.reel:not([data-model="box"]) .reel-mechanism {width:min(96vw,122dvh)}
+.reel-mechanism:is(.no-webgl,.waiting) canvas {visibility:hidden}
+.reel:has(.no-webgl,.waiting):not([data-model=""]) .reel-art {opacity:1;filter:none}
+.reel:has(.no-webgl,.waiting):not([data-model=""]) .reel-ink {visibility:hidden}
 .reel-fx {z-index:-3;pointer-events:none;width:100%;height:100%}
 .reel-bars {
   pointer-events:none;z-index:-2;
   background:linear-gradient(180deg,#020517e0 0%,#04081991 8%,transparent 26%,transparent 50%,#0306164d 62%,#020510dd 83%,#020513 100%);
+}
+.reel:not([data-model=""],[data-model="box"]) .reel-bars {
+  background:linear-gradient(180deg,#020517bd,transparent 16%,transparent 66%,#03061628 74%,#020513de 83%,#020513);
 }
 .reel.cut::after {
   z-index:-1;content:"";background:linear-gradient(100deg,#0b122d 42%,#78edff 49%,transparent 50%);background-size:240% 100%;

@@ -33,6 +33,16 @@ Use **P** para pausar, **M** para silenciar e **Esc** para voltar. As setas muda
 
 Com Python, Playwright e Chrome instalados, rode `python qa/song-cinema.py` para testar a navegação e os finais. Acrescente `--flat` para testar sem WebGL e sem áudio. As opções `--play story` e `--play cast` verificam as filas em tempo real. Use `--lang en` para testar em inglês.
 
+### Instrumentos dos guardiões
+
+O começo de cada uma das seis memórias exibe o instrumento usado pelo guardião na arena. Pause com **P** e arraste para girar a peça. O clipe `Solo` acompanha a trilha da história a 72 BPM. Os sinos e os tambores ficam mais próximos entre si, os amplificadores recuam para revelar as asas da guitarra e os dois bancos do órgão se fecham atrás dos teclados. O jogo mantém a disposição original dos instrumentos nas mãos dos chefes.
+
+Para comparar os modelos, rode `npm run song:stage` e abra `shots/cancao/INSTRUMENTOS.html`. O chefe e o instrumento tocam juntos no andamento original do solo. Selecione o retrato ou use **1** a **6**. Arraste para girar os dois modelos, use a roda do mouse para aproximar, **R** para restaurar a vista, **P** para pausar e **M** para ouvir o solo. Os links com `#vulkar` e `#nyxara` abrem diretamente a guitarra e a harpa. Para incluir **Ver antes**, passe `-- --before=pasta` ao comando. A pasta deve conter seis capturas anteriores com os nomes `bell.jpg`, `guitar.jpg`, `harp.jpg`, `drum.jpg`, `disc.jpg` e `organ.jpg`.
+
+Ao alterar um instrumento no [laboratório C++26](../lab/README.md), regenere o guardião e rode `npm run song:instruments`. O exportador `lab/native/recital.cpp` reaproveita as esculturas e os movimentos do guardião, separa os braços e grava os seis GLBs em `src/assets/recital/`. O teste `node --test tests/song-instruments.test.js` compara as malhas e os clipes da arena com os arquivos das cenas. Na luta contra Zero, cada miniatura reutiliza uma pose dessas mesmas peças com duas chamadas de desenho.
+
+Depois de gerar os dois HTMLs, rode `python qa/song-instruments.py` para conferir os seis solos, os controles e os tamanhos de tela. O teste também simula uma troca de capítulo durante o carregamento e uma falha de conexão.
+
 ### Ensaio privado
 
 Rode `npm run song:review`. Os arquivos ficam em `shots/cancao/` e abrem direto no Chrome ou Edge com WebGL 2. Cada arquivo é autônomo.
@@ -87,7 +97,7 @@ Depois da primeira vitória, **A chave** reabre a decisão final. É possível c
 - `echo-history.js` guarda o número de cada eco, fase, causa e tintura. Cada registro antigo ocupa três caracteres. Para um perfil anterior à atualização, a contagem inicial inclui só as derrotas confirmadas pelos rivais e por Zero, com lembranças genéricas. `camp-echoes.js` reutiliza o renderizador do Refúgio e desenha os visitantes juntos em uma única passagem 3D.
 - O prólogo termina antes do início da partida pontuada. A campanha registra o resultado antes da memória do guardião. `ZeroGame` usa uma cópia da progressão e a simulação do jogo com regras próprias. O duelo é opcional e fica fora das 18 fases do ranking. A vitória ou derrota fica salva no golpe final, antes da animação de saída.
 - `score.js` toca a frase dos irmãos a 68 BPM na fogueira, 72 nas cenas e 124 na arena. Os ataques usam a tônica do compasso. Há 90 falas novas por idioma em `src/assets/song-voices/`. A síntese local com Kokoro foi feita antes da distribuição. Para gerar as falas que faltam, veja as [dependências de áudio](CONFRONTOS.md) e execute `python scripts/render-lines.py --song`. Para substituir gravações existentes use `--force` e os identificadores desejados, por exemplo `python scripts/render-lines.py --song --force r0-0`.
-- Os pacotes de portal comprimem os 12 modelos originais dos rivais com gzip. O carregador recupera os mesmos bytes GLB. O seletor de ensaio e as ferramentas de captura ficam fora do jogo de distribuição.
+- Os pacotes de portal comprimem os 12 modelos dos rivais e os seis instrumentos com gzip. O carregador recupera os mesmos bytes GLB. O seletor de ensaio e as ferramentas de captura ficam fora do jogo de distribuição.
 
 ## Como verificar
 
@@ -103,7 +113,7 @@ python qa/song-review.py
 python qa/song-packages.py
 ```
 
-O primeiro teste Python confere as entradas do ensaio, o isolamento do save e a decodificação das 80 gravações de provocações. O segundo inicia os pacotes compactados em iframes, a versão do Cloudflare e o HTML offline. Compara também os 12 modelos com os arquivos originais.
+O primeiro teste Python confere as entradas do ensaio, o isolamento do save e a decodificação das 80 gravações de provocações. O segundo inicia os pacotes compactados em iframes, a versão do Cloudflare e o HTML offline. Também abre as seis memórias e compara os 18 modelos compactados com os arquivos originais.
 
 Inicie `npm run dev` e use o endereço local do Vite em outro terminal. O teste de fluxo acelera as hordas e força resultados para percorrer as 18 fases, as escolhas, os três finais, o Bis e a volta ao Refúgio. O teste de equilíbrio usa somente movimento, esquiva e bombas durante os combates.
 

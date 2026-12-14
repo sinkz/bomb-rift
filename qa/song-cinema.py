@@ -141,7 +141,7 @@ def controls():
     assert page.locator('.transcript p').count() == 54
     click('.transcript [data-watch=abyss]')
     film('abyss')
-    model = '.reel-mechanism.no-webgl' if args.flat else '.reel-mechanism canvas'
+    model = '.reel-mechanism.no-webgl' if args.flat else '.reel-mechanism:not(.waiting):not(.no-webgl) canvas'
     wait(model)
     esc()
     wait('#library[data-panel=script][open]')

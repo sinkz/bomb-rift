@@ -6,6 +6,7 @@ import { SOLOS } from '../solo-score.js';
 // works at half time by the fire and in double time in the inverted arena.
 export const ZERO_BPM = 124;
 export const BEAT = 60 / ZERO_BPM;
+export const FILM_BEAT = 60 / 72;
 const harmony = [
   [50,53,57,62,64], [46,50,53,57,60], [41,48,53,57,60], [48,52,55,60,62],
   [50,53,57,62,65], [46,50,53,57,62], [43,50,53,58,62], [45,52,55,61,64],
@@ -42,7 +43,7 @@ export class SongScore {
     const mode=spec && spec.mode!=='hold' && volume>0 ? spec.mode : null;
     const combat=mode==='zero';
     const now=this.ctx.currentTime;
-    const step=(combat ? BEAT : mode==='film' ? 60/72 : 60/68)/4;
+    const step=(combat ? BEAT : mode==='film' ? FILM_BEAT : 60/68)/4;
     const drift=combat && Math.abs(this.epoch+spec.time-now)>.12;
     if (this.mode!==mode || drift) {
       this.notes.stop();

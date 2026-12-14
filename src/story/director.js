@@ -2,6 +2,7 @@ import { archive, choiceView, epilogue } from './archive.js';
 import { local as L } from './assets.js';
 import { Film, glyph } from './cinema.js';
 import { Reliquary } from './props.js';
+import { prepareOrbit } from './instruments.js';
 import { ENDINGS } from './script.js';
 import './cinema.css';
 import './archive.css';
@@ -181,6 +182,7 @@ export class SongDirector {
   enter(encore=false) {
     if (!this.memory.complete || (encore && !this.memory.restored)) return;
     if(!this.memory.cross())return;
+    prepareOrbit();
     this.encore=encore;
     const {streak,bomb,noDash}=this.state.retries[encore?'encore':'normal'];
     const rematch=bomb?'rematchBomb':streak%2===0?'rematchAgain':noDash?'rematchStill':'rematch';

@@ -1,6 +1,6 @@
 import * as T from 'three';
 import { animateSpark } from '../arena-actors.js';
-import { instrument, INSTRUMENTS } from './props.js';
+import { orbitInstrument, INSTRUMENTS } from './instruments.js';
 import { BEAT } from './score.js';
 
 const tau=2*Math.PI;
@@ -90,7 +90,7 @@ export function createZero(scene) {
   body.scale.setScalar(1.68);
   root.add(body);
   const pieces=INSTRUMENTS.map((key,i)=>{
-    const piece=instrument(key);
+    const piece=orbitInstrument(key);
     piece.scale.setScalar(.47);
     const crystal=new T.Mesh(new T.OctahedronGeometry(.086),
       new T.MeshBasicMaterial({color:new T.Color(motifColors[i]).multiplyScalar(1.91)}));
@@ -161,6 +161,6 @@ export function poseZero(scene,obj,b,moving,dt) {
     part.scale.setScalar((.48+.044*trigger)*life*(.22+.78*clear));
     // Face the camera so the instrument silhouettes stay readable at game scale.
     part.quaternion.copy(scene.camera.quaternion);
-    part.rotateZ((i===1?-.64:0)+(soft?0:.12*Math.sin(time*2+i)));
+    if (!soft) part.rotateZ(.12*Math.sin(time*2+i));
   }
 }

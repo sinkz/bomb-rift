@@ -1,6 +1,6 @@
 import { CAST, CHAPTERS, ENDINGS, WORLDS } from './script.js';
 import { lang, local as L, readVoice, still, voiceId } from './assets.js';
-import { INSTRUMENTS } from './props.js';
+import { INSTRUMENTS } from './instruments.js';
 import { FilmFX } from './film-fx.js';
 
 const BACKS={box:'embers',bell:'ruins',guitar:'forge',harp:'abyss',drum:'garden',disc:'storm',organ:'frost'};
@@ -107,7 +107,8 @@ export class Film {
     this.caption.firstElementChild.textContent=cue.role==null?'':actorName(cue.role);
     this.caption.lastElementChild.textContent=cue[this.locale] || '';
     this.el.style.setProperty('--speaker',cue.role===12?'#6bfbeb':cue.role===14?'#ef9fff':'#ffcf65');
-    if (!this.hold && this.canSpeak()) this.sound.song.cue(cue.fx);
+    this.waiting=model && this.models.pending;
+    if (!this.waiting && !this.hold && this.canSpeak()) this.sound.song.cue(cue.fx);
     this.paint(0);
   }
   canSpeak() {
@@ -160,6 +161,11 @@ export class Film {
   frame(dt) {
     if (document.hidden || this.closed) return;
     if (this.hold) { if (this.model) this.models.draw(this.time,0,this.cue.fx); return; }
+    if (this.waiting) {
+      if (this.models.pending) return;
+      this.waiting=false;
+      if (this.canSpeak()) this.sound.song.cue(this.cue.fx);
+    }
     this.time+=Math.min(.2,dt);
     if (this.time>.23 && !this.spoken && this.canSpeak()) {
       const buffer=this.buffers.get(this.cue.id);

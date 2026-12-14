@@ -33,11 +33,15 @@ for (const [world,key] of Object.entries(CHAMPION_KEYS)) {
   definitions[key]={height:2.28,width:2.35,movement:'Walk',attack:'Attack',champion:true};
   gestures[key]={...gestures[bossKeyFor(world)],tint:CHAMPIONS[world].core};
 }
-async function readRival(loader,url) {
-  if (!url.endsWith('.rig')) return loader.loadAsync(url);
-  const response=await fetch(url);
+// The portal bundles use lossless gzip for guardians and their Solo pieces.
+export async function readRig(loader,url,signal) {
+  const packed=url.endsWith('.rig');
+  if (!packed && !signal) return loader.loadAsync(url);
+  const response=await fetch(url,{signal});
   if (!response.ok) throw Error(response.statusText);
-  const data=gunzipSync(new Uint8Array(await response.arrayBuffer()));
+  const bytes=await response.arrayBuffer();
+  if (!packed) return loader.parseAsync(bytes,'');
+  const data=gunzipSync(new Uint8Array(bytes));
   return loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'');
 }
 export function loadBossLibrary(sources, keys = Object.keys(sources)) {
@@ -48,7 +52,7 @@ export function loadBossLibrary(sources, keys = Object.keys(sources)) {
   return Promise.all(keys.map(key => {
     if (state.library.models.has(key)) return;
     if (!state.pending.has(key)) {
-      const promise = readRival(state.loader,sources[key]).then(model => state.library.models.set(key, model))
+      const promise = readRig(state.loader,sources[key]).then(model => state.library.models.set(key, model))
         .catch(error => { state.pending.delete(key); throw error; });
       state.pending.set(key, promise);
     }

@@ -11,6 +11,7 @@ from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parents[1]
 OUT=ROOT/'shots'/'cancao'
 SEALS=['ruins','forge','abyss','garden','storm','frost']
+INSTRUMENTS=['bell','guitar','harp','drum','disc','organ']
 class Handler(SimpleHTTPRequestHandler):
     def log_message(self,*args):pass
     def copyfile(self,*args):
@@ -24,10 +25,11 @@ def unpack(mode,folder):
         assert len(names)<=1000 and sum(x.file_size for x in z.infolist())<=50000000
         assert all('\\' not in name and not name.startswith('/') and '..' not in name.split('/') for name in names)
         rigs=[name for name in names if name.endswith('.rig')]
-        assert len(rigs)==12
+        assert len(rigs)==12+len(INSTRUMENTS)
+        assert set(INSTRUMENTS).issubset({Path(r).stem.split('-')[0] for r in rigs})
         for name in rigs:
             model=Path(name).stem.split('-')[0]+'.glb'
-            source=next(s for s in (ROOT/'lab/models'/model,ROOT/'src/assets/cast'/model) if s.is_file())
+            source=next(s for s in (ROOT/'lab/models'/model,ROOT/'src/assets/cast'/model,ROOT/'src/assets/recital'/model) if s.is_file())
             assert gzip.decompress(z.read(name))==source.read_bytes(),model
         z.extractall(folder/'embed/212/bomb-rift')
 
@@ -136,6 +138,13 @@ def smoke(b,mode,width,height,locale,sdk=None):
             f.wait_for_timeout(450)
             p.screenshot(path=OUT/(mode+str(width)+'-echoes.jpg'),quality=90)
             f.locator('[data-action=song]').first.click()
+            for world,model in zip(SEALS,INSTRUMENTS):
+                f.locator(f'[data-song=select][data-value={world}]').click()
+                f.locator(f'[data-song=watch][data-value={world}]').click()
+                f.wait_for_selector(f'.reel[data-model={model}] .reel-mechanism:not(.waiting):not(.no-webgl) canvas')
+                f.locator('[data-song=skip]').click()
+            if iframe:
+                assert set(INSTRUMENTS).issubset({a.split('-')[0] for a in assets if a.endswith('.rig')})
             f.locator('[data-song=gate]').click();f.locator('[data-song=cross]').click()
             f.wait_for_selector('[data-chapter=crossing]')
             f.locator('[data-song=skip]').click()

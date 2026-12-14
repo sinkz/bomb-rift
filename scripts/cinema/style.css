@@ -299,8 +299,6 @@ em {font-style:inherit}
 .reel-frames i {position:relative;cursor:pointer}
 .reel-frames i::after {content:"";position:absolute;inset:-12px 0}
 .reel-frames i:hover {background:#79ffff}
-.reel:has(.no-webgl):not([data-model=""]) .reel-art {opacity:1;filter:none}
-.reel:has(.no-webgl):not([data-model=""]) .reel-ink {visibility:hidden}
 .call-model.no-webgl {background:url('../../src/assets/song/duet.webp') center/contain no-repeat}
 #encounter-intro {outline:none}
 #encounter-intro.frozen *, #encounter-intro.frozen *::after {animation-play-state:paused!important}
